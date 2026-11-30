@@ -3121,6 +3121,34 @@ Allows integration with PostgreSQL-compatible clients and ORMs.
 
 More about it in [official ClickHouse docs](https://clickhouse.com/docs/interfaces/postgresql).
 
+## Rotating secrets
+
+[Rotating secrets](/features/env-variables#rotating-secrets) describes when and how to rotate, and what to do when it goes wrong. This section covers what is specific to ClickHouse.
+
+### What is rotated
+
+- The password of the `zerops` user: the `password` variable. `connectionString` follows.
+- The password of the `super` user: the `superUserPassword` variable.
+
+Users that you created yourself keep their passwords.
+
+### During the rotation
+
+| | Single-node | HA |
+|---|---|---|
+| ClickHouse | keeps running and serving queries | keeps running and serving queries, replication keeps running |
+| Open native (TCP) connections | stay open | stay open |
+| New connections and HTTP requests | are refused with the old password | are refused with the old password |
+| New connections and HTTP requests | are refused with the old password | are refused with the old password |
+
+### Good to know
+
+- **In HA mode the `super` password changes node by node.** For a short time a login as `super` is accepted or refused depending on which node answers. The `zerops` password changes on all nodes at once.
+- **The `zerops` user keeps only the new password.** Other authentication methods that you added to this user are removed.
+- **The `zerops` user must exist under this name.** If you renamed or dropped it, the rotation fails with the message that the secrets were rotated, but part of the service was left in an inconsistent state. The `super` password is new, and `password` matches no user. Rename the user back, or create it again with that name, and run the rotation again.
+- **Passwords stored inside ClickHouse objects are not updated.** This applies to Distributed tables with explicit credentials, dictionaries, named collections and `remote()` calls. Change the password there yourself.
+- **A backup that starts during the rotation can fail.** Run it again.
+
 ## Backup and Recovery
 
 Zerops provides comprehensive backup functionality using ClickHouse's native backup capabilities.
@@ -6546,6 +6574,36 @@ Import configuration version:
 curl -u elastic:generatedpassword http://elasticsearch:9200
 ```
 
+## Rotating secrets
+
+[Rotating secrets](/features/env-variables#rotating-secrets) describes when and how to rotate, and what to do when it goes wrong. This section covers what is specific to Elasticsearch.
+
+### What is rotated
+
+- The password of the `elastic` user: the `password` variable.
+- The passwords of the built-in users `kibana_system`, `logstash_system`, `beats_system` and `apm_system`. They get the same new value.
+
+`connectionString` holds no password and doesn't change.
+
+Users that you created yourself keep their passwords. API keys and tokens are not part of the rotation.
+
+### During the rotation
+
+| | Single-node | HA |
+|---|---|---|
+| Elasticsearch | keeps running | keeps running, the cluster stays formed |
+| Requests with the old password | are refused with `401` | are refused with `401`, on all nodes at once |
+| Requests with the old password | are refused with `401` | are refused with `401`, on all nodes at once |
+
+### Good to know
+
+- **The rotation needs some extra memory for a moment.** Zerops tries to add RAM to the service before the rotation, and the extra RAM is released again afterwards. This only works if the [maximum RAM](/features/scaling#minimum-and-maximum-ram) of the service leaves room for it. Several rotations in a row add up.
+- **Raise the maximum RAM before you rotate.** Ideally set it well above the current usage of the service for the rotation, so that Elasticsearch does not run out of memory. You can lower it again afterwards.
+- **API keys and tokens created earlier stay valid.** Revoke them yourself if they may have leaked.
+- **A password that you set yourself for a built-in user is replaced.** After the rotation `kibana_system`, `logstash_system`, `beats_system` and `apm_system` all use the value of the `password` variable.
+- **The rotation also works after you changed the `elastic` password by hand.** The password doesn't have to match the `password` variable.
+- **The health status of the service can show as failing for a short time.** It recovers when the containers receive the new variable.
+
 ## Configuration Options
 
 ### Plugin Management
@@ -8288,20 +8346,20 @@ Deleted services/projects have their backups kept for a 7-day grace period befor
 
 ## Command Line Interface
 
-You can also manage backups using the Zerops CLI (zCLI):
+You can also manage backups using the Zerops Setup Control (ZSC) from within a runtime container:
 
 ```bash
 # Create a backup
-zcli backup create myServiceName
+zsc backup-create myServiceName
 
 # Create a backup with tags (including protection)
-zcli backup create myServiceName --tags pre-deploy,protected
+zsc backup-create myServiceName --tags pre-deploy,protected
 ```
 
-Check `zcli backup --help` for current commands.
+Check `zsc --help` for current commands.
 
 :::note
-zCLI currently focuses on creation; listing/deletion/tag management is primarily via UI.
+zsc currently focuses on creation; listing/deletion/tag management is primarily via UI.
 :::
 
 ## Restoring Backups
@@ -8373,6 +8431,7 @@ When a project is deleted, the encryption key is permanently destroyed after 7 d
 2. **Verify Service Health**: Ensure the service is running properly with adequate resources
 3. **Check Platform Status**: Visit status.zerops.io for any ongoing incidents
 4. **Contact Support**: If issues persist, reach out with service name, failure time, and relevant logs
+
 
 ----------------------------------------
 
@@ -9676,6 +9735,39 @@ Zerops automatically generates variables based on service type.
 These variables cannot be deleted and are listed in the **Generated variables** section of the environment variables page. Some are read-only (like `hostname`), while others can be edited (like `PATH`). Some are sensitive, such as a generated database password, and a sensitive system variable can't be changed to plain.
 
 These variables can also be [referenced](#referencing-variables).
+
+### Rotating secrets {#rotating-secrets}
+
+For [PostgreSQL](/postgresql/how-to/connect#rotating-secrets), [MariaDB](/mariadb/how-to/connect#rotating-secrets), [Valkey](/valkey/overview#rotating-secrets), [ClickHouse](/clickhouse/overview#rotating-secrets), [Elasticsearch](/elasticsearch/overview#rotating-secrets), [Meilisearch](/meilisearch/overview#rotating-secrets), [Qdrant](/qdrant/overview#rotating-secrets), [Typesense](/typesense/overview#rotating-secrets), [Kafka](/kafka/overview#rotating-secrets) and [NATS](/nats/overview#rotating-secrets) services, Zerops can generate new values for the secrets of the service, such as its passwords, and apply them. It is meant for emergencies, for example when a password has leaked.
+
+Object storage has its own rotation of the secret key, see [Access object storage](/object-storage/how-to/access#rotating-secrets).
+
+The rotation covers only the secrets that Zerops generated for the service, always all of them together. Users, roles, passwords and keys that you created yourself are not part of it, unless the page of the service says otherwise.
+
+**Before you rotate**, make sure that:
+
+- the service is running and healthy,
+- no other operation is running on the service, such as a backup, a restore, scaling or maintenance,
+- a short outage is acceptable. New logins fail until the environment variables hold the new values, and depending on the service its open connections are closed.
+
+**To rotate:**
+
+1. Open the service detail and go to **Access details**.
+2. Click **Rotate secrets** and confirm.
+
+Zerops generates the new values, applies them in the service and then updates its environment variables. Variables that reference a rotated secret, such as `connectionString`, follow.
+
+**After the rotation:**
+
+- The old values no longer work.
+- Services that use the secrets keep the old values in their running processes. Reload or restart them, Zerops does not do it for you.
+
+**If the rotation fails**, the message tells you which of two things happened:
+
+- **The environment variables were not changed.** Run the rotation again. If it keeps failing, restart the service and run the rotation again.
+- **The secrets were rotated, but part of the service was left in an inconsistent state.** The environment variables hold the new values, and a part of the service may not use them yet. Run the rotation again. If it keeps failing, restart the service and run the rotation again.
+
+If the problem persists, contact support.
 
 ## Project Variables
 
@@ -18663,6 +18755,34 @@ To access a single specific broker or a list of all/some brokers:
 node-stable-1.db.<hostname>.zerops:9092,node-stable-2.db.<hostname>.zerops:9092,...
 ```
 
+## Rotating secrets
+
+[Rotating secrets](/features/env-variables#rotating-secrets) describes when and how to rotate, and what to do when it goes wrong. This section covers what is specific to Kafka.
+
+### What is rotated
+
+- The password of the `zerops` user: the `password` variable.
+
+The `user`, `port` and other variables don't change.
+
+### During the rotation
+
+| | Single-node | HA |
+|---|---|---|
+| Kafka | the broker restarts | all three brokers restart at the same time |
+| Service | is unavailable during the restart | the whole cluster is unavailable during the restart |
+| Open connections | are closed | are closed |
+| After the restart | only the new password is accepted | only the new password is accepted |
+| After the restart | only the new password is accepted | only the new password is accepted |
+
+### Good to know
+
+- **Kafka cannot change this password without a restart.** One password serves the clients and the traffic between the brokers.
+- **In HA mode it is not a rolling restart.** All brokers are down together. Stored messages, topics and consumer offsets are kept.
+- **Producers and consumers have to reconnect with the new password.** A client that keeps the old one gets an authentication error.
+- **Messages produced during the restart fail.** The client has to send them again.
+- **A broker that doesn't stop in time is stopped by force.** It recovers its logs when it starts.
+
 ## Best Practices
 
 ### Production Workloads
@@ -19365,6 +19485,32 @@ When you change the password of the default MariaDB user in the database, the ne
 :::
 
 You can create own custom [environment variables](/features/env-variables) for the MariaDB service in Zerops GUI and use them in the same way as the default variables.
+
+## Rotating secrets
+
+[Rotating secrets](/features/env-variables#rotating-secrets) describes when and how to rotate, and what to do when it goes wrong. This section covers what is specific to MariaDB.
+
+### What is rotated
+
+- The password of the user named in the `user` variable: the `password` variable. The connection string follows.
+- The password of the internal `zps` maintenance user.
+
+Users that you created yourself keep their passwords.
+
+### During the rotation
+
+| | Single-node | HA |
+|---|---|---|
+| MariaDB | keeps running | keeps running |
+| Open connections | stay open | are closed, because the proxies restart |
+| New connections | fail until the variables hold the new values | fail until the variables hold the new values |
+| New connections | fail until the variables hold the new values | fail until the variables hold the new values |
+
+### Good to know
+
+- **The `user` variable must name an existing user.** If it names a user that doesn't exist in the database, the rotation fails and nothing is changed. Set `user` back and rotate again.
+- **In HA mode an open transaction through the proxy is rolled back.** The proxies restart, which closes their connections.
+- **In HA mode a proxy blocks a client after 10 failed logins.** The block lasts about a minute and also refuses the correct password. A client that retries in a tight loop during the rotation can run into it.
 
 ## Connect to MariaDB in Zerops remotely
 
@@ -20283,7 +20429,7 @@ To switch between modes:
 
 ### API Key Management
 
-The service provides three pre-configured API keys, each with specific access levels:
+The service provides these pre-configured API keys, each with specific access levels:
 
 #### `masterKey`
 - Root access to your Meilisearch instance
@@ -20299,6 +20445,8 @@ The service provides three pre-configured API keys, each with specific access le
 - Full administrative access to all indices
 - For backend operations and index management
 - **Keep secure in backend services only**
+
+Services created with Meilisearch version 1.20 or newer have two more keys: `defaultReadOnlyKey` holds the Default Read-Only Admin API Key of Meilisearch, and `defaultChatKey` its Default Chat API Key.
 
 [Custom API keys](https://www.meilisearch.com/docs/reference/api/keys) provide fine-grained access control for specific use cases. For example, you might create:
 - Search-only keys for specific indices
@@ -20317,6 +20465,34 @@ Services within the same project can reach Meilisearch directly:
 ```
 http://{hostname}:7700
 ```
+
+## Rotating secrets
+
+[Rotating secrets](/features/env-variables#rotating-secrets) describes when and how to rotate, and what to do when it goes wrong. This section covers what is specific to Meilisearch.
+
+### What is rotated
+
+- The master key: the `masterKey` variable.
+- The default keys: the `defaultSearchKey` and `defaultAdminKey` variables, and on services that have them `defaultReadOnlyKey` and `defaultChatKey`.
+
+API keys that you created yourself get new values too, because Meilisearch derives every key from the master key.
+
+### During the rotation
+
+| | Single-node |
+|---|---|
+| Meilisearch | restarts once, the service is unavailable during the restart |
+| Open connections | are closed |
+| Requests after the restart | are accepted with the new keys only |
+| Requests after the restart | are accepted with the new keys only |
+
+### Good to know
+
+- **Read the new values of your own API keys after the rotation.** Use `GET /keys` with the new master key. All keys, the default ones included, keep their uid, name, permissions and expiry.
+- **All tenant tokens become invalid.** Issue them again.
+- **A task that is being processed continues after the restart.** Indexes, documents, settings and tasks are not changed.
+- **The rotation doesn't bring back a default key that you deleted.** Its variable holds a value that doesn't work.
+- **A backup that starts during the rotation can fail.** Run it again.
 
 ## Backup
 
@@ -20534,6 +20710,32 @@ Authentication credentials are automatically generated and managed by the platfo
   - `user` - Username for authentication (default: "zerops")
   - `password` - Generated secure password
   - `connectionString` - Complete connection string in the format `nats://${dbUser}:${dbPassword}@${hostname}:${port}`
+
+## Rotating secrets
+
+[Rotating secrets](/features/env-variables#rotating-secrets) describes when and how to rotate, and what to do when it goes wrong. This section covers what is specific to NATS.
+
+### What is rotated
+
+- The password of the `zerops` user: the `password` variable. `connectionString` follows.
+
+### During the rotation
+
+| | Single-node | HA |
+|---|---|---|
+| NATS | normally reloads its configuration and is not restarted (see below), streams and messages in JetStream are kept | the nodes change one after another, the cluster and JetStream replication keep running |
+| Open client connections | are all closed at the moment of the change | are closed on each node when it changes |
+| New connections | work at once, with the new password only | until the last node is done, the old password still works on the nodes that have not changed yet, and the new one only on the changed nodes |
+| New connections | work at once, with the new password only | until the last node is done, the old password still works on the nodes that have not changed yet, and the new one only on the changed nodes |
+
+### Good to know
+
+- **If a saved change of the service's variables is not applied yet, the rotation restarts NATS.** NATS cannot reload then, for example after a change of `JET_STREAM_ENABLED`. The restart applies that change, and in HA mode it goes one node at a time. A single-node service is unavailable for a moment, and in HA mode JetStream publishing pauses briefly when a node restarts.
+- **Check your saved variables before you rotate.** With a value that NATS cannot start with, for example a `MAX_PAYLOAD` above the maximum, the restart leaves NATS down until you correct the value.
+- **In HA mode the rotation can fail after a saved change of `JET_STREAM_ENABLED` from `0` to `1`.** The message says that the secrets were rotated, but part of the service was left in an inconsistent state, although every node works with the new password. Run the rotation again.
+- **Core NATS messages published while a subscriber is disconnected are not delivered to it.** JetStream consumers continue after they reconnect.
+- **Some client libraries stop reconnecting after repeated authorization errors.** Restart the application if it doesn't come back.
+- **A backup that starts during the rotation can fail.** Run it again.
 
 ## Health Monitoring
 
@@ -23518,6 +23720,37 @@ The same information is available in the service detail page under the **Access 
   </tbody>
 </table>
 
+## Rotating secrets
+
+Zerops can generate a new secret key for the Object storage service and apply it. It is meant for emergencies, for example when the key has leaked.
+
+### What is rotated
+
+- The S3 Secret Key: the `secretAccessKey` variable.
+- Depending on the storage, also the S3 Access Key ID: the `accessKeyId` variable. Check the access details after the rotation.
+
+The bucket, its name, its content and its access policy stay the same.
+
+**Before you rotate**, make sure that:
+
+- the project is active, the rotation is refused in a stopped project,
+- a short outage is acceptable. Requests signed with the old key are refused until your applications use the new one.
+
+**To rotate:**
+
+1. Open the Object storage service detail and find **Access details**.
+2. Click **Rotate secret key** and confirm.
+
+Zerops generates the new key, applies it in the storage and then updates the environment variables of the service.
+
+**After the rotation:**
+
+- The old key no longer works.
+- Services that use the variables keep the old key in their running processes. Restart them, Zerops does not do it for you.
+- Applications outside Zerops need the new key set by hand.
+
+**If the rotation fails**, the access details show the key that works. Run the rotation again. If the problem persists, contact support.
+
 ## Use Object storage environment variables
 
 Zerops creates default environment variables for each Object storage service to help you with connection from any runtime services in the same project. To avoid the need to copy Object storage access parameters manually, use environment variables in your runtime service.
@@ -26089,6 +26322,32 @@ A few things to know:
 - **HA mode.** The limits apply per node. Port `5433` balances across both replicas, so reads get twice the `max_connections`. Each of the two proxies runs its own pgBouncer with the full client limit, but both pool into the same primary: with several busy databases they can still exhaust its `max_connections`.
 - **Idle connections in HA mode.** The proxies close connections on `5432` and `5433` that stay idle for 60 minutes.
 
+## Rotating secrets
+
+[Rotating secrets](/features/env-variables#rotating-secrets) describes when and how to rotate, and what to do when it goes wrong. This section covers what is specific to PostgreSQL.
+
+### What is rotated
+
+- The password of the role named in the `user` variable: the `password` variable. `connectionString` and `connectionTlsString` follow.
+- The password of the role named in the `superUser` variable: the `superUserPassword` variable.
+- The password of the internal `zps` maintenance role.
+
+Roles that you created yourself keep their passwords.
+
+### During the rotation
+
+| | Single-node | HA |
+|---|---|---|
+| PostgreSQL | keeps running | keeps running |
+| Open connections | stay open | stay open, except that a connection through port `6432` can be closed |
+| New connections | fail until the variables hold the new values | fail until the variables hold the new values |
+| New connections | fail until the variables hold the new values | fail until the variables hold the new values |
+
+### Good to know
+
+- **The `user` and `superUser` variables must name two different existing roles.** If one of them names a role that doesn't exist in the database, the rotation fails and nothing is changed. If both name the same role, that role gets the value of `superUserPassword`, and `password` doesn't work. Set the variable back and rotate again.
+- **In HA mode port `6432` follows a moment later.** pgBouncer keeps accepting the old passwords until the proxies pick up the new ones, shortly after the rotation.
+
 ## Connect from services in the same project
 
 All services in a project share a private network, so other services reach PostgreSQL directly by its hostname. There are two ways to wire it up.
@@ -28475,6 +28734,35 @@ API key authentication is required for both HTTP and gRPC API calls. Include the
 #### gRPC API
 - **Port:** `6334`
 - **gRPC Connection String:** Available as `grpcConnectionString` environment variable or construct using `tcp://${hostname}:${grpcPort}`
+
+## Rotating secrets
+
+[Rotating secrets](/features/env-variables#rotating-secrets) describes when and how to rotate, and what to do when it goes wrong. This section covers what is specific to Qdrant.
+
+### What is rotated
+
+- The full access API key: the `apiKey` variable.
+- The read-only API key: the `readOnlyApiKey` variable.
+
+Nothing else in the Qdrant configuration is changed.
+
+### During the rotation
+
+| | Single-node | HA |
+|---|---|---|
+| Qdrant | restarts once | restarts node by node, each node after the previous one is ready again |
+| Open connections | are closed | to a node are closed when that node restarts |
+| Requests | fail until Qdrant has loaded its collections | are routed to the running nodes |
+| Keys | only the new keys are accepted after the restart | a restarted node accepts only the new keys, the other nodes only the old ones |
+| Keys | only the new keys are accepted after the restart | a restarted node accepts only the new keys, the other nodes only the old ones |
+
+### Good to know
+
+- **In HA mode a request can be refused with either key.** Until the rotation ends, it depends on which node answers.
+- **The health status of the containers can show as failing for a short time.** It recovers when the containers receive the new variables.
+- **A value that you set by hand in `apiKey` or `readOnlyApiKey` is replaced.** Qdrant doesn't use a value set by hand, and the rotation overwrites it with a generated one.
+- **If a node doesn't become ready in time, the rotation goes on with the next node.** It then fails with the message that the secrets were rotated, but part of the service was left in an inconsistent state. The new keys are stored and valid. Wait until the service is healthy. If a node still accepts the old keys then, run the rotation again.
+- **A backup that starts during the rotation can fail.** Run it again.
 
 ## Support
 
@@ -33933,7 +34221,7 @@ The master API key is automatically generated and managed by the platform. You c
 - The `apiKey` environment variable in your service configuration
 
 :::warning
-Currently, as a security-focused design decision, the master API key cannot be modified after generation.
+The master API key cannot be set to a value of your choice. Zerops can generate a new one, see [Rotating secrets](#rotating-secrets).
 :::
 
 ### CORS Configuration
@@ -33966,6 +34254,33 @@ Node addressing patterns:
 **Format:**```node-stable-{n}.db.{hostname}.zerops```
 - **maintain consistent IP mapping** until node retirement (scaling down or failure events)
 - e.g. `node-stable-1.db.typesenseha.zerops`, `node-stable-2.db.typesenseha.zerops`
+
+## Rotating secrets
+
+[Rotating secrets](/features/env-variables#rotating-secrets) describes when and how to rotate, and what to do when it goes wrong. This section covers what is specific to Typesense.
+
+### What is rotated
+
+- The master API key: the `apiKey` variable.
+
+API keys that you created through the Typesense keys API are not changed. They work again as soon as the service is back.
+
+### During the rotation
+
+| | Single-node | HA |
+|---|---|---|
+| Typesense | restarts | all nodes restart at the same time |
+| Open connections | are closed | are closed, because all nodes restart |
+| Searches and writes | are unavailable until Typesense has loaded its collections | are unavailable until the nodes have loaded their collections and elected a leader |
+| Keys | only the new key is accepted from the restart on | only the new key is accepted from the restart on, on all nodes alike |
+| Keys | only the new key is accepted from the restart on | only the new key is accepted from the restart on, on all nodes alike |
+
+### Good to know
+
+- **The more data, the longer the service is unavailable.** After the restart Typesense loads its collections before it answers again.
+- **With a large dataset the nodes can need longer to load than the rotation waits.** The rotation then fails with the message that the secrets were rotated, but part of the service was left in an inconsistent state. The new key is stored and active. Wait until the service is healthy before you run the rotation again.
+- **Searches can return only part of the results right after the service answers again.** For a short time Typesense replays recent writes.
+- **If writes keep failing after a failed rotation, run the rotation again.** This happens when a node did not change during the rotation.
 
 ## Quick Start Example
 
@@ -34010,7 +34325,8 @@ const searchResults = await client.collections('companies')
 #### API Key Security
 - Never expose the master API key in client-side code
 - Generate scoped search-only API keys for frontend applications
-- Rotate API keys periodically through your service configuration
+- Rotate the API keys that you created periodically through the Typesense keys API
+- Replace the master API key through [Rotating secrets](#rotating-secrets)
 
 #### High Availability
 - Implement retry logic in clients for handling temporary unavailability
@@ -35626,6 +35942,31 @@ const heartbeat = setInterval(() => {
 ```
 
 For ordinary request/response traffic, a [connection pool](https://valkey.io/topics/clients/) that recycles connections handles this transparently.
+
+## Rotating secrets
+
+[Rotating secrets](/features/env-variables#rotating-secrets) describes when and how to rotate, and what to do when it goes wrong. This section covers what is specific to Valkey.
+
+### What is rotated
+
+- The password of the `default` user: the `password` variable. The connection string variables follow.
+
+Nothing else in the service is changed.
+
+### During the rotation
+
+| | Single-node | HA |
+|---|---|---|
+| Valkey | keeps running | keeps running |
+| Open connections | stay open | stay open, unless the service freezes under memory pressure (see below) |
+| New connections | fail until the variables hold the new values | fail until the variables hold the new values |
+| New connections | fail until the variables hold the new values | fail until the variables hold the new values |
+
+### Good to know
+
+- **The rotation needs some extra memory for a moment.** Zerops tries to add RAM to the service before the rotation, and the extra RAM is released again afterwards. This only works if the [maximum RAM](/features/scaling#minimum-and-maximum-ram) of the service leaves room for it.
+- **Check the maximum RAM before you rotate.** Make sure it is above the current usage of the service, and raise it if it is not. A service that has no memory left can freeze for a few seconds during the rotation, and in HA mode such a freeze can cause a failover.
+- **An older service without a password cannot be rotated.** Valkey services created before June 2026 have no `password` variable and run without a password, so there is nothing to rotate. Zerops refuses the rotation with the message that secrets rotation is not supported, and changes nothing.
 
 ## Persistence
 
