@@ -513,7 +513,7 @@ const exportToPDF = () => {
               $0<span>/month</span>
             </div>
             <div className="package-description">
-              Single-container core services with modest build hours, backup storage, and egress bandwidth included. <span className="package-highlight">Ideal for development and smaller production projects.</span>
+              Single-container core services with modest build hours, backup storage, and egress bandwidth included. <span className="package-highlight">Ideal for development and production projects that tolerate a few minutes of downtime.</span>
             </div>
           </div>
 
