@@ -1060,6 +1060,15 @@ module.exports = {
     },
     {
       type: 'doc',
+      id: 'help/maintenance',
+      label: 'Maintenance & Availability',
+      customProps: {
+        sidebar_icon: 'cloudok',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
       id: 'help/contacts',
       label: 'Contacts',
       customProps: {
