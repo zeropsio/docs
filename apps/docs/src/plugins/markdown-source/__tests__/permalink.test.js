@@ -22,7 +22,7 @@ test('normalizePermalinkKey handles custom slug .md URLs', () => {
     '/quickstart/deploy-your-first-app',
   );
   assert.equal(normalizePermalinkKey('/.md'), '/');
-  assert.equal(normalizePermalinkKey('/guides/backup/'), '/guides/backup');
+  assert.equal(normalizePermalinkKey('/features/backup/'), '/features/backup');
 });
 
 test('permalinkToDestRelative maps homepage and nested paths', () => {

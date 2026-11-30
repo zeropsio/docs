@@ -3446,6 +3446,34 @@ Allows integration with PostgreSQL-compatible clients and ORMs.
 
 More about it in [official ClickHouse docs](https://clickhouse.com/docs/interfaces/postgresql).
 
+## Rotating secrets
+
+[Rotating secrets](/features/env-variables#rotating-secrets) describes when and how to rotate, and what to do when it goes wrong. This section covers what is specific to ClickHouse.
+
+### What is rotated
+
+- The password of the `zerops` user: the `password` variable. `connectionString` follows.
+- The password of the `super` user: the `superUserPassword` variable.
+
+Users that you created yourself keep their passwords.
+
+### During the rotation
+
+| | Single-node | HA |
+|---|---|---|
+| ClickHouse | keeps running and serving queries | keeps running and serving queries, replication keeps running |
+| Open native (TCP) connections | stay open | stay open |
+| New connections and HTTP requests | are refused with the old password | are refused with the old password |
+| New connections and HTTP requests | are refused with the old password | are refused with the old password |
+
+### Good to know
+
+- **In HA mode the `super` password changes node by node.** For a short time a login as `super` is accepted or refused depending on which node answers. The `zerops` password changes on all nodes at once.
+- **The `zerops` user keeps only the new password.** Other authentication methods that you added to this user are removed.
+- **The `zerops` user must exist under this name.** If you renamed or dropped it, the rotation fails with the message that the secrets were rotated, but part of the service was left in an inconsistent state. The `super` password is new, and `password` matches no user. Rename the user back, or create it again with that name, and run the rotation again.
+- **Passwords stored inside ClickHouse objects are not updated.** This applies to Distributed tables with explicit credentials, dictionaries, named collections and `remote()` calls. Change the password there yourself.
+- **A backup that starts during the rotation can fail.** Run it again.
+
 ## Backup and Recovery
 
 Zerops provides comprehensive backup functionality using ClickHouse's native backup capabilities.
@@ -6931,6 +6959,36 @@ Import configuration version:
 curl -u elastic:generatedpassword http://elasticsearch:9200
 ```
 
+## Rotating secrets
+
+[Rotating secrets](/features/env-variables#rotating-secrets) describes when and how to rotate, and what to do when it goes wrong. This section covers what is specific to Elasticsearch.
+
+### What is rotated
+
+- The password of the `elastic` user: the `password` variable.
+- The passwords of the built-in users `kibana_system`, `logstash_system`, `beats_system` and `apm_system`. They get the same new value.
+
+`connectionString` holds no password and doesn't change.
+
+Users that you created yourself keep their passwords. API keys and tokens are not part of the rotation.
+
+### During the rotation
+
+| | Single-node | HA |
+|---|---|---|
+| Elasticsearch | keeps running | keeps running, the cluster stays formed |
+| Requests with the old password | are refused with `401` | are refused with `401`, on all nodes at once |
+| Requests with the old password | are refused with `401` | are refused with `401`, on all nodes at once |
+
+### Good to know
+
+- **The rotation needs some extra memory for a moment.** Zerops tries to add RAM to the service before the rotation, and the extra RAM is released again afterwards. This only works if the [maximum RAM](/features/scaling#minimum-and-maximum-ram) of the service leaves room for it. Several rotations in a row add up.
+- **Raise the maximum RAM before you rotate.** Ideally set it well above the current usage of the service for the rotation, so that Elasticsearch does not run out of memory. You can lower it again afterwards.
+- **API keys and tokens created earlier stay valid.** Revoke them yourself if they may have leaked.
+- **A password that you set yourself for a built-in user is replaced.** After the rotation `kibana_system`, `logstash_system`, `beats_system` and `apm_system` all use the value of the `password` variable.
+- **The rotation also works after you changed the `elastic` password by hand.** The password doesn't have to match the `password` variable.
+- **The health status of the service can show as failing for a short time.** It recovers when the containers receive the new variable.
+
 ## Configuration Options
 
 ### Plugin Management
@@ -8673,20 +8731,20 @@ Deleted services/projects have their backups kept for a 7-day grace period befor
 
 ## Command Line Interface
 
-You can also manage backups using the Zerops CLI (zCLI):
+You can also manage backups using the Zerops Setup Control (ZSC) from within a runtime container:
 
 ```bash
 # Create a backup
-zcli backup create myServiceName
+zsc backup-create myServiceName
 
 # Create a backup with tags (including protection)
-zcli backup create myServiceName --tags pre-deploy,protected
+zsc backup-create myServiceName --tags pre-deploy,protected
 ```
 
-Check `zcli backup --help` for current commands.
+Check `zsc --help` for current commands.
 
 :::note
-zCLI currently focuses on creation; listing/deletion/tag management is primarily via UI.
+zsc currently focuses on creation; listing/deletion/tag management is primarily via UI.
 :::
 
 ## Restoring Backups
@@ -8758,6 +8816,7 @@ When a project is deleted, the encryption key is permanently destroyed after 7 d
 2. **Verify Service Health**: Ensure the service is running properly with adequate resources
 3. **Check Platform Status**: Visit status.zerops.io for any ongoing incidents
 4. **Contact Support**: If issues persist, reach out with service name, failure time, and relevant logs
+
 
 ----------------------------------------
 
@@ -10061,6 +10120,39 @@ Zerops automatically generates variables based on service type.
 These variables cannot be deleted and are listed in the **Generated variables** section of the environment variables page. Some are read-only (like `hostname`), while others can be edited (like `PATH`). Some are sensitive, such as a generated database password, and a sensitive system variable can't be changed to plain.
 
 These variables can also be [referenced](#referencing-variables).
+
+### Rotating secrets {#rotating-secrets}
+
+For [PostgreSQL](/postgresql/how-to/connect#rotating-secrets), [MariaDB](/mariadb/how-to/connect#rotating-secrets), [Valkey](/valkey/overview#rotating-secrets), [ClickHouse](/clickhouse/overview#rotating-secrets), [Elasticsearch](/elasticsearch/overview#rotating-secrets), [Meilisearch](/meilisearch/overview#rotating-secrets), [Qdrant](/qdrant/overview#rotating-secrets), [Typesense](/typesense/overview#rotating-secrets), [Kafka](/kafka/overview#rotating-secrets) and [NATS](/nats/overview#rotating-secrets) services, Zerops can generate new values for the secrets of the service, such as its passwords, and apply them. It is meant for emergencies, for example when a password has leaked.
+
+Object storage has its own rotation of the secret key, see [Access object storage](/object-storage/how-to/access#rotating-secrets).
+
+The rotation covers only the secrets that Zerops generated for the service, always all of them together. Users, roles, passwords and keys that you created yourself are not part of it, unless the page of the service says otherwise.
+
+**Before you rotate**, make sure that:
+
+- the service is running and healthy,
+- no other operation is running on the service, such as a backup, a restore, scaling or maintenance,
+- a short outage is acceptable. New logins fail until the environment variables hold the new values, and depending on the service its open connections are closed.
+
+**To rotate:**
+
+1. Open the service detail and go to **Access details**.
+2. Click **Rotate secrets** and confirm.
+
+Zerops generates the new values, applies them in the service and then updates its environment variables. Variables that reference a rotated secret, such as `connectionString`, follow.
+
+**After the rotation:**
+
+- The old values no longer work.
+- Services that use the secrets keep the old values in their running processes. Reload or restart them, Zerops does not do it for you.
+
+**If the rotation fails**, the message tells you which of two things happened:
+
+- **The environment variables were not changed.** Run the rotation again. If it keeps failing, restart the service and run the rotation again.
+- **The secrets were rotated, but part of the service was left in an inconsistent state.** The environment variables hold the new values, and a part of the service may not use them yet. Run the rotation again. If it keeps failing, restart the service and run the rotation again.
+
+If the problem persists, contact support.
 
 ## Project Variables
 
@@ -14873,2522 +14965,6 @@ Have you build something that others might find useful? Don't hesitate to share 
 
 ----------------------------------------
 
-# Guides > Backup
-
-
-Zerops auto-backs up databases and storage daily (00:00-01:00 UTC) with X25519 encryption; backups are retained for 7 days minimum after service/project deletion.
-
-## Supported Services
-MariaDB, PostgreSQL, Qdrant, NATS, Meilisearch, Local Storage, SeaweedFS.
-
-**ClickHouse**: not on the standard auto-backup path — back it up with the native `BACKUP ALL ...` SQL command (super user), stored as `.tar.gz`.
-
-**Valkey**: supported, but with no schedule by default — set a schedule on the service or run a backup manually.
-
-**Not supported**: Runtimes, Object Storage (use S3 lifecycle policies), Elasticsearch.
-
-## Schedule Options
-- No backups
-- Once a day (default: 00:00-01:00 UTC)
-- Once a week
-- Once a month
-- Custom CRON: `minute hour day month weekday`
-
-## Tagging
-- Auto tags: `daily` (every backup), `weekly` (first Monday UTC), `monthly` (1st of month UTC)
-- User tags: Up to 24 chars (letters, numbers, `:-_`)
-- **Protected tags**: Exempt from automatic deletion — use for critical snapshots
-
-## Storage Limits
-- Included backup storage and egress depend on the project core: [pricing](/billing/pricing#project-core-plans)
-- Technical max: 1 TiB per project (shared across all services)
-
-## Retention Defaults
-- Minimum kept: 7 daily + 4 weekly + 3 monthly
-- Maximum per service: 50 backups
-
-## Encryption
-End-to-end with X25519 per-project keys. Decrypted only on download.
-
-## Grace Period
-7 days after service or project deletion before backups are permanently removed.
-
-## Backup Formats by Service
-| Service | Tool → Format |
-|---------|---------------|
-| PostgreSQL | `pg_dump` → `.zip` (per-schema custom-format `-Fc` dumps) |
-| MariaDB | `mariabackup` → `.xb.gz` (xbstream + gzip) — **not** `mysqldump` (that is the manual-export tool, a different operation) |
-| Meilisearch | `.dump` |
-| Qdrant | `.snapshot` |
-| NATS | `.tar.gz` |
-| Valkey | `valkey-cli --rdb` → `.rdb.gz` (RDB snapshot + gzip) |
-| Local Storage | tar → `.tar.gz` (archive of the live volume — pause database writes or use an application-level backup for guaranteed consistency) |
-| SeaweedFS | tar → `.tar.gz` (archive of the whole filesystem, restore by extracting through a mount) |
-| SeaweedFS | tar → `.tar.gz` (archive of the whole filesystem, restore by extracting through a mount) |
-
-## Gotchas
-- Valkey has no backup schedule by default → set one if the data must survive more than AOF persistence and replication cover, see [Valkey persistence](/valkey/overview#persistence).
-
-
-----------------------------------------
-
-# Guides > Build Cache
-
-
-Zerops uses a two-layer build cache: base layer (OS + prepareCommands) and build layer (buildCommands output). The `cache:` attribute in zerops.yml controls which files persist between builds. Changing `build.os`, `build.base`, `build.prepareCommands`, or `build.cache` invalidates both layers (cascade).
-
----
-
-## Two-Layer Architecture
-
-| Layer | Contains | Cached when |
-|-------|----------|-------------|
-| **Base layer** | OS, installed packages, prepareCommands output | prepareCommands unchanged |
-| **Build layer** | Files from `cache:` attribute after buildCommands | cache config unchanged |
-| **Build layer** | Files from `cache:` attribute after buildCommands | cache config unchanged |
-
-Both layers are currently **coupled** -- invalidating the base layer also invalidates the build layer (cascade invalidation).
-
-## Cache Lifecycle
-
-1. **Restoration**: cached files moved from `/build/cache` to `/build/source` (no-clobber -- source files win)
-2. **Build execution**: buildCommands run with cached + source files
-3. **Preservation**: specified cache files moved from `/build/source` to `/build/cache`
-
-No compression or network transfer -- fast directory rename operations within the container.
-
----
-
-## Configuration
-
-### Path-Specific Caching (Recommended)
-
-```yaml
-build:
-  cache: node_modules                # single path
-  cache: [node_modules, .next]       # multiple paths
-```
-
-All paths resolve relative to `/build/source`. Supports Go `filepath.Match` patterns (e.g., `"subdir/*.txt"`, `"package*"`). Forms `./node_modules`, `node_modules`, `node_modules/` are equivalent.
-
-### System-Wide Caching
-
-- **`cache: true`** -- preserves entire build container state. Best for global package managers (Go modules, pip)
-- **`cache: false`** -- only prevents caching within `/build/source`. Files outside (e.g., `$GOPATH`) **remain cached**
-
----
-
-## Cache Invalidation
-
-### Automatic Triggers
-
-Any change to these zerops.yml fields invalidates **both layers**:
-
-- `build.os`
-- `build.base`
-- `build.prepareCommands`
-- `build.cache`
-
-**DO NOT** add trivial changes to `prepareCommands` (e.g., adding `vim`) without understanding this will also invalidate cached `node_modules`, `vendor/`, etc.
-
-### Manual Triggers
-
-- **GUI**: Service detail -> Pipelines & CI/CD Settings -> Invalidate build cache
-- **API**: `DELETE /service-stack/{id}/build-cache`
-- **Version restore**: Activating a backup app version also invalidates cache
-
----
-
-## Per-Runtime Cache Recommendations
-
-| Runtime | Recommended `cache:` paths |
-|---------|---------------------------|
-| Node.js / Bun | `node_modules`, `.next`, `.turbo`, `package-lock.json` |
-| Go | `cache: true` (modules live outside /build/source) |
-| PHP | `vendor`, `composer.lock` |
-| Python | `cache: true` (pip installs globally) or `.venv` |
-| Rust | `target` |
-| Java | `cache: true` (.m2 lives outside /build/source) |
-| .NET | `cache: true` (NuGet outside /build/source) |
-| .NET | `cache: true` (NuGet outside /build/source) |
-
----
-
-## Common Pitfalls
-
-1. **No-clobber restore**: If source repo contains a file also in cache, **source wins** -- the cached version is silently skipped (logged but does not fail)
-2. **Lock file caching**: Cache lock files (`package-lock.json`, `composer.lock`) alongside dependency directories for consistent installs
-
-
-----------------------------------------
-
-# Guides > Cdn
-
-
-Zerops CDN has 6 global regions with a **fixed 30-day cache TTL** (HTTP Cache-Control headers are ignored by CDN but still affect browsers). Built on Nginx + Cloudflare geo-steering.
-
-## Regions
-1. **EU (Prague, CZ)** — Primary + all-region failover
-2. **EU (Falkenstein, DE)** — Secondary European
-3. **UK (London)**
-4. **AU (Sydney)**
-5. **SG (Singapore)**
-6. **CA (Beauharnois, Canada)**
-
-DNS TTL: 30 seconds. Geo-steering routes to nearest node. EU Prague is fallback if all others down.
-
-## CDN Modes
-
-### Object Storage CDN
-- URL: `https://storage.cdn.zerops.app/bucket/path`
-- Env var: `${storageCdnUrl}`
-- Direct from Object Storage through CDN
-
-### Static CDN
-- URL: `https://static.cdn.zerops.app/domain.com/path`
-- Env var: `${staticCdnUrl}`
-- For custom domains on static/nginx services
-- **Wildcard domains NOT supported**
-
-### API CDN
-- Coming soon
-- Env var: `${apiCdnUrl}`
-
-## Cache Behavior
-- TTL: **Fixed 30 days** (not configurable)
-- HTTP `Cache-Control` headers: Affect browser caching, **NOT CDN caching**
-- Eviction: LRU when storage capacity reached
-- First request: Fetched from origin and cached
-
-## Purge Patterns
-```
-/*            # All content
-/dir/*        # Directory contents
-/file$        # Specific file (exact match)
-/prefix*      # Pattern prefix match
-```
-Wildcard must be at end. Use `$` suffix for exact file match.
-
-### Purge via zsc
-
-Signature: `zsc cdn purge <domain> [path]` — the **domain is required first**; the path/pattern is the optional second arg (defaults to `*`). Works for **Static-Mode CDN only** — Object-Storage CDN content is purged via the REST API, not `zsc`. Run from a container whose CDN domain is active.
-```bash
-zsc cdn purge example.com               # Purge all cached content for the domain
-zsc cdn purge example.com "/images/*"   # Purge a directory
-zsc cdn purge example.com "/style.css$" # Purge exact file
-```
-
-## Gotchas
-1. **CDN URLs are project-scoped env vars**: `${storageCdnUrl}`, `${staticCdnUrl}`, `${apiCdnUrl}` are referenced directly with no hostname prefix (unlike service vars like `${storage_apiUrl}`)
-
-
-----------------------------------------
-
-# Guides > Choose Cache
-
-
-**Use Valkey.** It is the Redis-compatible in-memory data store on Zerops.
-
-## Decision Matrix
-
-| Need | Choice | Why |
-|------|--------|-----|
-| **Any caching need** | **Valkey** (default) | Active development, optional HA, Redis-compatible |
-| **Any caching need** | **Valkey** (default) | Active development, optional HA, Redis-compatible |
-
-## Valkey (Default Choice)
-
-- Redis-compatible drop-in replacement
-- **HA vs single → the `type` variant:** `valkey:single@7.2` / `valkey:ha@7.2`. Always write the variant — there is no default, and a bare `valkey@7.2` without `mode` creates the HA variant (3 containers). Available versions are `7.2`, `8.1` and `9.0`, in both variants. Write the version exactly as listed — the platform rejects `valkey@8` (`serviceStackTypeNotFound`).
-- **Scaling tier → the `profile` field:** `hobby` / `staging` *(default)* / `production`. Recommend `hobby` for dev (cheapest), `staging` for production; escalate to `production` only on a clear load signal. Omitting `profile` applies `staging`.
-- **Legacy form** (older YAML / existing services): `type: valkey@7.2` + `mode:` — `mode: NON_HA` ≡ `:single`, `mode: HA` ≡ `:ha`. Still accepted (remaps to the variant) but `mode` is deprecated; author new YAML as the variant + profile.
-- Connection: Valkey **requires auth** on Zerops — use `${cache_connectionString}` (full auth'd URL) or supply `${cache_password}` (e.g. `REDIS_PASSWORD: ${cache_password}`). There is no separate `${cache_user}` (default user + password); an unauthenticated `redis://${hostname}:6379` fails with `NOAUTH Authentication required`.
-
-
-----------------------------------------
-
-# Guides > Choose Database
-
-
-**Use PostgreSQL** for everything unless you have a specific reason not to — the best-supported database on Zerops, with optional HA, read replicas, and pgBouncer.
-
-## Decision Matrix
-
-| Need | Choice | Why |
-|------|--------|-----|
-| **General-purpose** | **PostgreSQL** (default) | Optional HA, read replicas, pgBouncer, best Zerops support |
-| MySQL compatibility | MariaDB | MaxScale routing, async replication |
-| Analytics / OLAP | ClickHouse | Columnar storage, ReplicatedMergeTree |
-| Analytics / OLAP | ClickHouse | Columnar storage, ReplicatedMergeTree |
-
-## PostgreSQL — two import-YAML choices, both fixed for the service's life
-
-**1. HA vs single node → the `type` variant** (NOT a `mode:` field):
-
-- `postgresql:single@<ver>` — one node. Default for dev and most apps.
-- `postgresql:ha@<ver>` — 3-node cluster + proxies. Production-grade; resources start at the production tier.
-
-**2. Scaling tier → the `profile` field** (autoscaling envelope + PostgreSQL tuning preset):
-
-| Workload | `:single` profile | `:ha` profile |
-|---|---|---|
-| dev / prototype / learning — cheapest | **`oltp-hobby`** | — (HA has no hobby) |
-| staging / early-stage app | `oltp-staging` *(single default)* | `oltp-staging` |
-| business-critical transactional | `oltp-production` | `oltp-production` *(HA default)* |
-| high-throughput OLTP at scale | — | `oltp-enterprise` |
-| analytics / warehouse | `olap-production` | `olap-production` |
-| ingestion / write-heavy | `writeheavy-production` | `writeheavy-production` |
-| ingestion / write-heavy | `writeheavy-production` | `writeheavy-production` |
-
-**Recommended defaults — set `profile` explicitly; escalate only on a clear signal:** dev → `postgresql:single@<ver>` + `profile: oltp-hobby` (lowest cost); production → `profile: oltp-staging` (move to `oltp-production` / `oltp-enterprise` only when load clearly warrants it). Omitting `profile` applies the default — single → `oltp-staging`, **HA → `oltp-production` (dedicated CPU + high minima)** — which over-provisions HA.
-
-```yaml
-services:
-  - hostname: db                  # dev — cheapest
-    type: postgresql:single@18
-    profile: oltp-hobby
-  - hostname: db                  # production HA — default tier (profile optional)
-    type: postgresql:ha@18
-    profile: oltp-production
-```
-
-- `profileOverrides` (individual params: `work_mem`, `max_wal_size`, `autovacuum_*`, …) is valid **only** with `profile: custom`.
-- `verticalAutoscaling` (CPU mode, min/max CPU/RAM/disk) tightens the envelope on top of any profile — no need for `custom` just to resize.
-
-**Legacy form — you may still meet it** in older YAML, recipes, or existing services: `type: postgresql@<ver>` + a separate `mode:` field. The mapping is `mode: NON_HA` ≡ `:single`, `mode: HA` ≡ `:ha`. The platform still accepts the legacy form (it remaps to the variant) but `mode` is **deprecated and ignored by validation**. Author new YAML as `:single`/`:ha` + `profile`; treat a discovered `mode:` as its equivalent variant.
-
-- Connection: the generated `${connectionString}` is `postgresql://${user}:${password}@${hostname}:5432` (no database path). Append `/${dbName}` yourself if your driver needs one — the db-name var is `dbName` (default `db`).
-
-## MariaDB
-
-- Type variant: `mariadb:single@<ver>` / `mariadb:ha@<ver>`. No `profile` — scale with `verticalAutoscaling`.
-- Connection: the generated `${connectionString}` is `mysql://${user}:${password}@${hostname}:3306` (no database path); append `/${dbName}` if your driver needs one.
-
-## ClickHouse
-
-- Type variant: `clickhouse:single@<ver>` / `clickhouse:ha@<ver>`. No `profile` — scale with `verticalAutoscaling`.
-- HA: replicated databases use a `Replicated(...)` engine `ON CLUSTER`; tables use a `Replicated*MergeTree` engine (without `ON CLUSTER`).
-
-
-----------------------------------------
-
-# Guides > Choose Queue
-
-
-**Use NATS** for most cases (simple, fast, optional JetStream persistence layer when durability is needed). Use **Kafka** only for enterprise event streaming with guaranteed ordering and unlimited retention.
-
-## Decision Matrix
-
-| Need | Choice | Why |
-|------|--------|-----|
-| **General messaging** | **NATS** (default) | Simple auth, fast, JetStream available when needed |
-| Enterprise event streaming | Kafka | SASL auth, 3-broker HA, unlimited retention |
-| Lightweight pub/sub | NATS — core | Low overhead, 8MB default messages, fire-and-forget |
-| Durable queues, replay, at-least-once | NATS — JetStream | Persistent streams, durable consumers, ack/redeliver |
-| Event sourcing / audit logs | Kafka | Indefinite topic retention, strong ordering |
-| Event sourcing / audit logs | Kafka | Indefinite topic retention, strong ordering |
-
-
-----------------------------------------
-
-# Guides > Choose Runtime Base
-
-
-The OS is part of the base identifier, never a separate field: `alpine/<tech>@<ver>` or `ubuntu/<tech>@<ver>` — the same value in the import `type` and in both `build.base` and `run.base` of zerops.yaml. Always write the prefix: a bare `<tech>@<ver>` is legacy and resolves differently per file (import → Ubuntu, zerops.yaml → Alpine), and `run.base` rewrites the service OS on every deploy.
-
-**Prefer Alpine** for standard apps. Switch to Ubuntu only for **glibc** needs (musl incompatibility): CGO-enabled Go, glibc-built Python/C-extension wheels, or the **Deno** runtime (Ubuntu image only). Needing a package is NOT itself a reason — both bases install packages (`sudo apk add` / `sudo apt-get install`). Use Docker only for pre-built images.
-
-## Decision Matrix
-
-| Need | Choice | Why |
-|------|--------|-----|
-| **Any standard app** | **Alpine** (default) | ~5MB, fast, secure, sufficient for 95% of apps |
-| glibc / CGO / C-extensions / Deno | Ubuntu | musl-incompatible binaries; Deno has no Alpine build (~100MB) |
-| Pre-built Docker images | Docker | VM-based, bring your own image |
-| Pre-built Docker images | Docker | VM-based, bring your own image |
-
-## Ubuntu
-
-- Size: ~100MB base
-- Package manager: `sudo apt-get update && sudo apt-get install -y <pkg>` (sudo required)
-- Version: 26.04 LTS (24.04 and 22.04 also available)
-- Use when: you need glibc (musl incompatibility) — CGO-linked Go, glibc-built C-extensions, or the Deno runtime (no Alpine build). Needing a package is NOT a reason — both bases install packages
-- Example: Go apps with CGO, Python packages with C extensions that don't compile on musl
-
-## Docker
-
-- **Runs in a VM** (not a container) — slower boot, higher overhead
-- Network: **Must use `--network=host`** or `network_mode: host` in compose
-- Scaling: Fixed resources only (no min-max auto-scaling), VM restarts on resource change
-- Disk: Can only increase, never decrease without recreation
-- Build phase runs in containers (not VMs)
-- **Always use specific version tags** — `:latest` is cached and won't re-pull
-
-
-----------------------------------------
-
-# Guides > Choose Search
-
-
-Four managed search engines, chosen by workload. **Meilisearch** for simple full-text search (the default). **Elasticsearch** for advanced queries or HA full-text. **Typesense** for autocomplete with typo-tolerance (HA-capable). **Qdrant** for vector / AI similarity search.
-
-## Decision Matrix
-
-| Need | Choice | Why |
-|------|--------|-----|
-| Simple full-text search (default) | **Meilisearch** | Instant setup, typo-tolerant, frontend-safe keys; single-node only (no HA) |
-| Advanced queries / HA full-text | **Elasticsearch** | Multi-node cluster, plugins, JVM tuning |
-| Autocomplete + typo-tolerance, with HA | **Typesense** | 3-node Raft consensus, CORS built-in, fast |
-| Vector / AI similarity | **Qdrant** | HTTP + gRPC, automatic cluster replication; internal-only |
-| Vector / AI similarity | **Qdrant** | HTTP + gRPC, automatic cluster replication; internal-only |
-
-## Meilisearch (Default for Simple Search)
-
-- API keys: `masterKey` (admin), `defaultSearchKey` (frontend-safe), `defaultAdminKey` (backend)
-- Production mode by default (no search preview dashboard)
-
-## Elasticsearch (Advanced / HA)
-
-- Plugins via `PLUGINS` (set in the service's `vault`, comma-separated)
-- JVM heap: `HEAP_PERCENT` (in the service's `vault`, default 50%)
-
-## Typesense (Fast Autocomplete)
-
-- API key via `apiKey` env var (immutable after generation)
-- Data persisted at `/var/lib/typesense`
-
-## Qdrant (Vector Search)
-
-- API keys: `apiKey` (full access), `readOnlyApiKey` (search only)
-
-
-----------------------------------------
-
-# Guides > Choose Storage
-
-
-**Use Object Storage** (S3) for uploads, media, and backups. **Use Local Storage** (`run.volume`) for anything that needs a real filesystem — SQLite and other embedded databases, single-node stateful apps, filesystem state shared between services. **Use SeaweedFS** when the shared filesystem must be highly available and the per-mount locking of a network filesystem is acceptable — the runtime mounts it from `run.startCommands`. **Shared Storage is deprecated** — existing services were converted to SeaweedFS. Human-facing comparison: [Storage on Zerops](/storage/overview).
-
-## Decision Matrix
-
-| Need | Choice | Why |
-|------|--------|-----|
-| User uploads, media, backups, logs | **Object Storage** (default) | S3 API, HA, cheapest per GB, survives independent of any service |
-| SQLite / Prometheus / filesystem-based databases | **Local Storage** | Single-kernel POSIX: locking and mmap are correct — the only Zerops storage where these workloads are safe |
-| Single-node stateful app (Gitea, etc.) | **Local Storage** | Persistent volume survives deploys and container replacement |
-| Filesystem state shared between services (certs, caches) | **Local Storage** | One volume mountable by multiple runtime services, writes visible immediately |
-| HA filesystem shared between services, no lock-dependent workloads | **SeaweedFS** | Replicated managed cluster, mounted by the runtime itself via `weed mount` in `run.startCommands`, or used over the filer HTTP API |
-| Temp/scratch files | Container disk | Fine as-is; lost on deploy |
-| Existing Shared Storage (`mount:`-based) setups | SeaweedFS (already converted) | Old mounts keep working via the `zeropsSharedStorageMounts` env; [take over the mount](/seaweedfs/how-to/migrate-from-shared-storage) or [migrate to Local Storage](/local-storage/how-to/migrate-from-shared-storage) |
-| Existing Shared Storage (`mount:`-based) setups | SeaweedFS (already converted) | Old mounts keep working via the `zeropsSharedStorageMounts` env; [take over the mount](/seaweedfs/how-to/migrate-from-shared-storage) or [migrate to Local Storage](/local-storage/how-to/migrate-from-shared-storage) |
-
-## Local Storage
-
-- Service type `local-storage:single@1`; runtime services mount it via `run.volume` in zerops.yaml: `volume: {hostname: <storage>, mountPath: /path (default /mnt/{hostname}), readOnly: false}`. One volume per runtime service; multiple services can mount the same volume.
-- The volume is local to one physical machine: **all containers of all connected services are co-located on the volume's machine**. Not HA today (an HA mode may be added in the future) — on hardware failure or maintenance, Zerops moves the volume to a healthy server and every connected service goes through a small outage (stop, move, start); volume recovery is not guaranteed, so backups are strongly recommended. Horizontal scaling of connected services is capped by that machine's capacity.
-- The volume survives deploys: new containers get the same volume attached. Mounted in runtime containers only (not build/prepare).
-- Capacity = the service's max disk in `verticalAutoscaling`. Usage is billed as the service's disk usage.
-- The service's own container has the volume at `/data` with SSH/web-shell access for direct inspection. Daily `.tar.gz` backups of the live volume are on by default — they can capture database files mid-write, so for SQLite schedule a `run.crontab` job that writes a consistent copy onto the volume (`sqlite3 <db> ".backup <path-on-volume>"`, `allContainers: false`) and let the archive pick that copy up. Snapshot-based point-in-time backups are planned.
-- SQLite single-writer restrictions still apply: locking is correct, but only one writer at a time — keep writes in one service/container and mount `readOnly: true` elsewhere.
-
-## Object Storage
-
-See the [object-storage integration guide](/guides/object-storage-integration): S3-compatible (MinIO), `objectStorageSize` quota, `AWS_USE_PATH_STYLE_ENDPOINT: true`, `${storage_*}` env var references. Not a filesystem — no locking, no partial writes, no mmap.
-
-## SeaweedFS
-
-See the [SeaweedFS integration guide](/guides/seaweedfs-integration): service type `seaweedfs:ha@3.85` / `seaweedfs:single@3.85`, exposes the filer at `<hostname>.zerops:8888` (HTTP API + FUSE via `weed mount`), no credentials. Zerops runs the cluster; mounting is the runtime's job (`run.startCommands` entry running `sudo /opt/zerops/bin/weed-3-85 mount ...` or `zsc shared-storage mount <hostname>`). Per-mount-only locks and an append-only store make databases unsafe on it — that workload belongs on Local Storage. Data capacity is capped at 60 GB.
-
-## Shared Storage (deprecated)
-
-Retired service type. Every existing Shared Storage service was converted in place into a SeaweedFS service (same containers, data and hostname). The GUI **Shared storage connections** page and the import-level `mount:` field are gone (`mount:` now fails with `yamlMountDeprecated`); the old runtime mounts survive as the `zeropsSharedStorageMounts` env (`|`-separated hostnames, mounted at `/mnt/<hostname>` on container start, best-effort, with a deprecation warning in the runtime log). Migration: add the `weed mount` start command, delete the env, deploy — see the [migration guide](/seaweedfs/how-to/migrate-from-shared-storage).
-
-
-----------------------------------------
-
-# Guides > Ci Cd
-
-
-Zerops supports GitHub/GitLab webhook triggers (new tag or push to branch) and GitHub Actions / GitLab CI via `zcli push` with an access token.
-
-## GitHub Integration (Webhook)
-
-### Setup (GUI)
-1. Service detail → Build, Deploy, Run Pipeline Settings
-2. Connect with GitHub repository
-3. Select repo + authorize (requires **full access** for webhooks)
-4. Choose trigger: **New tag** (optional regex filter) or **Push to branch**
-
-### GitHub Actions
-```yaml
-name: Deploy
-on: push
-jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: zeropsio/actions@v1.0.2
-        with:
-          access-token: ${{ secrets.ZEROPS_TOKEN }}
-          service-id: ${{ secrets.ZEROPS_SERVICE_ID }}
-```
-
-- `access-token`: From Settings → Access Token Management
-- `service-id`: From service URL or three-dot menu → Copy Service ID
-- The compact `zeropsio/actions` wrapper exposes only `access-token`/`service-id` — it **cannot pass `--setup`**. For a multi-setup `zerops.yaml`, install zcli and run `zcli push --service-id "${{ secrets.ZEROPS_SERVICE_ID }}" --setup <name>` instead
-
-## GitLab Integration (Webhook)
-
-### Setup (GUI)
-1. Service detail → Build, Deploy, Run Pipeline Settings
-2. Connect with GitLab repository
-3. Authorize (requires **full access** for webhooks)
-4. Choose trigger: **New tag** (optional regex) or **Push to branch**
-
-## Skip Pipeline
-Include `[ci skip]` or `[skip ci]` (with the square brackets) in the commit message (case-insensitive).
-
-## Disconnect
-Service detail → Build, Deploy, Run → Stop automatic build trigger.
-
-## Gotchas
-1. **External/CI deploys leave ZCP unaware**: a webhook or CI `zcli push` does not record the deploy in ZCP local state — the service stays at `deployState=never-deployed`. Bridge it with `zerops_workflow action="record-deploy" targetService="<hostname>"` when you return to the ZCP develop flow
-
-## GitLab CI
-
-```yaml
-deploy:
-  stage: deploy
-  image: ubuntu:latest
-  script:
-    - apt-get update && apt-get install -y curl
-    - curl -L https://zerops.io/zcli/install.sh | sh
-    - zcli login $ZEROPS_TOKEN
-    - zcli push --project-id $ZEROPS_PROJECT_ID --service-id $ZEROPS_SERVICE_ID
-  only:
-    - main
-```
-
-## Generic CI (Any System)
-
-Any CI system with shell access can deploy via `zcli push`:
-1. Install zcli: `curl -L https://zerops.io/zcli/install.sh | sh`
-2. Authenticate: `zcli login <access-token>`
-3. Deploy: `zcli push --project-id <id> --service-id <id>`
-
-### zcli push key flags
-| Flag | Description |
-|------|-------------|
-| `--project-id` | Target project ID |
-| `--service-id` | Target service ID |
-| `--setup` | zerops.yml setup name (if different from service hostname) |
-| `--version-name` | Custom version label (e.g. git tag) |
-| `--workspace-state` | `all` (default), `clean` (git clean), `staged` (staged only) |
-| `--no-git` | Deploy without git context |
-| `--deploy-git-folder` | Include `.git/` directory in deploy |
-| `--deploy-git-folder` | Include `.git/` directory in deploy |
-
-
-----------------------------------------
-
-# Guides > Cloudflare
-
-
-Use **Full (strict)** SSL mode in Cloudflare for production (plain "Full" is acceptable for testing) — **never "Flexible"**, which causes redirect loops. Shared IPv4 with Cloudflare proxy is not recommended.
-
-## DNS Configuration
-
-### CNAME (non-apex or with CNAME flattening)
-```
-CNAME <domain> <project-cname-target>
-```
-
-### DNS-Only (gray cloud)
-| IP Type | Records Required |
-|---------|-----------------|
-| Shared IPv4 | `A + AAAA` (both required for SNI) |
-| Dedicated IPv4 | `A` (AAAA optional) |
-| IPv6 only | `AAAA` |
-| IPv6 only | `AAAA` |
-
-## Wildcard Domains
-```
-Method A: A *.<domain> + AAAA *.<domain>
-Method B: CNAME *.<domain> <domain>
-ACME:     CNAME _acme-challenge.<domain> <domain>.zerops.zone
-```
-
-## Preparing a Service for Cloudflare
-
-Any runtime service (nodejs, go, python, etc.) can be put behind Cloudflare. Steps:
-
-1. **Create the service** with `enableSubdomainAccess: true` in import YAML:
-   ```yaml
-   services:
-     - hostname: myapp
-       type: nodejs@22
-       enableSubdomainAccess: true
-       minContainers: 1
-   ```
-2. **Deploy code** to the service (via `zcli push` or `buildFromGit`)
-3. **Configure Cloudflare DNS** to point to your Zerops project IP
-4. **Set SSL mode to "Full (strict)"** in Cloudflare dashboard
-
-The `enableSubdomainAccess: true` in step 1 is the portable mechanism — the first deploy (or GUI toggle) activates the L7 route; you do not need a separate enable step. (*In ZCP, `zerops_deploy` auto-enables it on first deploy; see the public-access guide for the eligible-mode list and the `serviceStackIsNotHttp` port-shape rejection in the Gotchas below.*)
-
-Internal service-to-service communication must always use `http://` — never `https://`. SSL terminates at the Zerops L7 balancer.
-
-## Gotchas
-1. **Wildcard SSL on Cloudflare Free**: Free plan doesn't proxy wildcard subdomains — use DNS-only or upgrade
-2. **"Service stack is not http or https"**: `zerops_subdomain enable` returns this when the service has no HTTP-shaped port (a worker, or a port without `httpSupport: true`) — it's about port shape, not deploy state. A READY_TO_DEPLOY service WITH `httpSupport: true` can be enabled; a deployed worker still cannot.
-
-
-----------------------------------------
-
-# Guides > Deployment Lifecycle
-
-
-Zerops build & deploy pipeline: temporary build container runs prepareCommands + buildCommands, uploads artifact via deployFiles, then deploys to runtime containers with optional readiness checks. Default is zero-downtime rolling deployment. Build has a 60-minute timeout. The pipeline emits events trackable via `zerops_events`.
-
----
-
-## Build Phase
-
-### Build Container Lifecycle
-
-The build container is **temporary** -- created on demand, destroyed after completion or failure.
-
-**Step-by-step execution order:**
-
-1. **Container creation** -- base environment from `build.base` (`<os>/<tech>@<ver>`; the prefix selects Alpine or Ubuntu, a bare value resolves to Alpine)
-2. **Source code download** -- from GitHub, GitLab, or zcli push to `/var/www`
-3. **Cache restoration** -- cached files moved to `/build/source` (no-clobber, source wins)
-4. **prepareCommands** -- install additional tools/packages (skipped if cache valid)
-5. **buildCommands** -- compile, bundle, package your application
-6. **Artifact upload** -- files matching `deployFiles` stored in internal Zerops storage
-7. **Cache preservation** -- files matching `cache:` moved to `/build/cache`
-8. **Container deletion** -- build container destroyed regardless of outcome
-
-### Build Limits
-
-- **Resources**: CPU 1-5 cores, RAM 8 GB fixed, Disk 1-100 GB (auto-scales, not charged separately)
-- **Timeout**: **60 minutes** hard limit -- no retry, must trigger new pipeline
-- **Cancellation**: only available before build finishes -- once artifact uploaded, deploy cannot be cancelled
-
-### Command Exit Codes
-
-- **Exit 0** -- success, next command runs
-- **Non-zero** -- build cancelled, check build log for errors
-- YAML list items = **separate shells**; use `|` block scalar for **single shell** (shared env/cwd)
-
----
-
-## Runtime Prepare Phase (Optional)
-
-Runs **after build, before deploy** when `run.prepareCommands` is defined. Creates a **custom runtime image** with additional system packages.
-
-**Execution order:**
-1. Create prepare container from `run.os` + `run.base`
-2. Copy files from `build.addToRunPrepare` to `/home/zerops/`
-3. Execute `run.prepareCommands` in order
-4. Snapshot as custom runtime image
-5. Image cached for future deploys
-
-**Cache invalidation triggers:**
-- Change to `run.os`, `run.base`, or `run.prepareCommands`
-- Change to `build.addToRunPrepare` file contents
-- Manual invalidation via GUI
-
-**DO NOT** include application code in the runtime prepare image. Deploy files arrive separately.
-
----
-
-## Deploy Phase
-
-### First Deploy
-
-For each new container (count based on auto scaling settings):
-
-1. **Install runtime** -- base image or custom runtime image
-2. **Download artifact** -- from internal storage to `/var/www`
-3. **initCommands** -- optional per-container initialization (runs every start/restart)
-4. **start command** -- launch application
-5. **Readiness check** -- if configured, gates traffic routing
-6. **Container active** -- receives incoming requests
-
-Multiple containers deploy **in parallel**.
-
-### Subsequent Deploys (Rolling Deployment)
-
-Default behavior (`temporaryShutdown: false`):
-
-1. New containers started (same count as existing)
-2. New containers go through steps 1-6 above
-3. **Both old and new versions run simultaneously** during transition
-4. Old containers removed from load balancer (stop receiving new requests)
-5. Old container processes terminated
-6. Old containers deleted
-
-### Deploy strategy & checks
-
-`temporaryShutdown` (in the `deploy` block) controls cutover order: `false` (default) starts new containers before removing old ones (zero-downtime); `true` stops old before new (downtime, use only when two versions cannot coexist — exclusive DB migrations, singleton locks). The **readiness check** gates traffic to the new container during a deploy; the **health check** monitors the live app continuously. For check behavior, params, the httpGet/exec timeouts, and the production pattern, see `zerops_knowledge uri="zerops://guides/readiness-health-checks"`.
-
----
-
-## Event Timeline (zerops_events)
-
-Typical pipeline events in chronological order:
-
-1. **`stack.build` process RUNNING** -- build container created, pipeline started
-2. **`stack.build` process FINISHED** -- build complete, artifact uploaded
-3. **`appVersion` build event ACTIVE** -- the new version is deployed and running (this is the terminal success state, NOT "launching")
-4. **Service status returns to RUNNING** -- all containers active, deploy complete
-
-**Terminal states:**
-- Build done: `stack.build` process status = `FINISHED`
-- Build failed: `stack.build` process status = `FAILED`
-- Deploy done: service containers all active, new appVersion is `ACTIVE`
-
-**DO NOT** keep polling after `stack.build` shows `FINISHED` -- that means the build itself is complete. The `ACTIVE` status on appVersion means deployed and running.
-
----
-
-## Build Event Polling Checklist
-
-When monitoring a build/deploy via `zerops_events`:
-
-1. **Filter by service**: always use `serviceHostname` parameter to avoid stale events from other services or previous iterations
-2. **Check `stack.build` process**: look for status `FINISHED` (success) or `FAILED` (error). Once `FINISHED`, the build is done — stop polling build status
-3. **Check `appVersion` build event**: status `ACTIVE` means deployed and running. This confirms deploy completion
-4. **Do NOT confuse build events**: `stack.build` process `RUNNING` = build in progress. `appVersion` `ACTIVE` = already deployed. These are different events
-5. **Timeout guidance**: builds have a 60-minute hard limit. If no `FINISHED` after ~5 minutes for typical apps, check build logs via `zerops_logs`
-6. **Stale events**: project-level events may include old builds from previous deploys. Always verify the event timestamp and service match
-
-## Application Versions
-
-Zerops keeps **10 most recent versions**. Older auto-deleted. Any archived version can be **restored** -- activates that version, archives current, restores env vars to their state when that version was last active.
-
-## Gotchas
-
-1. **initCommands run on EVERY container start** -- including restarts and horizontal scaling, not just deploys
-2. **initCommands failures DO fail the deploy** -- `run.initCommands` run during runtime-prepare, BEFORE the start command, and are deploy-gating: a non-zero exit aborts the deploy. The platform emits `RUN.INIT COMMANDS FINISHED WITH ERROR` in the runtime log and surfaces the failed command + exit code on the `stack.build` process (`commandExec` / "init command failed"). The new appVersion goes to `DEPLOY_FAILED` and is **never activated**; the start command never runs and the previously-active version keeps serving. **Diagnose via `appVersion.status` (`DEPLOY_FAILED`) + `activationDate` (`null`), NOT the service status** — the service stays `ACTIVE` on the old version, so service-status alone reads as "fine". Keep init commands idempotent and exit 0.
-
-## SSHFS Mount and Deploy Interaction
-
-When using SSHFS (`zerops_mount`) for dev workflows, deploy replaces the container. This has important consequences:
-
-1. **After deploy, run container only has `deployFiles` content.** All other files (including zerops.yml if not in deployFiles) are gone — persistent data belongs in a [storage service](/storage/overview). Use `deployFiles: [.]` for dev services to ensure zerops.yml and source files survive the deploy cycle.
-2. **SSHFS mount auto-reconnects only while the service is running.** Usually no remount is needed, but if the mount goes stale after a deploy (stat/ls returns empty, writes hang), recover it explicitly with `zerops_mount action="mount"`. A stopped service has no live mount until it starts again.
-3. **zerops.yml must be in deployFiles** for dev self-deploy lifecycle. Without it, subsequent deploys from the container fail because zerops.yml is missing.
-
-**Three kinds of "mount" (disambiguation):**
-- `zerops_mount` -- SSHFS tool, mounts service `/var/www` locally for development. This is a dev workflow tool.
-- SeaweedFS mount -- `weed mount` (or `zsc shared-storage mount <hostname>`) run as a `run.startCommands` entry in zerops.yml, mounts a [SeaweedFS](/seaweedfs/overview) service's filer at a directory of your choice. There is no `mount` field in zerops.yml (a `run.mount` is silently ignored) and the import-level `mount:` of the deprecated Shared Storage is rejected. These are completely unrelated features.
-- Local Storage volume -- platform feature, mounts a Local Storage service's persistent volume via the `run.volume` field in zerops.yml (`volume: {hostname, mountPath, readOnly}`). The volume survives deploys: new containers get the same volume attached at the configured `mountPath`.
-
-
-----------------------------------------
-
-# Guides > Environment Variables
-
-
-Zerops manages environment variables at two scopes (project and service) with strict build/runtime isolation. Variables are set via zerops.yml, import.yml `vault`, GUI, or API. **Project vars auto-inherit into every runtime service** — read them directly, no declaration. Managed services (databases, caches, search, queues, storage) do not receive project vars. **Cross-service (sibling) vars do NOT auto-inject under the default `envIsolation=service`** — reference a sibling's value explicitly as `${hostname_varname}` in `run.envVariables` (siblings are injected as bare `<host>_KEY` vars only when the owning service shares them via `none` or `service@<reader-hostname>`). **Every user-defined var, project or service, is plain or sensitive.** Sensitive values are encrypted at rest and plain text inside containers; the API returns `REDACTED` for them unless the request is in [sudo mode](#reading-sensitive-values) and the role isn't read-only. A running process keeps its boot-time env — restart it (not reload) to pick up a changed value. **Adding or editing more than one variable? Use the [.env file endpoint](#bulk-changes--use-the-env-file-endpoint)** — one request and one process for the whole set, never one request per variable.
-
----
-
-## Scope Hierarchy
-
-| Scope | Defined In | Visibility | Editable Without Redeploy |
-|-------|-----------|------------|--------------------------|
-| **Project** (plain or sensitive) | import.yml `project.vault`, GUI, API | All runtime services (auto-inherited), not managed services | Yes (restart to apply) |
-| **Service custom / secret** (plain / sensitive) | import.yml `vault`, `dotEnvVariables`, `dotEnvSecrets`, GUI, API | Single service | Yes (restart to apply) |
-| **Service basic (build)** | zerops.yml `build.envVariables` | Build container only | No (redeploy required) |
-| **Service basic (runtime)** | zerops.yml `run.envVariables` | Runtime container only | No (redeploy required) |
-| **Service basic (runtime)** | zerops.yml `run.envVariables` | Runtime container only | No (redeploy required) |
-
-## Bulk Changes — Use the .env File Endpoint
-
-**When you add, edit or delete more than one variable, send them all at once as a `.env` file.** Each single-variable API call starts its own process, so setting 30 variables one by one starts 30 processes. The env file endpoint applies the whole set in **one request and one process**. In the GUI, the equivalent is the bulk editor on the **Environment variables** page.
-
-Look up the env file endpoints by operation ID in the [OpenAPI spec](https://api.app-prg1.zerops.io/api/rest/public/swagger/openapi.yml) (plain-text YAML; search it for the ID to get the current path and request body):
-
-| Scope | Read the file | Write the file |
-|-------|---------------|----------------|
-| **Service** | `GetUserDataEnvFileForEdit` | `UpdateUserDataEnvFile` |
-| **Project** | `GetProjectEnvFileForEdit` | `UpdateProjectEnvFile` |
-| **Project** | `GetProjectEnvFileForEdit` | `UpdateProjectEnvFile` |
-
-**The `sensitive` flag picks the group.** Variables are either sensitive or non-sensitive, and each request works on one group only. A `PUT` makes that group match the file exactly:
-
-- Keys in the file are **upserted** (created or updated).
-- Keys in the group that are **not in the file are deleted**.
-- A key that already exists in the **other** group makes the request **fail**.
-
-Workflow:
-
-1. `GET` the current file for the group (`sensitive=true` or `false`). It comes back in exactly the form the `PUT` accepts. Reading sensitive values requires sudo mode.
-2. Edit the file: add, change or remove `KEY=value` lines.
-3. `PUT` the whole file back with the same `sensitive` value:
-
-```json
-{
-  "envFile": "APP_KEY=abc123\nDB_PASSWORD=secure123\nMAIL_HOST=smtp.example.com",
-  "sensitive": true
-}
-```
-
-4. Wait for the single returned process, then restart the affected services once.
-
-**DO NOT** loop over variables and call the single-variable endpoint for each one. **DO NOT** `PUT` only the new or changed keys: every key of the group left out of the file is deleted. Use the single-variable endpoints only when changing exactly one variable. When creating services, set the variables in import.yml with `vault`, `dotEnvVariables` or `dotEnvSecrets` (see [Import: vault and .env keys](#dotenvsecrets)).
-
-## Variable Precedence
-
-Total order for the bare key (highest wins): **system/platform > yaml-baked `run.envVariables` > service custom/secret var > project**.
-
-1. **yaml-baked `run.envVariables` owns its key** — a service custom or secret var set on the same key is **rejected** (`userDataDuplicateKey`); the two never coexist. To change a yaml-baked value, edit `zerops.yml` and redeploy.
-2. **Service-level** wins over **project-level**.
-3. Build and runtime are **separate environments** -- same key can have different values in each.
-
-**DO NOT** set a custom or secret service var on a key already declared in `run.envVariables` — the platform rejects it. The yaml var owns the key; edit the yaml and redeploy instead.
-
-## Build/Runtime Isolation
-
-Build and runtime run in **separate containers**. Variables from one phase are not visible in the other unless explicitly referenced with prefixes:
-
-| Want to access | From | How |
-|---------------|------|-----|
-| Runtime var `API_KEY` | Build container | `${RUNTIME_API_KEY}` — runtime `run.envVariables` are known at build time, so the build can read them |
-| Build var `BUILD_ID` | Runtime container | **Not available.** The build container is destroyed after build and its vars are not carried into the runtime env store — `${BUILD_BUILD_ID}` reaches the runtime process as the literal string `${BUILD_BUILD_ID}`. Persist the value into a deployed file, or recompute it at runtime. |
-| Build var `BUILD_ID` | Runtime container | **Not available.** The build container is destroyed after build and its vars are not carried into the runtime env store — `${BUILD_BUILD_ID}` reaches the runtime process as the literal string `${BUILD_BUILD_ID}`. Persist the value into a deployed file, or recompute it at runtime. |
-
-```yaml
-zerops:
-  - setup: app
-    build:
-      envVariables:
-        API_KEY: ${RUNTIME_API_KEY}   # reads runtime API_KEY during build
-    run:
-      envVariables:
-        API_KEY: "12345-abcde"
-```
-
-## Cross-Service References — Explicit `${hostname_varname}` Required
-
-Under the default `envIsolation=service`, a service does **NOT** automatically see another service's variables — **not even a managed database's connection vars**. To use a sibling's value, reference it explicitly in `run.envVariables`; the left-hand key is the name your app reads, the right-hand `${hostname_varname}` is the source:
-
-```yaml
-run:
-  envVariables:
-    DB_HOST: ${db_hostname}
-    DB_PASS: ${db_password}
-    DATABASE_URL: ${db_connectionString}
-    CACHE_URL: ${cache_connectionString}
-```
-
-- The reference **resolves at container start**, independent of isolation mode — the referenced var does not need to exist at definition time.
-- An **unresolved ref stays literal** (`${db_hostname}` reaches the process verbatim) — no error, no blank. A wrong hostname/var on the right-hand side becomes a literal string and the app fails at connect time.
-- **Hostname charset**: service hostnames are lowercase alphanumeric only (`[a-z0-9]`) — the platform rejects dashes, underscores, and uppercase with `serviceStackNameInvalid`. So a ref is simply `${hostname_varname}` with the literal hostname (service `cache` → `${cache_port}`); there is no dash-to-underscore rewrite to reason about, because a dashed hostname cannot exist.
-
-Sibling vars are auto-injected as bare `<host>_KEY` OS env vars only when the **owning** service shares them, via `none` or a `service@<reader-hostname>` grant — see Isolation Modes. New projects are `service`; rely on explicit refs.
-
-### Cross-Service References in API vs Runtime
-
-Cross-service references (`${hostname_varname}`) are **resolved at container start time**, not at definition time:
-
-- **`zerops_discover` with `includeEnvs=true`** returns the **literal template** (e.g., `${db_password}`), NOT the resolved value. The service-env API stores templates, not resolved values, and returns only the service's own user-set + intrinsic vars — yaml-baked `run.envVariables` come from the app-version, project vars from the project scope. Assemble across scopes (or read in-container) for the effective env.
-- **Inside the running container**, environment variables contain the actual resolved values.
-- **Restarting a service does NOT change** what `zerops_discover` returns — it always shows templates. To verify resolved values, check from inside the container.
-
-### Isolation Modes (envIsolation)
-
-`envIsolation` is a space-separated rule list set at project scope and optionally overridden per service (the service value replaces the project value, no merge). **It is owner-side and directional**: a service's own rules decide who sees ITS vars. The reader's rules never widen what the reader receives, so a compromised container cannot grant itself access to sibling secrets.
-
-| Rule | Behavior |
-|------|----------|
-| `service` (default) | **Siblings are isolated.** A service sees only its own vars + project vars (runtime services only) + the explicit `${hostname_varname}` refs it declares in `run.envVariables`. Managed-service connection vars also require an explicit ref. |
-| `none` | Every service sees this service's vars as bare `<host>_KEY` OS env vars. Broad — prefer `service@name` for new projects. |
-| `service@name` | The service with hostname `name` additionally sees this service's vars as bare `<host>_KEY` vars. |
-| `-service@name` | The service with hostname `name` never sees this service's vars, even when `none` is present. |
-| `-service@name` | The service with hostname `name` never sees this service's vars, even when `none` is present. |
-
-Evaluation for reader R against owner O's rules: `-service@R` → hidden, else `service@R` → visible, else `none` → visible, else hidden. A service always sees its own vars.
-
-Set in import.yml at project or service level:
-```yaml
-project:
-  envIsolation: service@zcp        # zcp sees every service that inherits this value
-services:
-  - hostname: db
-    envIsolation: none             # per-service: expose THIS service's vars to all siblings
-  - hostname: api
-    envIsolation: service          # per-service: opt out of the project grant, nobody sees api vars
-  - hostname: cache
-    envIsolation: none -service@api  # everyone except api sees cache vars
-```
-
-**Default (`service`) is the right choice.** Wire cross-service explicitly with `${hostname_varname}` — it works in every mode, so code stays correct if isolation ever changes. When one tooling or admin service needs broad read access, grant it with `service@<hostname>` at project level instead of switching to `none`.
-
-## Project Variables -- Auto-Inherited
-
-Project variables are **automatically available in every runtime service, in both runtime AND build containers** — injected as OS env vars at container start.
-
-**Managed services do NOT receive project variables**: PostgreSQL, MariaDB, MySQL, ClickHouse, Valkey, Kafka, NATS, Elasticsearch, Meilisearch, Typesense, Qdrant, Object Storage and SeaweedFS. Their own vars, `${hostname_varname}` references to other services' vars, and `envIsolation` work as usual.
-
-In runtime services, read them directly from application code (`process.env.API_URL`). From zerops.yaml, reference them by name with `${VAR_NAME}` — **no `RUNTIME_` prefix** (that prefix is only for lifting a service's own runtime var into its build context).
-
-**In shell commands** (buildCommands, initCommands, start) project vars are directly readable:
-```yaml
-build:
-  buildCommands:
-    - echo "building for $API_URL"                # shell reads the OS env var
-    - VITE_API_URL=$API_URL npm run build         # or pass it forward by shell prefix
-```
-
-**In `build.envVariables` / `run.envVariables` YAML** (to forward a project var under a framework-conventional name) reference it directly without prefix:
-```yaml
-build:
-  envVariables:
-    VITE_API_URL: ${API_URL}              # project var API_URL read as-is
-run:
-  envVariables:
-    CORS_ALLOWED_ORIGIN: ${FRONTEND_URL}  # forwarded under a different name
-```
-
-To **override** a project variable for one service, define a service-level variable with the same key and a DIFFERENT VALUE (not a reference to the project var):
-```yaml
-run:
-  envVariables:
-    LOG_LEVEL: debug    # overrides project-level LOG_LEVEL for this service
-```
-
-### Self-Shadow Trap — same name on both sides
-
-Writing `varname: ${varname}` (the left key identical to the source on the right) is always wrong:
-
-```yaml
-run:
-  envVariables:
-    API_URL: ${API_URL}            # project-level self-shadow
-    db_hostname: ${db_hostname}    # cross-service self-shadow
-```
-
-The interpolator sees the service-level variable of that name first, can't recurse back to the inherited/referenced value, and the OS env var resolves to the literal string `${varname}` — the app then connects to `"${db_hostname}:5432"` and crashes.
-
-- For a **project var** you only want to read: delete the line — it already auto-inherits.
-- For a **cross-service** value: use a **different** left-hand name (`DB_HOST: ${db_hostname}`), never the same name.
-
-### Typical pattern: project-level URL constants for dual-runtime recipes
-
-Dual-runtime recipes (frontend SPA + backend API) use project-level URL constants as the single source of truth for cross-service URLs, derived from `${zeropsSubdomainHost}` (a platform-generated project-scope var present from project creation):
-
-```yaml
-project:
-  envVariables:
-    API_URL: https://apistage-${zeropsSubdomainHost}-3000.prg1.zerops.app
-    FRONTEND_URL: https://appstage-${zeropsSubdomainHost}.prg1.zerops.app
-```
-
-The frontend consumes `API_URL` via plain `${API_URL}` in `build.envVariables` (baked into the bundle at compile time). The API consumes `FRONTEND_URL` via plain `${FRONTEND_URL}` in `run.envVariables` (CORS allow-list). Set the same names on the workspace project via `zerops_env project=true action=set` after provision.
-
-## Secret (Sensitive) Variables
-
-- **Every user-defined var, project or service, has a `sensitive` flag.** Sensitive = "secret": encrypted at rest with a per-project key, masked in the GUI, plain text inside the containers (the app needs it). Plain = "custom" var.
-- Set via GUI (**Secret variables** section), import.yml (`vault` with `sensitive: true`, `dotEnvSecrets`), or API (`sensitive: true`). **`sensitive` defaults to `false` in every API request body** — omit it and the var is stored plain.
-- A sensitive **system** var (e.g. a generated database password) cannot be changed to plain.
-- Can be updated without redeploy, but the service **must be restarted** to pick it up.
-- A yaml-baked `run.envVariables` key and a secret on the **same key cannot coexist** — the platform rejects the secret with `userDataDuplicateKey`. The yaml owns the key; edit the yaml and redeploy to change it.
-
-### Reading Sensitive Values
-
-Endpoints below are named by operation ID; search the [OpenAPI spec](https://api.app-prg1.zerops.io/api/rest/public/swagger/openapi.yml) for the ID to get the current path.
-
-- List and detail endpoints return **`REDACTED`** for a sensitive value unless the request is in **sudo mode** AND the role is not read-only. The read-only role never gets the value.
-- Reveal one value: `GetUserDataSensitiveValue` (service var) or `GetProjectEnvSensitiveValue` (project var). Both require sudo mode.
-- Sudo mode: a GUI user enters it by re-authorizing. An API token has it only if created with `sudo: true`, and creating such a token itself requires sudo mode. **A token without sudo always gets `REDACTED`.**
-- Export (`ExportProject`, `ExportServiceStack`) writes sensitive entries as `value: REDACTED` unless called with `reveal=true` (sudo mode). The project env file endpoint (`GetProjectEnvFile`) takes the same `reveal` parameter.
-
-### API Request Bodies
-
-- Single-variable create and update (service and project vars) accept `sensitive` (default `false`). Responses include `sensitive`, `editable` and `internal`.
-- Project create: `envVariables` (plain) and `envSecrets` (sensitive), each an array of `{key, content}`.
-- Service create and trigger-pipeline: `envVarsFile` (plain) and `envSecretsFile` (sensitive), both `.env` text. `userDataEnvFile` is deprecated.
-- Env file read/write: see [Bulk Changes](#bulk-changes--use-the-env-file-endpoint).
-
-**DO NOT** re-import an export containing `value: REDACTED` — the literal string `REDACTED` is stored as the value. Export with `reveal=true` or fill the values in first.
-
-### Import: vault and .env Keys {#dotenvsecrets}
-
-Import.yml keys for env vars (project and service level unless noted):
-
-```yaml
-#yamlPreprocessor=on
-project:
-  name: my-project
-  vault:
-    LOG_LEVEL: info                 # plain
-services:
-  - hostname: app
-    type: nodejs@22
-    vault:
-      APP_KEY:                      # sensitive: block form, never inline {...}
-        value: <@generateRandomString(<32>)>
-        sensitive: true
-      PORT_OFFSET: 10               # unquoted numbers/booleans are accepted
-    dotEnvSecrets: |                # service level only, all entries sensitive
-      DB_PASSWORD=secure123
-    dotEnvVariables: |              # service level only, all entries plain
-      MAIL_HOST=smtp.example.com
-```
-
-- A `vault` entry is either `KEY: value` (plain) or an object with only `value` and `sensitive`. **Any other key in the object is rejected** — a typo like `sensitve` fails the import, so a secret is never silently stored as plain.
-- **Write sensitive entries in block form, never inline `{ value: ..., sensitive: true }`.** Preprocessor functions can contain commas and brackets that break inline YAML.
-- `envVariables` and `envSecrets` are **deprecated** at both levels but still accepted. Export always writes `vault`.
-- Requires `#yamlPreprocessor=on` if using generator functions.
-
-## envReplace -- File-Level Substitution
-
-Replaces placeholders in deployed files with environment variable values **during deployment** (not at runtime).
-
-```yaml
-run:
-  envReplace:
-    delimiter: "%%"
-    target:
-      - ./config/
-      - ./templates/settings.json
-```
-
-| Parameter | Required | Description |
-|-----------|----------|-------------|
-| `delimiter` | Yes | Wrapping characters (e.g., `%%` makes `%%VAR%%`). String or array |
-| `target` | Yes | Files or directories to process. String or array |
-| `target` | Yes | Files or directories to process. String or array |
-
-**DO NOT** expect directory targets to recurse into subdirectories. `./config/` processes only files directly in `config/`, not `config/jwt/`. Specify each subdirectory explicitly.
-
-## Naming Restrictions
-
-**Key**: must match `[a-zA-Z_]+[a-zA-Z0-9_]*`. Case-sensitive. Must be unique within scope regardless of case.
-
-**Value**: ASCII only. No EOL characters.
-
-## Restart Requirement
-
-An env-store change (secret or project) propagates to the container in ~5–10s without a redeploy, but the **running process keeps its boot-time environ** — only newly-spawned processes see it.
-
-**DO NOT** expect hot-reload of env vars. After changing secrets or project vars, **restart the service** (not reload — reload does not re-read env for the running process; PHP-FPM keeps its boot config). For `zerops.yml` `run.envVariables` changes, a **full redeploy** is required (they are baked into the app version).
-
-## System-Generated Variables
-
-Zerops auto-generates variables per service (e.g., `hostname`, `PATH`, DB connection strings). Some are **hard-reserved** and rejected if you try to set them — `PATH` returns `userDataUseOfSystemKey` in any `envVariables` block. **System keys and the `ZEROPS_` prefix are matched case-insensitively**, so `path` and `zerops_foo` are rejected too. `config` is reserved for both project and service variables. `port` is not reserved on runtime services. Overridable platform vars include `envIsolation` / `sshIsolation` / `zeropsSubdomainHost` (and the CDN URLs) — but never `PATH`. Reference any of them from another service with an explicit `${hostname_varname}`.
-
-
-----------------------------------------
-
-# Guides > Firewall
-
-
-Zerops uses nftables with restricted TCP ports 1-1024 (only 22, 53, 80, 123, 443, 587 allowed); UDP and ports 1025-65535 are unrestricted.
-
-## Port Modification
-Contact `support@zerops.io` with Project ID + Organization ID to request changes to restricted ports.
-
-
-----------------------------------------
-
-# Guides > Local Development
-
-
-Develop locally with hot reload while connecting to Zerops managed services (DB, cache, storage) via VPN. ZCP generates `.env` with real credentials. Deploy to Zerops with `zerops_deploy` which uses `zcli push` under the hood.
-
----
-
-## Setup
-
-### Prerequisites
-- **zcli** installed: `npm i -g @zerops/zcli` or [docs.zerops.io/references/cli](https://docs.zerops.io/references/cli)
-- **VPN**: WireGuard (installed by zcli automatically on first `zcli vpn up`)
-- **Project-scoped token**: Create in Zerops GUI → Settings → Access Tokens → Custom access per project
-
-### Configuration
-```json
-// .mcp.json (in project root)
-{
-  "mcpServers": {
-    "zcp": {
-      "command": "zcp",
-      "env": { "ZCP_API_KEY": "<project-scoped-token>" }
-    }
-  }
-}
-```
-
----
-
-## Workflow
-
-### 1. Connect to Zerops services
-```bash
-zcli vpn up <project-id>
-```
-- All services accessible by hostname (e.g., `db`, `cache`)
-- One project at a time — switching disconnects the current
-- **Env vars NOT available via VPN** — use `.env` file instead
-
-### 2. Load credentials
-ZCP writes `.env` via `zerops_env action="generate-dotenv"` (it merges three input channels — project `envVariables`, zerops.yaml `run.envVariables`, and `.env.local` — into one resolved file):
-```
-db_hostname=db
-db_port=5432
-db_password=<actual-password>
-db_connectionString=postgresql://db:<actual>@db:5432
-```
-> Don't hand-edit `.env` directly — the next `generate-dotenv` refuses with a diff if it finds keys it didn't produce. Put manual overrides in `.env.local` (a no-touch input channel that survives regeneration), or pass `force=true`.
-
-### 3. Develop locally
-Start your dev server as usual — hot reload works against Zerops managed services over VPN.
-
-### 4. Deploy to Zerops
-```
-zerops_deploy targetService="appstage"
-```
-Uses `zcli push` under the hood. Blocks until build completes.
-
----
-
-## zerops.yml for Local Mode
-
-The same `zerops.yml` works for both local push and container deploy:
-
-```yaml
-zerops:
-  - setup: appstage
-    build:
-      base: nodejs@22
-      buildCommands:
-        - npm ci
-        - npm run build
-      deployFiles: ./dist
-    run:
-      start: node dist/server.js
-      ports:
-        - port: 3000
-          httpSupport: true
-      envVariables:
-        DB_URL: ${db_connectionString}
-```
-
-`${hostname_varName}` references are resolved by Zerops at container runtime — they work regardless of push source (local or container).
-
----
-
-## Connection Troubleshooting
-
-| Symptom | Diagnosis | Fix |
-|---------|-----------|-----|
-| `nc -zv db 5432` times out | VPN not connected | `zcli vpn up <project-id>` |
-| VPN connected, still timeout | Wrong project | `zcli vpn up <correct-project-id>` |
-| Connected but auth fails | Stale .env | Regenerate: `zerops_env action="generate-dotenv"` |
-| Service unreachable | Service stopped | `zerops_manage action="start" serviceHostname="db"` |
-| Service unreachable | Service stopped | `zerops_manage action="start" serviceHostname="db"` |
-
-### Diagnostic sequence
-1. `zerops_discover service="db"` — is service RUNNING?
-2. `nc -zv db 5432 -w 3` — network reachable?
-3. Compare `.env` vs `zerops_env action="generate-dotenv" preview=true` (or `zerops_discover includeEnvValues=true` for stored values — `includeEnvs` returns key templates, not resolved values) — credentials current?
-
----
-
-## Multi-Project
-
-Each project directory has its own `.mcp.json` + `.zcp/state/`. VPN is one per machine — switch manually.
-
----
-
-## Gotchas
-
-1. **`.env` contains secrets**: Add to `.gitignore` immediately — never commit
-2. **Object storage (S3)**: Uses HTTPS apiUrl — may work without VPN but not fully verified. Include VPN as fallback
-
-
-----------------------------------------
-
-# Guides > Logging
-
-
-Zerops captures stdout/stderr as logs; use syslog output format for severity filtering. Supports forwarding to Better Stack, Papertrail, or self-hosted ELK via syslog.
-
-## Log Types
-1. **Build logs** — output from build pipeline
-2. **Prepare runtime logs** — output from custom runtime image creation
-3. **Runtime/Database logs** — operational output (stdout/stderr)
-
-## Access Methods
-
-### CLI
-```bash
-zcli service log -S <service-id>                     # Runtime logs (select via -S/--service-id, NOT a positional name)
-zcli service log -S <service-id> --show-build-logs   # Build logs
-```
-Agents in this ecosystem read runtime logs via the `zerops_logs` MCP tool — it fetches **runtime logs only** (no build-log flag); build logs surface by auto-attachment on a deploy-failure response.
-
-## Severity Filtering
-Logs must output to **syslog format** for severity filtering to work. Plain stdout/stderr logs appear as "info" level.
-
-## Log Forwarding
-
-### Ready-Made Integrations
-- **Better Stack** — cloud log management
-- **Papertrail** — cloud log aggregation
-- **ELK Stack** — self-hosted (Elasticsearch + Logstash + Kibana)
-
-### ELK Stack Setup (Self-Hosted on Zerops)
-
-Services needed:
-- `elkstorage` — Elasticsearch
-- `kibana` — UI
-- `logstash` — Log collection (UDP syslog)
-
-Multi-project forwarding: make Logstash public with firewall whitelist rules.
-
-### Custom syslog-ng Configuration
-
-**Critical**: Use source name `s_src` (not `s_sys`):
-```
-source s_src {
-    system();
-    internal();
-};
-```
-
-Certificate paths:
-- System certs: `/etc/ssl/certs`
-- Custom certs: `ca-file("/etc/syslog-ng/user.crt")`
-
-## Gotchas
-1. **UDP for Logstash**: Zerops forwards logs via UDP syslog — ensure Logstash listens on UDP
-
-
-----------------------------------------
-
-# Guides > Metrics
-
-
-Zerops supports ELK (APM + logs) and Prometheus/Grafana stacks; expose `/metrics` endpoint and set `ZEROPS_PROMETHEUS_PORT` for auto-scraping.
-
-## Deployment Modes
-- **Local**: Monitoring services in the same project as your app
-- **Global**: Dedicated observability project (recommended for multi-project)
-
-## ELK Stack Services
-| Service | Purpose |
-|---------|---------|
-| `elkstorage` | Elasticsearch (data storage) |
-| `kibana` | Visualization UI |
-| `apmserver` | APM traces (made public via Zerops subdomain) |
-| `logstash` | Log collection |
-| `logstash` | Log collection |
-
-### APM Configuration
-
-Set these on your app as service env vars (GUI or `run.envVariables`). Copy the real APM server URL from the `apmserver` service's subdomain in the GUI — it's a generated subdomain (`apmserver-<subdomainHost>-<port>.<region>.zerops.app`), **not** a fixed `apmserver.zerops.app` host:
-```
-ELASTIC_APM_ACTIVE=true
-ELASTIC_APM_SERVICE_NAME=my-app
-ELASTIC_APM_SERVER_URL=https://<apmserver-subdomain-from-gui>
-ELASTIC_APM_SECRET_TOKEN=<your-secret>
-```
-
-## Prometheus + Grafana Stack Services
-| Service | Purpose |
-|---------|---------|
-| `prometheus` | Metrics collection |
-| `grafana` | Visualization UI |
-| `grafanadb` | PostgreSQL for Grafana |
-| `prometheusbackups` | S3 for Prometheus data |
-| `prometheuslight` | Forwarder (in source project for cross-project) |
-| `prometheuslight` | Forwarder (in source project for cross-project) |
-
-### Custom Metrics
-1. Expose HTTP `/metrics` endpoint in your app
-2. Set env var: `ZEROPS_PROMETHEUS_PORT=<port your /metrics endpoint listens on>` (e.g. `9090`; comma-separated for multiple ports)
-3. Prometheus auto-discovers and scrapes
-
-## Built-in Metrics
-- Service scaling & resource usage
-- PostgreSQL (some metrics require the `pg_stat_statements` extension — superuser `CREATE EXTENSION` + restart)
-- MariaDB
-- Valkey
-
-
-----------------------------------------
-
-# Guides > Networking
-
-
-Zerops networking has two layers: a private VXLAN network per project (service-to-service via hostname, plain HTTP) and an L7 balancer for public traffic (SSL termination, round-robin, health checks). Apps must bind `0.0.0.0` — binding localhost causes 502. The L7 balancer is nginx-based with configurable timeouts, buffers, rate limiting, and access policies.
-
----
-
-## Architecture Overview
-
-**Per-project infrastructure:**
-- **Private VXLAN network** — isolated overlay network shared by all services
-- **L7 HTTP Balancer** — 2 HA containers, auto-scales, domain routing + SSL
-- **L3 Core Balancer** — IP addresses and direct port access (TCP/UDP)
-
----
-
-## Internal Networking (VXLAN)
-
-Services in the same project communicate by **hostname and internal port**:
-
-```
-http://api:3000/health
-http://postgres:5432
-```
-
-**Rules:**
-- Always **`http://`** — never `https://` for internal traffic
-- Isolated per project — no cross-project private networking
-- Service discovery is automatic — no manual network config
-- VPN uses same hostnames: `http://api:3000` from local machine (both `api` and `api.zerops` resolve — VPN sets up DNS search domain)
-
-**Cross-service env vars**: under the default `envIsolation=service`, reference a sibling's var explicitly as `${hostname_varname}` in `run.envVariables` (e.g. `${app_API_TOKEN}`) — siblings are NOT auto-injected. The bare `<host>_KEY` injected form only appears when the owning service shares its vars, via `envIsolation=none` or a `service@<reader-hostname>` grant. Zerops auto-generates connection vars for managed services — reference them the same way (`${db_*}`).
-
-**DO NOT** use `https://` for service-to-service calls — SSL terminates at the L7 balancer, internal network is already isolated.
-
----
-
-## L7 Balancer (HTTP/HTTPS)
-
-The L7 balancer is **nginx-based**, deployed as 2 HA containers per project. It handles SSL/TLS termination (Let's Encrypt, auto-renewed), domain routing, round-robin load balancing with health checks, and connection pooling.
-
-### Proxy Headers
-
-The balancer forwards client info via standard headers:
-- **`X-Forwarded-For`** / **`X-Real-IP`** — original client IP
-- **`X-Forwarded-Proto`** — original protocol (`http` or `https`)
-- **`X-Forwarded-Host`** / **`X-Forwarded-Port`** — original host and port
-
-These headers are set by the balancer itself (client-sent values are overwritten), and the `Forwarded` and `Proxy` headers are stripped from incoming requests.
-
-Your app receives plain HTTP but can inspect these headers for the real client info.
-
-### Key Default Settings
-
-| Parameter | Default | Range | Notes |
-|-----------|---------|-------|-------|
-| `worker_connections` | 4000 | 1024-65535 | Simultaneous connections per worker |
-| `keepalive_timeout` | 30s | 1s-300s | Idle connection lifetime |
-| `keepalive_requests` | 100000 | 1-1000000 | Max requests per connection |
-| `client_max_body_size` | 512m | 1k-2048m | Max upload size (custom domain) |
-| `client_header_timeout` | 10s | 1s-300s | Header receive timeout |
-| `client_body_timeout` | 10s | 1s-300s | Body receive timeout |
-| `send_timeout` | 2s | 1s-300s | Response transmission timeout |
-| `proxy_buffering` | on | on/off | Buffer backend responses |
-| `proxy_buffering` | on | on/off | Buffer backend responses |
-
-**Zerops subdomain** balancer: fixed **50 MB** upload limit (not configurable).
-
-### Advanced Routing Features (GUI)
-
-| Feature | Description |
-|---------|-------------|
-| **Redirects** | 301/302/307/308 with `preservePath` and `preserveQuery` options |
-| **Access Policy** | CIDR-based IP allow/deny lists, returns 403 on denied request |
-| **Rate Limiting** | Per-IP or per-domain, configurable burst queue, returns 503 when exceeded |
-| **Basic Auth** | HTTP Basic Authentication per location |
-| **Custom Content** | Return static content with custom status code and MIME type |
-| **Custom Content** | Return static content with custom status code and MIME type |
-
----
-
-## 502 Bad Gateway Diagnostic Checklist
-
-Work through these steps **in order**:
-
-1. **Binding address** — App bound to `0.0.0.0`? Binding `127.0.0.1`/`localhost` is the #1 cause
-2. **Port match** — App listening on the port declared in `zerops.yml` `ports[]`?
-3. **App running** — Check runtime logs (`zerops_logs`) for crash/startup errors
-4. **Health check** — If configured, returning 2xx / exit 0? 5-minute retry window
-5. **Readiness check** — If configured, traffic only routes after it passes
-6. **Service status** — Is the service ACTIVE? (check `zerops_discover`)
-7. **Timeout settings** — For slow responses, increase `send_timeout` (default 2s)
-
-**Fix:** bind the listen address to `0.0.0.0` (e.g. `app.listen(3000, '0.0.0.0')`), never `127.0.0.1`/`localhost`.
-
----
-
-## Shared vs Dedicated IPv4
-
-| Feature | Shared IPv4 | Dedicated IPv4 |
-|---------|-------------|----------------|
-| Cost | Free | $3 per month ([billing](/billing/overview#dedicated-ipv4-address)) |
-| Protocol support | HTTP/HTTPS only | All (TCP/UDP/HTTP) |
-| Connections | Limited, shorter timeouts | Full capacity |
-| Blacklist risk | Shared with other users | Isolated |
-| DNS requirement | A + AAAA (both mandatory) | A only (AAAA optional) |
-| SNI routing | AAAA record used for verification | Not needed |
-| Production use | No | Yes |
-| Production use | No | Yes |
-
-**Shared IPv4 SNI mechanism**: Zerops reverse-looks-up the domain's AAAA record to verify project ownership. Without it, routing fails silently.
-
----
-
-## Cloudflare Integration Summary
-
-- **SSL mode**: Always **Full (strict)** — "Flexible" causes redirect loops
-- **Shared IPv4 + proxy**: **DO NOT** — reverse AAAA lookup breaks with Cloudflare proxy
-- **Best setup**: IPv6-only AAAA record, Cloudflare proxied (handles IPv4 translation)
-- **ACME challenge**: WAF skip rule for `/.well-known/acme-challenge/`
-- **Wildcard SSL**: `_acme-challenge.<domain>` CNAME to `<domain>.zerops.zone`
-
----
-
-## Gotchas
-1. **Cross-project networking impossible**: Each project is an isolated VXLAN — to bridge projects, use public access (L7/public endpoint), not private hostnames
-
-
-----------------------------------------
-
-# Guides > Object Storage Integration
-
-
-Zerops Object Storage is S3-compatible (MinIO). Always set `AWS_USE_PATH_STYLE_ENDPOINT: true`. Use env var references `${storage_*}` for credentials. Container filesystem is lost on deploy — use Object Storage for any files that must persist across deployments.
-
-## Environment Variables
-
-When you create an Object Storage service, Zerops auto-generates these env vars (prefix with hostname for cross-service access, e.g. `${storage_apiUrl}`):
-
-| Variable | Description |
-|----------|-------------|
-| `apiUrl` | S3 endpoint URL — full `https://...` URL ready for any S3 SDK's `endpoint` option |
-| `apiHost` | S3 endpoint host only (no scheme); use only if the client library needs host separately |
-| `accessKeyId` | S3 access key |
-| `secretAccessKey` | S3 secret key |
-| `bucketName` | Auto-generated bucket name (hostname + random prefix, immutable) |
-| `quotaGBytes` | Bucket quota in GB |
-| `projectId` | Project ID (Zerops-generated) |
-| `serviceId` | Service ID (Zerops-generated) |
-| `hostname` | Service hostname |
-| `hostname` | Service hostname |
-
-**Use `${storage_apiUrl}` as the S3 endpoint** — it carries the complete `https://` scheme and is what every S3 SDK's `endpoint` option expects. The `apiHost` variant is host-only; if a client library requires host separately, combine `https://${storage_apiHost}` manually — **never `http://`**. The object-storage gateway rejects plaintext HTTP with a 301 redirect to the HTTPS equivalent, and most S3 SDKs don't follow the redirect automatically. The symptom of a misconfigured endpoint is `UnknownError` or connection-refused on the first bucket call.
-
-Reference them in zerops.yml `run.envVariables`:
-```yaml
-S3_ENDPOINT: ${storage_apiUrl}
-S3_ACCESS_KEY: ${storage_accessKeyId}
-S3_SECRET_KEY: ${storage_secretAccessKey}
-S3_BUCKET: ${storage_bucketName}
-S3_REGION: us-east-1
-AWS_USE_PATH_STYLE_ENDPOINT: "true"
-```
-
-## Path Style Endpoint (Required)
-
-Zerops uses MinIO which requires **path-style** URLs (not virtual-hosted):
-
-```
-https://endpoint.com/bucket-name/object-key
-
-https://bucket-name.endpoint.com/object-key
-```
-
-**Every S3 client must be configured for path-style access** (the SDK-specific
-flag: `forcePathStyle`/`use_path_style_endpoint`/`addressing_style: path`/
-`pathStyleAccessEnabled`). Framework wiring lives in the recipe for that stack.
-
-## import.yaml Definition
-
-```yaml
-services:
-  - hostname: storage
-    type: object-storage             # or "objectstorage" (both valid)
-    objectStorageSize: 2              # GB (1-100, changeable in GUI later)
-    objectStoragePolicy: public-read  # predefined policy
-    priority: 10
-```
-
-**Predefined policies** (`objectStoragePolicy`):
-- `private` — no anonymous access (documents, backups)
-- `public-read` — anonymous list + get (media, avatars, static assets)
-- `public-objects-read` — anonymous get only, no listing (direct links only)
-- `public-write` — anonymous put only
-- `public-read-write` — full anonymous access
-
-**Custom policy**: use `objectStorageRawPolicy` with IAM Policy JSON instead (template var `{{ .BucketName }}` available).
-
-Each service = one bucket (auto-named, immutable). Need multiple buckets? Create multiple services.
-
-## When to Use Object Storage
-
-| Scenario | Use Object Storage? |
-|----------|-------------------|
-| User uploads (avatars, documents) | Yes — lost on deploy |
-| Media files (images, videos) | Yes — serve via public URL |
-| Build artifacts | No — deploy via zerops.yaml |
-| Temporary files | No — container disk is fine |
-| Logs | No — use Zerops logging |
-| Database dumps | Yes — for backup storage |
-| Database dumps | Yes — for backup storage |
-
-## Gotchas
-1. **`forcePathStyle: true` / `AWS_USE_PATH_STYLE_ENDPOINT: true` is REQUIRED**: Zerops uses MinIO which doesn't support virtual-hosted style
-2. **Container filesystem is replaced on deploy**: Files on disk survive restarts but are lost when a new container is created (deploy, scale-up). Use Object Storage for persistent data, or a Local Storage volume (`run.volume`) when the workload needs a real filesystem (SQLite, Prometheus, Gitea)
-3. **Region is required but ignored**: Set `us-east-1` — MinIO ignores it but SDKs require it
-4. **Public URL format**: `{apiUrl}/{bucketName}/path/to/file`
-5. **Independent infrastructure**: Object Storage runs on separate infra from other services — accessible from Zerops and remotely over internet
-6. **One bucket per service**: Bucket name auto-generated (hostname + random prefix), cannot be changed. Need multiple buckets? Add more object-storage services
-7. **No Zerops backup**: Object Storage is not covered by the Zerops backup system
-8. **No autoscaling**: Quota (1-100 GB) must be set manually, changeable in GUI after creation
-
-
-----------------------------------------
-
-# Guides > Php Tuning
-
-
-Override php.ini via `PHP_INI_*` env vars, FPM via `PHP_FPM_*`. **Applying a change depends on the channel**: values in `run.envVariables` are baked into the app version → changing one requires a **redeploy**; values set via `zerops_env`/GUI service env → changing one requires a **restart** (never reload — see Gotchas). Zerops defaults: upload/post = 1024M, FPM dynamic 20/2/1/3. Upload bottleneck is L7 balancer (50MB subdomain), not PHP.
-
-## PHP Configuration (`PHP_INI_*`)
-
-Override any php.ini directive via `PHP_INI_{directive}` env vars in `run.envVariables` or via `zerops_env` API.
-
-To apply a CHANGE: if the value lives in `run.envVariables` (baked into the app version), **redeploy**; if set via `zerops_env`/GUI service env, **restart**. A plain reload rewrites the config files (`/etc/php*/conf.d/overwrite.ini`) but the FPM master does not re-read INI on reload, so reload alone never applies the change.
-
-### Zerops Platform Defaults
-
-Zerops overrides several stock PHP values for production use:
-
-| Directive | Zerops default | Stock PHP | Why |
-|-----------|---------------|-----------|-----|
-| `upload_max_filesize` | **1024M** | 2M | Generous upload limit (L7 balancer is the real gate) |
-| `post_max_size` | **1024M** | 8M | Matches upload limit |
-| `display_errors` | **off** | on | Production: errors to logs, not browser |
-| `error_reporting` | **22527** | 32767 | E_ALL & ~E_DEPRECATED & ~E_STRICT |
-| `log_errors` | **1** | 0 | Errors go to log files |
-| `output_buffering` | **4096** | 0 | Buffered output for performance |
-| `date.timezone` | **UTC** | (empty) | Consistent timezone |
-| `sendmail_path` | `/usr/sbin/sendmail -t -i` | (empty) | System sendmail wired |
-| `sendmail_path` | `/usr/sbin/sendmail -t -i` | (empty) | System sendmail wired |
-
-### Example
-
-```yaml
-zerops:
-  - setup: app
-    run:
-      base: php-nginx@8.4
-      envVariables:
-        PHP_INI_upload_max_filesize: 10M
-        PHP_INI_post_max_size: 12M
-        PHP_INI_memory_limit: 256M
-        PHP_INI_max_execution_time: 60
-        PHP_INI_max_input_vars: 5000
-```
-
-## PHP-FPM (`PHP_FPM_*`)
-
-Configure FPM process management via `PHP_FPM_*` env vars — same change semantics as `PHP_INI_*`: redeploy for `run.envVariables`, restart for `zerops_env`/GUI service env, never reload.
-
-Config files are written to `/etc/php*/php-fpm.d/www.conf` by `zerops-zenv` at container startup.
-
-### Dynamic Mode (default)
-
-Pre-forks a pool of workers. Good for consistent traffic.
-
-| Variable | Default |
-|----------|---------|
-| `PHP_FPM_PM` | `dynamic` |
-| `PHP_FPM_PM_MAX_CHILDREN` | `20` |
-| `PHP_FPM_PM_START_SERVERS` | `2` |
-| `PHP_FPM_PM_MIN_SPARE_SERVERS` | `1` |
-| `PHP_FPM_PM_MAX_SPARE_SERVERS` | `3` |
-| `PHP_FPM_PM_MAX_SPAWN_RATE` | `32` |
-| `PHP_FPM_PM_MAX_REQUESTS` | `500` |
-| `PHP_FPM_PM_MAX_REQUESTS` | `500` |
-
-High-traffic example:
-
-```yaml
-run:
-  envVariables:
-    PHP_FPM_PM_MAX_CHILDREN: 50
-    PHP_FPM_PM_START_SERVERS: 10
-    PHP_FPM_PM_MIN_SPARE_SERVERS: 5
-    PHP_FPM_PM_MAX_SPARE_SERVERS: 15
-    PHP_FPM_PM_MAX_REQUESTS: 1000
-```
-
-### Ondemand Mode
-
-Spawns workers only when requests arrive. Saves memory for low-traffic sites.
-
-```yaml
-run:
-  envVariables:
-    PHP_FPM_PM: ondemand
-    PHP_FPM_PM_MAX_CHILDREN: 20
-    PHP_FPM_PM_PROCESS_IDLE_TIMEOUT: 60s
-    PHP_FPM_PM_MAX_REQUESTS: 500
-```
-
-Available parameters for ondemand:
-- `PHP_FPM_PM_MAX_CHILDREN` -- maximum child processes
-- `PHP_FPM_PM_PROCESS_IDLE_TIMEOUT` -- idle timeout before termination (default: 60s)
-- `PHP_FPM_PM_MAX_REQUESTS` -- requests per process before recycling (default: 500)
-
-## Upload Limits (3-layer chain)
-
-File uploads pass through three layers -- ALL must allow the size:
-
-1. **L7 Balancer**: `client_max_body_size` = 512m (custom domain) / **50MB fixed** (subdomain)
-2. **PHP**: `upload_max_filesize` = 1024M (Zerops default)
-3. **PHP**: `post_max_size` = 1024M (Zerops default)
-
-Zerops pre-configures generous PHP limits, so the **L7 balancer is typically the bottleneck**:
-- Subdomain (zerops.app): hard 50MB cap, cannot be changed
-- Custom domain: 512m default, configurable via custom Nginx template
-
-## Extensions (Alpine)
-
-Install via `sudo apk add --no-cache php84-<ext>` — version prefix must match PHP major+minor (e.g. `php84-` for PHP 8.4). Sudo required — containers run as `zerops` user.
-
-Build and runtime are **separate containers with separate images**. The build base (`php@X`) is Alpine-minimal. The runtime base (`php-nginx@X`, `php-apache@X`) bundles more extensions but not all.
-
-If a Composer dependency requires an extension that's missing from the build image:
-- Install it in `build.prepareCommands` so Composer validates platform requirements properly
-- If also needed at runtime, install in `run.prepareCommands` too (separate container, separate image)
-- **Never** use `--ignore-platform-reqs` — it suppresses all platform checks, hiding real problems that crash at runtime
-
-Common extensions not in the build base: `ext-pcntl`, `ext-posix` (needed by Horizon), `ext-gd`, `ext-intl`.
-
-```yaml
-build:
-  base: php@8.4
-  prepareCommands:
-    - sudo apk add --no-cache php84-pcntl php84-posix
-  buildCommands:
-    - composer install --no-dev --optimize-autoloader
-run:
-  base: php-nginx@8.4
-  prepareCommands:
-    - sudo apk add --no-cache php84-pcntl php84-posix
-```
-
-## Gotchas
-
-- **Reload never applies the change** -- a value in `run.envVariables` needs a **redeploy** (it's baked into the app version); a value in `zerops_env`/GUI service env needs a **restart**. Reload rewrites config files via `zerops-zenv` but does not signal FPM to re-read them.
-- **Upload fails at 50MB on subdomain** -- this is the L7 balancer limit, not PHP. Use a custom domain for larger uploads.
-- **`post_max_size` must be >= `upload_max_filesize`** -- PHP silently drops the POST body if it exceeds `post_max_size`, even if the file itself is under `upload_max_filesize`.
-
-
-----------------------------------------
-
-# Guides > Production Checklist
-
-
-Before going to production: (1) databases to HA (the `:ha` type variant), (2) minContainers: 2 on app services, (3) replace Mailpit with real SMTP, (4) remove Adminer, (5) use Object Storage for uploads, (6) use Valkey for sessions.
-
-## Database
-
-| Item | Dev | Production |
-|------|-----|------------|
-| Deployment variant | `:single` (e.g. `postgresql:single@18`) | `:ha` (e.g. `postgresql:ha@18`) — must recreate |
-| Scaling profile | `oltp-hobby` | `oltp-staging` (escalate to `oltp-production` only on clear load) |
-| Backups | Optional | Enabled |
-| Connection | Single primary | Primary + read replicas |
-| Connection | Single primary | Primary + read replicas |
-
-**HA is immutable** — cannot switch after creation. Delete and recreate with the `:ha` variant.
-
-**Legacy form** you may still see in older YAML or existing services: `type: postgresql@18` + a separate `mode:` field — `mode: NON_HA` ≡ `:single`, `mode: HA` ≡ `:ha`. Still accepted (remapped to the variant) but `mode` is deprecated and ignored by validation; author new YAML in the variant form.
-
-## Application Services
-
-| Item | Dev | Production |
-|------|-----|------------|
-| minContainers | 1 | 2+ |
-| Health checks | Optional | Enabled |
-| Logging | Console/debug | Structured (syslog) |
-| Debug mode | Enabled | Disabled |
-| Debug mode | Enabled | Disabled |
-
-```yaml
-- hostname: app
-  type: nodejs@22
-  minContainers: 2
-  maxContainers: 4
-```
-
-## Dev Services to Remove
-
-### Mailpit → Production SMTP
-
-Mailpit (the dev mail catcher) is defined as:
-```yaml
-services:
-  - hostname: mailpit
-    type: alpine@3.20
-    buildFromGit: https://github.com/zeropsio/recipe-mailpit
-```
-For production, point your app at a real provider — non-secret settings in the app's `run.envVariables` (zerops.yaml), the key as a sensitive `vault` entry (import.yaml). They are different files; a bare top-level `envVariables:` block is schema-invalid.
-```yaml
-run:
-  envVariables:
-    SMTP_HOST: smtp.sendgrid.net
-    SMTP_PORT: "587"
-```
-```yaml
-services:
-  - hostname: app
-    vault:
-      SMTP_PASSWORD:
-        value: your-production-key
-        sensitive: true
-```
-
-### Adminer → Remove or Restrict
-Remove entirely or disable `enableSubdomainAccess`. Use VPN + pgAdmin/DBeaver locally.
-
-## File Storage
-
-**Container filesystem survives restarts but is replaced on every deploy** — files stored on disk persist through reload/restart/stop+start but are lost on deploy or container replacement (scale-up/down). See [Storage on Zerops](/storage/overview).
-
-| Use case | Solution |
-|----------|----------|
-| User uploads | Object Storage (S3) |
-| Media files | Object Storage (S3) |
-| SQLite / single-node stateful apps (Prometheus, Gitea) | Local Storage (persistent volume, survives deploys) |
-| Shared filesystem state between services (certs, caches) | Local Storage |
-| Temp files | Container disk (OK) |
-| Build artifacts | Deploy via zerops.yaml |
-| Build artifacts | Deploy via zerops.yaml |
-
-```yaml
-- hostname: storage
-  type: object-storage
-  objectStorageSize: 2
-  objectStoragePolicy: public-read
-```
-
-## Sessions & Cache
-
-**File-based sessions break with multiple containers and are lost on deploy.**
-
-| Use case | Solution |
-|----------|----------|
-| PHP sessions | Valkey |
-| Laravel sessions | Redis driver |
-| Django sessions | Redis backend |
-| Express sessions | Redis store |
-| Express sessions | Redis store |
-
-```yaml
-- hostname: cache
-  type: valkey:single@7.2  # valkey:ha@7.2 for production
-```
-
-## Framework-Specific Production Settings
-
-### PHP/Laravel
-- `APP_ENV: production`, `APP_DEBUG: "false"`
-- Trusted proxies: `TRUSTED_PROXIES: 127.0.0.1,10.0.0.0/8`
-- Sessions in Redis, not files
-- Optimize: `php artisan config:cache && route:cache && view:cache`
-
-### PHP/Symfony
-- `APP_ENV: prod`
-- `TRUSTED_PROXIES: 127.0.0.1,10.0.0.0/8`
-- Logging via Monolog SyslogHandler
-
-### Python/Django
-- `DEBUG: "false"`
-- `CSRF_TRUSTED_ORIGINS: https://your-domain.com`
-- `ALLOWED_HOSTS: .zerops.app,your-domain.com`
-- Static files via `collectstatic`
-
-### Node.js
-- `NODE_ENV: production`
-- `HOST: 0.0.0.0`
-- Health check endpoint at `/status` or `/health`
-
-### Java/Spring
-- `server.address: 0.0.0.0` (required — default binds localhost)
-- Actuator health endpoints enabled
-- JVM memory flags: `-Xmx512m` (match container limits)
-
-### Elixir/Phoenix
-- `PHX_SERVER: "true"` (required to start server in releases)
-- `SECRET_KEY_BASE` generated via preprocessor
-- `PHX_HOST` set to domain
-
-## HA Checklist
-
-| Item | Recommendation |
-|------|---------------|
-| Core package | **Serious Core** for production (better SLA, dedicated resources) |
-| CPU mode | `cpuMode: DEDICATED` for consistent performance under load |
-| Environment separation | Separate projects for dev/staging/prod |
-| Stateless design | Sessions in Valkey, uploads in Object Storage — no local state |
-| Database HA | the `:ha` type variant for all HA-capable managed services (immutable — plan before creation) |
-| Min containers | `minContainers: 2+` on app services for throughput + crash-tolerance (rolling deploys are already zero-downtime at any count via the default `temporaryShutdown: false` — don't conflate the two) |
-| Min containers | `minContainers: 2+` on app services for throughput + crash-tolerance (rolling deploys are already zero-downtime at any count via the default `temporaryShutdown: false` — don't conflate the two) |
-
-## Health Check Pattern
-
-Production services should pair a `deploy.readinessCheck` (gates traffic during deploy) with a `run.healthCheck` (continuous — the LB routes around an unhealthy container). The combined pattern, params, and behavior are in `zerops_knowledge uri="zerops://guides/readiness-health-checks"`.
-
-## Gotchas
-1. **HA is immutable**: Must delete and recreate service to switch modes
-2. **Container filesystem survives restarts but is replaced on every deploy**: use [external storage](/storage/overview) for persistent data
-3. **File sessions break with scaling**: Multiple containers don't share filesystem
-4. **Mailpit is not production SMTP**: Only for dev — no delivery guarantees
-5. **Debug mode leaks secrets**: Disable APP_DEBUG in production
-6. **Missing health checks**: Load balancer can't route around unhealthy containers
-
-
-----------------------------------------
-
-# Guides > Public Access
-
-
-Zerops offers three public access methods: zerops.app subdomains (dev only, 50MB upload limit), custom domains (production, needs IPv4/IPv6), and direct port access (TCP/UDP on 10-65435).
-
-## Access Methods
-
-### 1. Zerops Subdomains (`.zerops.app`)
-- Shared HTTPS balancer (scalability bottleneck)
-- Max upload: **50 MB**
-- **Not for production** — use for development/testing only
-- Auto-provisioned SSL
-- **Enable it:** set `enableSubdomainAccess: true` in the import YAML (works for all runtime/web types) to pre-configure intent; the first deploy (or the GUI toggle) activates the L7 subdomain route, and re-deploys never deactivate it.
-- *In ZCP:* `zerops_deploy` auto-enables the subdomain on the first deploy for eligible service modes (dev/stage/simple/standard/local-stage) and waits HTTP-ready — the deploy response carries `subdomainAccessEnabled: true` and the URL. `zerops_subdomain enable` is the explicit recovery/ops command if auto-enable was skipped (a worker / non-HTTP service, or launch-production which deliberately opts out in favor of a custom domain). `zerops_discover` shows current status (`subdomainEnabled` + `subdomainUrl`).
-- **Port-specific subdomains**: If HTTP ports are defined in zerops.yml, each port gets its own subdomain: `{hostname}-{subdomainHost_prefix}-{port}.{subdomainHost_rest}`. Example: hostname `appdev`, subdomainHost `1df2.prg1.zerops.app`, port 3000 → actual URL `https://appdev-1df2-3000.prg1.zerops.app`. Port 80 omits the port suffix: `https://appdev-1df2.prg1.zerops.app`
-- **Internal network fallback**: Every service is accessible internally via `http://{hostname}:{port}` (e.g., `http://appdev:3000`). Use this to verify the app is running when subdomain access is uncertain — `curl http://appdev:3000/health` from the ZCP container or any other service in the project
-- Works for: nodejs, static, nginx, go, python, php, java, rust, dotnet, and all other runtime types
-
-### 2. Custom Domains (Production)
-- Per-project HTTPS balancer (2 containers, HA)
-- Round-robin load balancing + health checks
-- Upload limit: 512 MB default (`client_max_body_size`, configurable up to 2048m on a custom domain) — not a hard cap
-- Requires IP address assignment
-
-### 3. Direct Port Access
-- Available for: Runtime services, PostgreSQL
-- Port range: 10-65435 (80, 443 reserved)
-- Protocols: TCP, UDP
-- Configurable firewall: blacklist or whitelist per port
-
-## Gotchas
-1. **Dedicated IPv4 is a monthly subscription, never refunded**: $3 per month. Releasing it frees the address right away, and a new activation may get a different address, so update the DNS A records. Activation, release and reuse of a paid period: [Billing](/billing/overview#dedicated-ipv4-address)
-
-
-----------------------------------------
-
-# Guides > Readiness Health Checks
-
-
-Two distinct mechanisms, often confused. **Readiness check** (`deploy.readinessCheck`) runs ONLY during a deploy — it gates when the new container starts receiving traffic; if it never passes, the deploy fails and the old version keeps serving. **Health check** (`run.healthCheck`) runs CONTINUOUSLY on the live app — it disconnects an unhealthy container from the load balancer, restarts it, and reconnects it on recovery. Both support `httpGet` or `exec` (mutually exclusive within one block). The field shape lives in the zerops.yml schema; this guide owns the behavior.
-
----
-
-## The distinction (the #1 confusion)
-
-| | Readiness check | Health check |
-|---|---|---|
-| Location | `deploy.readinessCheck` | `run.healthCheck` |
-| When it runs | **During a deploy only** | **Continuously, after startup** |
-| Purpose | Gate traffic to a NEW container | Detect runtime failure of a LIVE container |
-| On failure | Deploy fails; new appVersion not activated; old version keeps serving | Container removed from LB → restarted → reconnected on recovery |
-| On failure | Deploy fails; new appVersion not activated; old version keeps serving | Container removed from LB → restarted → reconnected on recovery |
-
-A readiness check makes a deploy wait for the app to actually answer before cutting traffic over. A health check keeps a degraded container out of rotation while it's live. Use both on production services.
-
-## Readiness check (`deploy.readinessCheck`)
-
-Checks the **new** container at `localhost`. Until it passes, traffic stays on the old container.
-
-```yaml
-deploy:
-  readinessCheck:
-    httpGet: { port: 3000, path: /health }
-    failureTimeout: "60s"   # time until the container is marked failed
-    retryPeriod: "10s"      # time between attempts
-```
-
-Mechanics: `start` runs → readiness check runs → on fail, wait `retryPeriod` and retry → on success, the container is marked active and receives traffic → if still failing after `failureTimeout`, the container is deleted and the deploy fails (the previous appVersion stays active). Set `failureTimeout`/`retryPeriod` explicitly — there is no fixed schema default to rely on.
-Timeouts and periods are duration strings with a unit, like `"60s"`. A bare number such as `60` fails validation.
-
-## Health check (`run.healthCheck`)
-
-Runs on every container continuously after startup.
-
-```yaml
-run:
-  healthCheck:
-    httpGet: { port: 3000, path: /health }
-    failureTimeout: "30s"     # consecutive-failure time before restart (reset by a success)
-    disconnectTimeout: "30s"  # time before a failing container is pulled from the LB
-    recoveryTimeout: "30s"    # time of success before a restarted container takes traffic again
-    execPeriod: "10s"         # time between attempts
-```
-
-**Failure sequence**: repeated failures → `disconnectTimeout` removes the container from the load balancer → `failureTimeout` triggers a restart → `recoveryTimeout` gates traffic reconnection once it's healthy again.
-
-## httpGet vs exec (both checks)
-
-- **`httpGet`** — GET to `localhost:{port}{path}`, triggered **inside** the container. Success = HTTP `2xx` (follows `3xx` redirects), 5-second per-request timeout. `host` sets a custom Host header; `scheme: https` only if the app demands TLS internally (default is plain HTTP — the L7 balancer terminates SSL upstream).
-- **`exec`** — a local shell command, success = exit `0`, 5-second per-command timeout. Has access to all env vars. Use a YAML `|` block for multi-step scripts.
-
-**DO NOT** put both `httpGet` and `exec` in the same check block — they are mutually exclusive.
-
-## temporaryShutdown (deploy container ordering)
-
-Readiness gating only buys zero-downtime when the old container stays up during cutover — that is `temporaryShutdown` (in the `deploy` block):
-
-| Value | Behavior | Downtime |
-|---|---|---|
-| `false` (default) | New containers start and pass readiness BEFORE old ones are removed | None (zero-downtime rolling deploy) |
-| `true` | Old containers stop BEFORE new ones start | Yes |
-| `true` | Old containers stop BEFORE new ones start | Yes |
-
-Use `true` only when you cannot run two versions simultaneously (exclusive DB-migration access, singleton locks). Rolling cutover is zero-downtime at any `minContainers` value — don't conflate replica count with the deploy strategy.
-
-## Dev/stage placement
-
-In dev+stage pairs, `healthCheck` and `readinessCheck` belong ONLY on the **stage** entry. Dynamic-runtime dev services run `start: zsc noop --silent` (a no-op keepalive that idles the container while the agent drives the real dev server's lifecycle) — adding a `healthCheck` to a dev service causes unwanted container restarts during iteration.
-
-## Production pattern
-
-Combine both on a production service so deploys wait for readiness and the LB routes around runtime failures:
-
-```yaml
-zerops:
-  - setup: app
-    deploy:
-      readinessCheck:
-        httpGet: { port: 3000, path: /health }
-    run:
-      healthCheck:
-        httpGet: { port: 3000, path: /health }
-      start: node server.js
-```
-
-Without health checks, the load balancer cannot route around an unhealthy container — it keeps sending traffic to a degraded instance.
-
-
-----------------------------------------
-
-# Guides > Scaling
-
-
-Zerops autoscales vertically (CPU/RAM/disk) and horizontally (container count). Runtimes support both. Managed services (DB, cache, SeaweedFS) support vertical only with fixed container count (the `:single` type variant = 1 node, `:ha` = 3, SeaweedFS `:ha` = 2). Object-storage and Docker have no autoscaling. Extends grammar.md section 9 with mechanics, thresholds, YAML syntax, and common mistakes.
-
-## When to Scale Which Way
-
-| Symptom | Scale type | Why |
-|---------|-----------|-----|
-| CPU/memory pressure on existing containers | Vertical (CPU/RAM) | More resources per container |
-| High request volume, stateless service | Horizontal (containers) | Distribute load across more instances |
-| Disk filling up | Vertical (disk) | More storage per container |
-| Latency-sensitive workload on SHARED CPU | CPU mode → DEDICATED | Guaranteed cores, no burstable throttling |
-| Latency-sensitive workload on SHARED CPU | CPU mode → DEDICATED | Guaranteed cores, no burstable throttling |
-
-## Applicability Matrix
-
-| Service type | Vertical autoscaling | Horizontal scaling | Notes |
-|---|---|---|---|
-| **Runtime** (Node.js, Go, PHP, Python, Java, etc.) | Yes | Yes (1-10 containers) | Full autoscaling |
-| **Linux containers** (Alpine, Ubuntu) | Yes | Yes (1-10 containers) | Same as runtimes |
-| **Managed DB** (PostgreSQL, MariaDB) | Yes | No (fixed: `:single`=1, `:ha`=3) | Variant immutable after creation |
-| **Managed cache** (Valkey) | Yes | No (fixed: `:single`=1, `:ha`=3) | Variant immutable after creation |
-| **SeaweedFS** | Yes (cpu/ram/disk configurable) | No (fixed: `:single`=1, `:ha`=2) | Accepts verticalAutoscaling in import.yml, data capacity capped at 60 GB regardless of disk |
-| **Object storage** | No | No | Fixed size at creation, no verticalAutoscaling |
-| **Docker** | No (manual, triggers VM restart) | Manual only (change VM count, triggers restart) | No automatic autoscaling |
-| **Docker** | No (manual, triggers VM restart) | Manual only (change VM count, triggers restart) | No automatic autoscaling |
-
-## Vertical Autoscaling
-
-### CPU Modes
-
-| Mode | Behavior | Best for |
-|---|---|---|
-| **SHARED** | Physical core shared with up to 10 tenants. Performance ranges 1/10 to 10/10 depending on neighbors | Dev, staging, low-traffic production |
-| **DEDICATED** | Exclusive full physical core(s). Consistent performance | Production, CPU-intensive workloads |
-| **DEDICATED** | Exclusive full physical core(s). Consistent performance | Production, CPU-intensive workloads |
-
-- CPU mode can be changed **once per hour**
-- **startCpuCoreCount**: cores allocated at container start (default: 2). Increase for apps with heavy initialization
-
-### CPU Scaling Thresholds (DEDICATED mode only)
-
-- **Min free CPU cores** (`minFreeCpuCores`): scale-up triggers when free capacity on a single core drops below this fraction, range 0.0-1.0 (default: 0.1 = 10%)
-- **Min free CPU percent** (`minFreeCpuPercent`): scale-up triggers when total free capacity across all cores drops below this percentage, range 0-100 (default: 0, disabled)
-
-### RAM Dual-Threshold System
-
-RAM is monitored every **10 seconds**. Two independent thresholds control scale-up -- whichever provides **more free memory** wins:
-
-| Threshold | Field | Default | Behavior |
-|---|---|---|---|
-| **Absolute** | `minFreeRamGB` | 0.0625 GB (64 MB) | Scale up when free RAM drops below this fixed amount |
-| **Percentage** | `minFreeRamPercent` | 0% (disabled) | Scale up when free RAM drops below this % of granted RAM |
-| **Percentage** | `minFreeRamPercent` | 0% (disabled) | Scale up when free RAM drops below this % of granted RAM |
-
-Both thresholds serve dual purpose: prevent OOM crashes and preserve space for kernel disk caching. Swap is enabled as a safety net but does not replace proper threshold configuration.
-
-**Higher wins example**: with 12 GB granted RAM, `minFreeRamGB=0.5` (500 MB buffer) and `minFreeRamPercent=5` (600 MB buffer) — the 600 MB threshold applies. As granted RAM grows, the percentage threshold automatically provides a larger buffer.
-
-### Disk
-- **Grows only -- never shrinks** (no scale-down). Set `minDisk = maxDisk` to disable.
-
-### Resource Limits (Defaults)
-
-| Resource | Min | Max |
-|---|---|---|
-| CPU cores | 1 | 8 |
-| RAM | 0.125 GB | 48 GB |
-| Disk | 1 GB | 250 GB |
-| Disk | 1 GB | 250 GB |
-
-PostgreSQL and MariaDB override RAM minimum to **0.25 GB**.
-
-### Scaling Behavior Parameters
-
-| Parameter | CPU | RAM | Disk |
-|---|---|---|---|
-| Collection interval | 10s | 10s | 10s |
-| Scale-up window | 20s | 10s | 10s |
-| Scale-down window | 60s | 120s | 300s |
-| Scale-up percentile | 60th | 50th | 50th |
-| Scale-down percentile | 40th | 50th | 50th |
-| Minimum step | 1 (0.1 cores) | 0.125 GB | 0.5 GB |
-| Maximum step | 40 | 32 GB | 128 GB |
-| Maximum step | 40 | 32 GB | 128 GB |
-
-Scaling uses exponential growth: small increments initially, larger jumps under sustained high load.
-
-**Scale-up behavior summary:**
-- **RAM/Disk**: immediate scale-up when free resources drop below threshold (single measurement)
-- **CPU**: requires 2 consecutive measurements below threshold (~20s window) to avoid spikes
-- **Scale-down is conservative**: 3-5 consecutive measurements above threshold (60-300s depending on resource) — prevents flapping
-
-### Spike Protection via minRam
-
-Autoscaling reacts within 10-20 seconds. Compilation and package installation create RAM spikes faster than scaling can respond. Set `minRam` high enough to absorb the first spike WITHOUT relying on autoscaling:
-
-- **Dev services** (compilation on container via SSH): `minRam` must cover the build tool peak — `npm install`, `go build`, `cargo build` spike within seconds
-- **Stage/prod services** (pre-built artifacts): `minRam` only needs to cover the startup peak (JVM heap allocation, SSR warming)
-
-Thresholds (`minFreeRamGB`, `minFreeRamPercent`) handle gradual load growth. They cannot protect against sub-10s spikes that exceed the total allocated RAM. See runtime guides for per-runtime `minRam` recommendations.
-
-**Disabling autoscaling**: set **minimum = maximum** for any resource to pin it at a fixed value (e.g., `minRam: 2, maxRam: 2`).
-
-## Horizontal Scaling
-
-Applies to **runtimes and Linux containers only**. New containers are added when vertical scaling reaches configured maximums.
-
-- **minContainers**: baseline always running (system range: 1-10)
-- **maxContainers**: upper limit during peak (system range: 1-10)
-- Set `minContainers = maxContainers` to disable horizontal autoscaling
-
-**HA requirement**: applications must be stateless and handle distributed operation (no local file sessions, no local uploads).
-
-### Managed Services (DB, Cache, SeaweedFS)
-
-Container count is **fixed by the deployment variant in the type** (`postgresql:single@18` / `postgresql:ha@18`), set at creation, **immutable**:
-
-| Variant | Containers | Use case |
-|---|---|---|
-| `:single` | 1 | Development, non-critical |
-| `:ha` | 3 (on separate physical machines), 2 for SeaweedFS | Production, automatic failover |
-| `:ha` | 3 (on separate physical machines), 2 for SeaweedFS | Production, automatic failover |
-
-**Legacy form** you may still see in older YAML: a separate `mode:` field — `mode: NON_HA` ≡ `:single`, `mode: HA` ≡ `:ha`. Still accepted (remapped to the variant) but deprecated and ignored by validation.
-
-HA recovery: failed container is disconnected, new one created on different hardware, data synchronized from healthy copies, failed container removed.
-
-PostgreSQL HA exposes read replica port **5433** for distributing SELECT queries.
-
-## Autoscaling Thresholds
-
-The dual-threshold trigger controls WHEN vertical scaling fires. All four fields (`minFreeRamGB`, `minFreeRamPercent`, `minFreeCpuCores`, `minFreeCpuPercent`) are optional and live in the `verticalAutoscaling` block (see import.yml Syntax below). (*In ZCP they can also be set live: `zerops_scale serviceHostname="api" minFreeRamGB=0.5 minFreeRamPercent=5 minFreeCpuCores=0.2`, combinable with any other scaling parameter in one call.*)
-
-## Docker Services
-- Run in **VMs**, not containers. **No autoscaling** -- resources fixed at creation
-- Changing resources or VM count triggers **VM restart** (downtime). Disk can only increase
-- Consider runtime services or Linux containers if dynamic scaling is needed
-
-## import.yml Syntax
-
-```yaml
-services:
-  # Runtime with full scaling
-  - hostname: api
-    type: nodejs@22
-    minContainers: 2
-    maxContainers: 6
-    verticalAutoscaling:
-      cpuMode: SHARED
-      minCpu: 1
-      maxCpu: 4
-      startCpuCoreCount: 2
-      minRam: 0.5
-      maxRam: 8
-      minFreeRamGB: 0.125
-      minFreeRamPercent: 10
-      minDisk: 1
-      maxDisk: 20
-
-  # Managed DB (vertical only, no container settings)
-  - hostname: db
-    type: postgresql:ha@16
-    verticalAutoscaling:
-      cpuMode: DEDICATED
-      minCpu: 1
-      maxCpu: 4
-      minRam: 1
-      maxRam: 16
-      minDisk: 5
-      maxDisk: 100
-```
-
-## Strategy Presets
-
-**Development** — SHARED CPU, min resources, single container (cost-effective for dev/staging):
-```yaml
-minContainers: 1
-maxContainers: 1
-verticalAutoscaling: { cpuMode: SHARED, minCpu: 1, maxCpu: 2, minRam: 0.25, maxRam: 1 }
-```
-
-**Production** — DEDICATED CPU, higher minimums, multiple containers for HA:
-```yaml
-minContainers: 2
-maxContainers: 6
-verticalAutoscaling: { cpuMode: DEDICATED, minCpu: 2, maxCpu: 8, minRam: 2, maxRam: 8 }
-```
-
-**Burst workloads** — wide autoscaling range, SHARED CPU:
-```yaml
-minContainers: 1
-maxContainers: 10
-verticalAutoscaling: { cpuMode: SHARED, minCpu: 1, maxCpu: 8, minRam: 1, maxRam: 16 }
-```
-
-(*In ZCP, the same presets apply live via `zerops_scale serviceHostname=... cpuMode=... minCpu=... ...`.*)
-
-## Common Mistakes
-
-**DO NOT** set `minFreeRamGB: 0` and `minFreeRamPercent: 0` simultaneously -- the API rejects this with "Invalid custom autoscaling value". Always keep at least the default absolute threshold (0.0625 GB).
-
-**DO NOT** forget that disk **never shrinks** -- setting a high `minDisk` is permanent for that container's lifetime.
-
-**DO NOT** assume horizontal scaling works automatically -- your application must be stateless. File-based sessions, local uploads, and in-memory state break with multiple containers.
-
-
-----------------------------------------
-
-# Guides > Seaweedfs Integration
-
-
-Managed SeaweedFS cluster (`seaweedfs:ha@3.85` / `seaweedfs:single@3.85`) exposing an unauthenticated filer at `<hostname>.zerops:8888`. Zerops does not mount it into runtimes — the runtime mounts it with `weed mount` in `run.startCommands` (or uses the filer HTTP API). Replaces the deprecated [Shared Storage](/shared-storage/overview). Human-facing docs: [SeaweedFS](/seaweedfs/overview).
-
-## Service
-
-```yaml
-services:
-  - hostname: storage
-    type: seaweedfs:ha@3.85     # 2 containers, replicated. seaweedfs:single@3.85 = 1 container
-```
-
-- Mode is part of the type and immutable. `shared-storage:ha` / `shared-storage:single` are accepted aliases.
-- Env vars generated on the service: `hostname` (`storage`), `port` (`8888`). Reference cross-service as `${storage_hostname}`, `${storage_port}`. No credentials — the filer is unauthenticated, reachable only on the project network and over VPN. Cannot be exposed via `enableSubdomainAccess` or public routing.
-- Endpoints: filer HTTP `http://storage.zerops:8888`, filer gRPC `storage.zerops:18888`, per-container filer `node-stable-<1|2>.db.storage.zerops:8888`. Master (`9333`) and volume (`8080`) servers are internal.
-- Vertical autoscaling only (defaults RAM 0.5 GB, disk 5 GB min); data capacity capped at **60 GB** regardless of disk. Backups: `.tar.gz` of the whole filesystem, restore by extracting through a mount.
-
-## Mounting from a runtime (zerops.yaml)
-
-Every runtime image ships `/opt/zerops/bin/weed-3-85`. Run `weed mount` as an extra `startCommands` entry; it stays in the foreground and Zerops restarts it if it exits:
-
-```yaml
-zerops:
-  - setup: app
-    run:
-      base: nodejs@22
-      startCommands:
-        - name: app
-          command: npm start
-        - name: storage
-          initCommands:
-            - sudo mkdir -p /mnt/storage
-            - sudo chown zerops:zerops /mnt/storage
-          command: sudo /opt/zerops/bin/weed-3-85 mount -filer=node-stable-1.db.storage.zerops:8888 -dir=/mnt/storage
-```
-
-- `sudo` is passwordless on Ubuntu and Alpine runtimes. A bare mount favours throughput and can grow to hundreds of MB RAM under load; cap it with `-cacheCapacityMB` / `-concurrentWriters` / `-chunkSizeLimitMB`. `-filer` targets one container's filer; in HA mode `node-stable-2` works too (same metadata).
-- Shortcut, mounts at `/mnt/<hostname>` against `node-stable-1` with a RAM-lean tuning baked in (`-volumeServerAccess=direct -cacheCapacityMB=0 -concurrentWriters=1 -chunkSizeLimitMB=1`, ~100-150 MB): `command: sudo zsc shared-storage mount storage`.
-- The mount exists only in running containers: not during build, not during `run.prepareCommands`. There is no `run.mount` field and no import-level `mount:` (rejected with `yamlMountDeprecated`).
-- Every container of the service mounts independently; all see the same files.
-
-### Mount in initCommands (when init commands need the files)
-
-`startCommands` run after `initCommands`, so mount in the background from the init commands when they need the storage:
-
-```yaml
-      initCommands:
-        - sudo zsc shared-storage mount storage --background   # mounts /mnt/storage, returns when ready
-        - cp /mnt/storage/certs/app.pem /var/www/app.pem
-```
-
-Raw form with options (`weed fuse` accepts every `weed mount` flag as `-o`): `sudo /opt/zerops/bin/weed-3-85 fuse /mnt/certs -o "filer=node-stable-1.db.storage.zerops:8888,filer.path=/certs,readOnly=true"` (create + chown the dir first). Both detach a `weed mount` child; it is re-created on every container start (init commands rerun) but **not restarted if it dies** - prefer the start command form unless init commands need the mount.
-
-Useful options: `filer=a:8888,b:8888` (list both HA containers), `filer.path=/sub` (mount a subtree per service), `readOnly=true`, `allowOthers=false`.
-
-## Filer HTTP API (no mount)
-
-```sh
-curl -F "file=@report.pdf" http://storage.zerops:8888/reports/2026/        # upload, creates dirs
-curl -o report.pdf http://storage.zerops:8888/reports/2026/report.pdf      # download
-curl -H "Accept: application/json" http://storage.zerops:8888/reports/2026/ # list
-curl -X DELETE http://storage.zerops:8888/reports/2026/report.pdf          # delete
-```
-
-HTTP uploads are limited to 64 MB per file; mounted writes are chunked and unlimited within capacity.
-
-## Constraints
-
-- **Not for databases.** Locks (`flock`, POSIX) are enforced per mount only; the store is append-only (write amplification on small rewrites). SQLite, Prometheus TSDB etc. belong on [Local Storage](/local-storage/overview).
-- Higher latency than local disk; avoid huge trees of tiny files; batch writes.
-- `df` inside the mount is misleading; use the GUI for usage.
-- HA failover: master container replacement makes the cluster unavailable ~30 s.
-
-## Migrating from Shared Storage
-
-Existing Shared Storage services are already SeaweedFS services (converted in place, same hostname and data). Their old runtime mounts persist as the `zeropsSharedStorageMounts` env on the runtime service (`|`-separated hostnames, mounted at `/mnt/<hostname>` on container start, best-effort, with a deprecation warning in runtime logs). Migration = add the `startCommands` mount above at the same `/mnt/<hostname>` path, delete the env (applied live, unmounts immediately), deploy. Delete the env **before** the deploy so the two mounts do not target the same directory. Details: [migration guide](/seaweedfs/how-to/migrate-from-shared-storage).
-
-## SeaweedFS vs Local Storage vs Object Storage
-
-See [Choosing Storage](/guides/choose-storage). Short form: Object Storage for uploads/media/backups; Local Storage for anything lock-dependent or single-node stateful; SeaweedFS for an HA network filesystem shared between services where per-mount locking is acceptable.
-
-
-----------------------------------------
-
-# Guides > Smtp
-
-
-Only port **587** (STARTTLS) is allowed for outbound email — ports 25 and 465 are permanently blocked. Use an external email service.
-
-## Port Configuration
-| Port | Status | Protocol |
-|------|--------|----------|
-| 25 | **Blocked** | Traditional SMTP (spam risk) |
-| 465 | **Blocked** | Legacy SMTPS (deprecated) |
-| **587** | **Allowed** | SMTP submission with STARTTLS |
-| **587** | **Allowed** | SMTP submission with STARTTLS |
-
-## Provider Configurations
-
-| Provider | Host | Port | Username | Password |
-|----------|------|------|----------|----------|
-| Gmail | smtp.gmail.com | 587 | user@gmail.com | App password |
-| Google Workspace | smtp-relay.gmail.com | 587 | user@domain.com | Regular/App pass |
-| Office 365 | smtp.office365.com | 587 | user@domain.com | Account password |
-| SendGrid | smtp.sendgrid.net | 587 | `apikey` | API key |
-| Mailgun | smtp.mailgun.org | 587 | postmaster@domain | Password |
-| Amazon SES | `email-smtp.{region}.amazonaws.com` | 587 | Access key | Secret key |
-| Amazon SES | `email-smtp.{region}.amazonaws.com` | 587 | Access key | Secret key |
-
-## Configuration Example
-
-Non-secret SMTP settings belong in `run.envVariables` (zerops.yaml); the password is a sensitive `vault` entry (import.yaml, service level). These live in **different files** — a bare top-level `envVariables:`/`envSecrets:` block is rejected (`envVariables` is valid only under `build`/`run`).
-
-```yaml
-zerops:
-  - setup: app
-    run:
-      envVariables:
-        SMTP_HOST: smtp.sendgrid.net
-        SMTP_PORT: "587"
-        SMTP_USER: apikey
-```
-
-```yaml
-services:
-  - hostname: app
-    type: nodejs@22
-    vault:
-      SMTP_PASSWORD:
-        value: <sendgrid-api-key>
-        sensitive: true
-```
-
-A change to a service variable requires a **service restart** to take effect.
-
-## Gotchas
-- **Gmail SMTP**: a regular Gmail password fails auth — generate an App Password in Google Account settings and use it as `SMTP_PASSWORD`.
-
-
-----------------------------------------
-
-# Guides > Verify Web Agent Protocol
-
-
-Sub-agent dispatch protocol for end-to-end verification of a Zerops web
-service. The main agent reads `develop-verify-matrix` (atom) for which
-services need this protocol; the protocol body itself lives here so it
-ships only when fetched, not on every per-turn payload.
-
-Spawn one sub-agent per web-facing target. Substitute `{targetHostname}`
-and `{runtime}` with that service's values when constructing the prompt.
-
----
-
-## Sub-agent dispatch prompt
-
-```
-Agent(model="sonnet", prompt="""
-Verify Zerops service "{targetHostname}" ({runtime}) works for end users.
-
-## Protocol
-1. `zerops_verify serviceHostname="{targetHostname}"` — infrastructure baseline
-2. If NOT healthy → VERDICT: FAIL (cite failed checks from zerops_verify response)
-3. `zerops_discover service="{targetHostname}"` — get subdomainUrl or connection info
-4. Determine reachable URL:
-   - subdomainUrl available → use it (public HTTPS)
-   - no subdomain, no custom domain → VERDICT: UNCERTAIN (cannot reach from outside)
-   - unreachable after timeout → VERDICT: UNCERTAIN
-5. `agent-browser open {url}`
-6. `agent-browser snapshot` — accessibility tree for AI analysis
-7. Evaluate: does the page render meaningful content?
-   - Interactive elements (buttons, links, forms)?
-   - Text content (headings, paragraphs)?
-   - Or empty/broken (empty root div, error page, blank screen)?
-8. If concerns: `agent-browser eval "JSON.stringify(Array.from(document.querySelectorAll('script[src]')).map(s=>s.src))"` for loaded scripts
-9. For SPAs: `agent-browser eval "window.__errors || []"` AND check if console has errors
-
-## Rules
-- zerops_verify unhealthy/degraded → always VERDICT: FAIL (never override infra checks)
-- HTTP 401/403 with rendered content (login page, auth challenge) → VERDICT: PASS (auth is working correctly)
-- HTTP 401/403 with empty body → VERDICT: UNCERTAIN (cannot determine if intentional)
-- zerops_verify healthy + page empty/broken → VERDICT: FAIL (cite what you see)
-- zerops_verify healthy + page renders real content → VERDICT: PASS
-- agent-browser unavailable or URL unreachable → VERDICT: UNCERTAIN
-
-## Output (mandatory format)
-### Infrastructure
-zerops_verify status and check summary
-
-### Application
-what you observed — DOM content, JS errors, visual state
-
-### Evidence
-accessibility tree excerpt or error details
-
-### VERDICT: PASS or FAIL or UNCERTAIN — one-line justification
-""")
-```
-
-
-----------------------------------------
-
-# Guides > Vpn
-
-
-Zerops VPN uses WireGuard via `zcli vpn up <project-id>` — connects to one project at a time, services accessible by hostname, but env vars are NOT available through VPN.
-
-## Commands
-```bash
-zcli vpn up <project-id>                    # Connect
-zcli vpn up <project-id> --auto-disconnect  # First disconnect an already-active VPN, then connect
-zcli vpn up <project-id> --mtu 1350        # Custom MTU (default 1420)
-zcli vpn down                               # Disconnect
-```
-
-## Behavior
-- All services accessible via hostname (e.g., `db`, `api`) — `.zerops` suffix optional
-- **One project at a time** — connecting to another disconnects the current
-- Automatic reconnection with daemon
-- **Environment variables NOT available** through VPN — use GUI or API to read them
-
-## Hostname Resolution
-- Both plain hostname (`db`) and suffixed (`db.zerops`) work — VPN configures a DNS search domain
-- Plain hostname is resolved via the `.zerops` search domain automatically (e.g., `db` → `db.zerops`)
-- Example: `postgresql://user:pass@db:5432/mydb` or `postgresql://user:pass@db.zerops:5432/mydb`
-- Note: CLI tools like `dig`, `nslookup`, `host` bypass the system resolver and may show false NXDOMAIN — use `dscacheutil -q host -a name db` on macOS to verify, or just test with `nc -zv db 5432`
-
-## Troubleshooting
-
-| Problem | Solution |
-|---------|----------|
-| Interface already exists | `zcli vpn down` then `zcli vpn up` |
-| Hostname not resolving | Try `db.zerops` suffix. On Windows, add `zerops` to DNS suffix list. Note: `dig`/`nslookup` bypass system resolver — use `nc -zv db 5432` to test |
-| WSL2 not working | Set `systemd=true` in `/etc/wsl.conf` under `[boot]`, then `wsl --shutdown` |
-| Conflicting VPN | Use `--mtu 1350` |
-| Ubuntu 25.* issues | Install AppArmor utilities |
-| Ubuntu 25.* issues | Install AppArmor utilities |
-
-
-----------------------------------------
-
-# Guides > Zerops Yaml Advanced
-
-
-Behavioral semantics for advanced zerops.yml features: health/readiness checks, deploy strategies, cron, background processes, runtime init, envReplace, routing, and `extends`. Schema is in grammar.md -- this file covers what the schema cannot express.
-
----
-
-## Health / Readiness Checks & temporaryShutdown
-
-Health checks (`run.healthCheck`, continuous), readiness checks (`deploy.readinessCheck`, deploy-time traffic gate), the httpGet/exec shape + params + failure sequence, the dev/stage placement rule (dev uses `start: zsc noop --silent`, no healthCheck), and `temporaryShutdown` deploy ordering are all owned by `zerops_knowledge uri="zerops://guides/readiness-health-checks"`.
-
----
-
-## Crontab Execution
-
-```yaml
-run:
-  crontab:
-    - command: "php artisan schedule:run"
-      timing: "* * * * *"
-      workingDir: /var/www/html
-      allContainers: false
-```
-
-Parameters: `command` (required), `timing` (required, 5-field cron: `min hour dom mon dow`), `allContainers` (**required** by the schema — `false` = one container, `true` = all containers), `workingDir` (optional, default `/var/www`).
-
-Cron runs inside the runtime container with full env var access. When `allContainers: false`, Zerops picks **one** container (good for DB jobs). Use `true` for cache clearing or log rotation everywhere. Minimum granularity is 1 minute.
-
----
-
-## startCommands (Background Processes)
-
-Runs **multiple named processes** in parallel. **Mutually exclusive** with `start`.
-
-```yaml
-run:
-  startCommands:
-    - command: npm run start:prod
-      name: server
-    - command: litestream replicate -config=litestream.yaml
-      name: replication
-      initCommands:
-        - litestream restore -if-replica-exists -if-db-not-exists $DB_NAME
-```
-
-Each entry: `command` (**required** — the only field the schema requires), `name` (optional, distinguishes processes in logs), `workingDir` (optional), `user` (optional, system user the command and its `initCommands` run under, default `zerops`, the user has to exist in the container), `initCommands` (optional, per-process init). **DO NOT** use both `start` and `startCommands`.
-
----
-
-## initCommands vs prepareCommands
-
-| Feature | `run.initCommands` | `run.prepareCommands` |
-|---------|-------------------|----------------------|
-| **When** | Every container start/restart | Only when building runtime image |
-| **Cached** | Never | Yes (base layer cache) |
-| **Use for** | Migrations, cache warming, cleanup | OS packages, system deps |
-| **Deploy files** | Present in `/var/www` | **Not available** -- DO NOT reference app files |
-| **Reruns on** | Restart, scaling, deploy | Only when commands change |
-| **Reruns on** | Restart, scaling, deploy | Only when commands change |
-
----
-
-## envReplace (Variable Substitution)
-
-Replaces placeholders in deployed files with env var values at deploy time.
-
-```yaml
-run:
-  envReplace:
-    delimiter: "%%"
-    target: [./config/, ./templates/settings.json]
-```
-
-File containing `%%DATABASE_URL%%` gets the placeholder replaced with the actual value. Multiple delimiters supported: `delimiter: ["%%", "##"]`. Use for: secrets in config files, PEM certificates, frontend configs.
-
-**Directory targets are NOT recursive** -- `./config/` processes only files directly in that directory. Specify subdirectories explicitly.
-
----
-
-## routing (Static Services Only)
-
-```yaml
-run:
-  routing:
-    cors: "'*' always"
-    redirects:
-      - { from: /old, to: /new, status: 301 }
-      - { from: /blog/*, to: /articles/, preservePath: true, status: 302 }
-    headers:
-      - for: "/*"
-        values: { X-Frame-Options: "'DENY'" }
-```
-
-- **`cors`**: Sets Access-Control-Allow-Origin, -Allow-Methods, -Allow-Headers and -Expose-Headers to the same value. `"*"` auto-converted to `'*'`
-- **`redirects[]`**: `from` (exact path, or prefix with trailing `*`, or absolute URL matched on the domain), `to`, `status` (omit for a masked redirect, `301`/`302` only for absolute `from`), `preservePath`, `preserveQuery` (both only with a `status`)
-- **`headers[]`**: `for` (same matching as `from`, `"/*"` for everything, `"/"` is the homepage only), `values` (header key-value pairs, quotes included: `"'DENY'"`). Only the best-matching rule applies, rules are not merged.
-- **`root`**: Folder served, relative to `/var/www`. The Static service ignores `run.documentRoot`, this is its replacement.
-
-**DO NOT** use on non-static services -- silently ignored. Conversely `documentRoot` is ignored on Static, and `siteConfigPath` is ignored on Static whenever `routing` is present.
-
----
-
-## extends (Configuration Inheritance)
-
-```yaml
-zerops:
-  - setup: base
-    build: { buildCommands: [npm run build], deployFiles: ./dist }
-    run: { start: npm start }
-  - setup: prod
-    extends: base
-    run: { envVariables: { NODE_ENV: production } }
-```
-
-The child is a deep copy of the resolved parent with its own keys applied on top. The merge is **recursive, key by key**:
-
-- **Nested objects** (`build`, `run`, `deploy`, `healthCheck`, `readinessCheck`, `routing`, ...): only the keys the child specifies are overwritten, everything else is inherited. `run: { start: x }` in the child keeps the parent's `run.envVariables`, `run.ports`, etc.
-- **Maps** (`envVariables`): merged. Child keys are added, same-named keys take the child value, remaining parent keys stay. `KEY: null` removes an inherited variable (`KEY: ""` is a regular empty value); `envVariables: null` drops the whole inherited map.
-- **Lists** (`buildCommands`, `prepareCommands`, `initCommands`, `deployFiles`, `ports`, `startCommands`, `crontab`, `cache` as a list): **replaced as a whole**, never appended. Repeat the full list in the child. `[]` clears it.
-- **Chains** resolve transitively (`prod` extends `staging` extends `base`) in any file order, up to 25 levels deep. A setup cannot extend itself.
-- Must reference another `setup` name in the same file.
-- **Multiple parents** (`extends: [base, logging]`): resolved exactly as if `logging` extended `base` and the child extended `logging`. Later parents win over earlier ones (including their own ancestry), the child's own keys win over all parents. Same map-merge / list-replace rules apply at every step.
-
-```yaml
-zerops:
-  - setup: base
-    build: { buildCommands: [npm ci, npm run build], deployFiles: ./dist }
-    run: { start: npm start, envVariables: { LOG_LEVEL: info, NODE_ENV: development } }
-  - setup: prod
-    extends: base
-    build: { buildCommands: [npm ci, npm run build -- --mode=production] }   # list replaced, deployFiles inherited
-    run: { envVariables: { NODE_ENV: production, LOG_LEVEL: null } }         # merged: NODE_ENV=production, LOG_LEVEL removed; start inherited
-  - setup: logging
-    run: { envVariables: { LOG_LEVEL: debug, LOG_FORMAT: json } }
-  - setup: prod-debug
-    extends: [prod, logging]   # everything from prod, then LOG_LEVEL=debug and LOG_FORMAT=json from logging; NODE_ENV=production inherited via prod
-```
-
-## Base Images
-
-Available runtimes and versions are listed in **Service Stacks (live)** -- injected by `zerops_knowledge` and workflow responses. Some key rules:
-
-- The OS is part of the base value — `ubuntu/nodejs@22` or `alpine/nodejs@22` — with no separate `os:` field; use the same prefix in `build.base` and `run.base` (a bare `nodejs@22` resolves to Alpine, and `run.base` rewrites the service OS on deploy)
-- PHP: build `<os>/php@X`, run `<os>/php-nginx@X` or `<os>/php-apache@X` (different bases)
-- Deno: ships only as `ubuntu/deno@X` (no Alpine image). Gleam runs on both Alpine and Ubuntu.
-- Static sites: build `alpine/nodejs@latest`, run `alpine/static` (the bare `static` shorthand means the same)
-- `@latest` = newest stable version
-
----
-
-
-----------------------------------------
-
 # Help > Contacts
 
 
@@ -19107,6 +16683,34 @@ To access a single specific broker or a list of all/some brokers:
 node-stable-1.db.<hostname>.zerops:9092,node-stable-2.db.<hostname>.zerops:9092,...
 ```
 
+## Rotating secrets
+
+[Rotating secrets](/features/env-variables#rotating-secrets) describes when and how to rotate, and what to do when it goes wrong. This section covers what is specific to Kafka.
+
+### What is rotated
+
+- The password of the `zerops` user: the `password` variable.
+
+The `user`, `port` and other variables don't change.
+
+### During the rotation
+
+| | Single-node | HA |
+|---|---|---|
+| Kafka | the broker restarts | all three brokers restart at the same time |
+| Service | is unavailable during the restart | the whole cluster is unavailable during the restart |
+| Open connections | are closed | are closed |
+| After the restart | only the new password is accepted | only the new password is accepted |
+| After the restart | only the new password is accepted | only the new password is accepted |
+
+### Good to know
+
+- **Kafka cannot change this password without a restart.** One password serves the clients and the traffic between the brokers.
+- **In HA mode it is not a rolling restart.** All brokers are down together. Stored messages, topics and consumer offsets are kept.
+- **Producers and consumers have to reconnect with the new password.** A client that keeps the old one gets an authentication error.
+- **Messages produced during the restart fail.** The client has to send them again.
+- **A broker that doesn't stop in time is stopped by force.** It recovers its logs when it starts.
+
 ## Best Practices
 
 ### Production Workloads
@@ -19809,6 +17413,32 @@ When you change the password of the default MariaDB user in the database, the ne
 :::
 
 You can create own custom [environment variables](/features/env-variables) for the MariaDB service in Zerops GUI and use them in the same way as the default variables.
+
+## Rotating secrets
+
+[Rotating secrets](/features/env-variables#rotating-secrets) describes when and how to rotate, and what to do when it goes wrong. This section covers what is specific to MariaDB.
+
+### What is rotated
+
+- The password of the user named in the `user` variable: the `password` variable. The connection string follows.
+- The password of the internal `zps` maintenance user.
+
+Users that you created yourself keep their passwords.
+
+### During the rotation
+
+| | Single-node | HA |
+|---|---|---|
+| MariaDB | keeps running | keeps running |
+| Open connections | stay open | are closed, because the proxies restart |
+| New connections | fail until the variables hold the new values | fail until the variables hold the new values |
+| New connections | fail until the variables hold the new values | fail until the variables hold the new values |
+
+### Good to know
+
+- **The `user` variable must name an existing user.** If it names a user that doesn't exist in the database, the rotation fails and nothing is changed. Set `user` back and rotate again.
+- **In HA mode an open transaction through the proxy is rolled back.** The proxies restart, which closes their connections.
+- **In HA mode a proxy blocks a client after 10 failed logins.** The block lasts about a minute and also refuses the correct password. A client that retries in a tight loop during the rotation can run into it.
 
 ## Connect to MariaDB in Zerops remotely
 
@@ -20727,7 +18357,7 @@ To switch between modes:
 
 ### API Key Management
 
-The service provides three pre-configured API keys, each with specific access levels:
+The service provides these pre-configured API keys, each with specific access levels:
 
 #### `masterKey`
 - Root access to your Meilisearch instance
@@ -20743,6 +18373,8 @@ The service provides three pre-configured API keys, each with specific access le
 - Full administrative access to all indices
 - For backend operations and index management
 - **Keep secure in backend services only**
+
+Services created with Meilisearch version 1.20 or newer have two more keys: `defaultReadOnlyKey` holds the Default Read-Only Admin API Key of Meilisearch, and `defaultChatKey` its Default Chat API Key.
 
 [Custom API keys](https://www.meilisearch.com/docs/reference/api/keys) provide fine-grained access control for specific use cases. For example, you might create:
 - Search-only keys for specific indices
@@ -20761,6 +18393,34 @@ Services within the same project can reach Meilisearch directly:
 ```
 http://{hostname}:7700
 ```
+
+## Rotating secrets
+
+[Rotating secrets](/features/env-variables#rotating-secrets) describes when and how to rotate, and what to do when it goes wrong. This section covers what is specific to Meilisearch.
+
+### What is rotated
+
+- The master key: the `masterKey` variable.
+- The default keys: the `defaultSearchKey` and `defaultAdminKey` variables, and on services that have them `defaultReadOnlyKey` and `defaultChatKey`.
+
+API keys that you created yourself get new values too, because Meilisearch derives every key from the master key.
+
+### During the rotation
+
+| | Single-node |
+|---|---|
+| Meilisearch | restarts once, the service is unavailable during the restart |
+| Open connections | are closed |
+| Requests after the restart | are accepted with the new keys only |
+| Requests after the restart | are accepted with the new keys only |
+
+### Good to know
+
+- **Read the new values of your own API keys after the rotation.** Use `GET /keys` with the new master key. All keys, the default ones included, keep their uid, name, permissions and expiry.
+- **All tenant tokens become invalid.** Issue them again.
+- **A task that is being processed continues after the restart.** Indexes, documents, settings and tasks are not changed.
+- **The rotation doesn't bring back a default key that you deleted.** Its variable holds a value that doesn't work.
+- **A backup that starts during the rotation can fail.** Run it again.
 
 ## Backup
 
@@ -20978,6 +18638,32 @@ Authentication credentials are automatically generated and managed by the platfo
   - `user` - Username for authentication (default: "zerops")
   - `password` - Generated secure password
   - `connectionString` - Complete connection string in the format `nats://${dbUser}:${dbPassword}@${hostname}:${port}`
+
+## Rotating secrets
+
+[Rotating secrets](/features/env-variables#rotating-secrets) describes when and how to rotate, and what to do when it goes wrong. This section covers what is specific to NATS.
+
+### What is rotated
+
+- The password of the `zerops` user: the `password` variable. `connectionString` follows.
+
+### During the rotation
+
+| | Single-node | HA |
+|---|---|---|
+| NATS | normally reloads its configuration and is not restarted (see below), streams and messages in JetStream are kept | the nodes change one after another, the cluster and JetStream replication keep running |
+| Open client connections | are all closed at the moment of the change | are closed on each node when it changes |
+| New connections | work at once, with the new password only | until the last node is done, the old password still works on the nodes that have not changed yet, and the new one only on the changed nodes |
+| New connections | work at once, with the new password only | until the last node is done, the old password still works on the nodes that have not changed yet, and the new one only on the changed nodes |
+
+### Good to know
+
+- **If a saved change of the service's variables is not applied yet, the rotation restarts NATS.** NATS cannot reload then, for example after a change of `JET_STREAM_ENABLED`. The restart applies that change, and in HA mode it goes one node at a time. A single-node service is unavailable for a moment, and in HA mode JetStream publishing pauses briefly when a node restarts.
+- **Check your saved variables before you rotate.** With a value that NATS cannot start with, for example a `MAX_PAYLOAD` above the maximum, the restart leaves NATS down until you correct the value.
+- **In HA mode the rotation can fail after a saved change of `JET_STREAM_ENABLED` from `0` to `1`.** The message says that the secrets were rotated, but part of the service was left in an inconsistent state, although every node works with the new password. Run the rotation again.
+- **Core NATS messages published while a subscriber is disconnected are not delivered to it.** JetStream consumers continue after they reconnect.
+- **Some client libraries stop reconnecting after repeated authorization errors.** Restart the application if it doesn't come back.
+- **A backup that starts during the rotation can fail.** Run it again.
 
 ## Health Monitoring
 
@@ -23962,6 +21648,37 @@ The same information is available in the service detail page under the **Access 
   </tbody>
 </table>
 
+## Rotating secrets
+
+Zerops can generate a new secret key for the Object storage service and apply it. It is meant for emergencies, for example when the key has leaked.
+
+### What is rotated
+
+- The S3 Secret Key: the `secretAccessKey` variable.
+- Depending on the storage, also the S3 Access Key ID: the `accessKeyId` variable. Check the access details after the rotation.
+
+The bucket, its name, its content and its access policy stay the same.
+
+**Before you rotate**, make sure that:
+
+- the project is active, the rotation is refused in a stopped project,
+- a short outage is acceptable. Requests signed with the old key are refused until your applications use the new one.
+
+**To rotate:**
+
+1. Open the Object storage service detail and find **Access details**.
+2. Click **Rotate secret key** and confirm.
+
+Zerops generates the new key, applies it in the storage and then updates the environment variables of the service.
+
+**After the rotation:**
+
+- The old key no longer works.
+- Services that use the variables keep the old key in their running processes. Restart them, Zerops does not do it for you.
+- Applications outside Zerops need the new key set by hand.
+
+**If the rotation fails**, the access details show the key that works. Run the rotation again. If the problem persists, contact support.
+
 ## Use Object storage environment variables
 
 Zerops creates default environment variables for each Object storage service to help you with connection from any runtime services in the same project. To avoid the need to copy Object storage access parameters manually, use environment variables in your runtime service.
@@ -26533,6 +24250,32 @@ A few things to know:
 - **HA mode.** The limits apply per node. Port `5433` balances across both replicas, so reads get twice the `max_connections`. Each of the two proxies runs its own pgBouncer with the full client limit, but both pool into the same primary: with several busy databases they can still exhaust its `max_connections`.
 - **Idle connections in HA mode.** The proxies close connections on `5432` and `5433` that stay idle for 60 minutes.
 
+## Rotating secrets
+
+[Rotating secrets](/features/env-variables#rotating-secrets) describes when and how to rotate, and what to do when it goes wrong. This section covers what is specific to PostgreSQL.
+
+### What is rotated
+
+- The password of the role named in the `user` variable: the `password` variable. `connectionString` and `connectionTlsString` follow.
+- The password of the role named in the `superUser` variable: the `superUserPassword` variable.
+- The password of the internal `zps` maintenance role.
+
+Roles that you created yourself keep their passwords.
+
+### During the rotation
+
+| | Single-node | HA |
+|---|---|---|
+| PostgreSQL | keeps running | keeps running |
+| Open connections | stay open | stay open, except that a connection through port `6432` can be closed |
+| New connections | fail until the variables hold the new values | fail until the variables hold the new values |
+| New connections | fail until the variables hold the new values | fail until the variables hold the new values |
+
+### Good to know
+
+- **The `user` and `superUser` variables must name two different existing roles.** If one of them names a role that doesn't exist in the database, the rotation fails and nothing is changed. If both name the same role, that role gets the value of `superUserPassword`, and `password` doesn't work. Set the variable back and rotate again.
+- **In HA mode port `6432` follows a moment later.** pgBouncer keeps accepting the old passwords until the proxies pick up the new ones, shortly after the rotation.
+
 ## Connect from services in the same project
 
 All services in a project share a private network, so other services reach PostgreSQL directly by its hostname. There are two ways to wire it up.
@@ -28919,6 +26662,35 @@ API key authentication is required for both HTTP and gRPC API calls. Include the
 #### gRPC API
 - **Port:** `6334`
 - **gRPC Connection String:** Available as `grpcConnectionString` environment variable or construct using `tcp://${hostname}:${grpcPort}`
+
+## Rotating secrets
+
+[Rotating secrets](/features/env-variables#rotating-secrets) describes when and how to rotate, and what to do when it goes wrong. This section covers what is specific to Qdrant.
+
+### What is rotated
+
+- The full access API key: the `apiKey` variable.
+- The read-only API key: the `readOnlyApiKey` variable.
+
+Nothing else in the Qdrant configuration is changed.
+
+### During the rotation
+
+| | Single-node | HA |
+|---|---|---|
+| Qdrant | restarts once | restarts node by node, each node after the previous one is ready again |
+| Open connections | are closed | to a node are closed when that node restarts |
+| Requests | fail until Qdrant has loaded its collections | are routed to the running nodes |
+| Keys | only the new keys are accepted after the restart | a restarted node accepts only the new keys, the other nodes only the old ones |
+| Keys | only the new keys are accepted after the restart | a restarted node accepts only the new keys, the other nodes only the old ones |
+
+### Good to know
+
+- **In HA mode a request can be refused with either key.** Until the rotation ends, it depends on which node answers.
+- **The health status of the containers can show as failing for a short time.** It recovers when the containers receive the new variables.
+- **A value that you set by hand in `apiKey` or `readOnlyApiKey` is replaced.** Qdrant doesn't use a value set by hand, and the rotation overwrites it with a generated one.
+- **If a node doesn't become ready in time, the rotation goes on with the next node.** It then fails with the message that the secrets were rotated, but part of the service was left in an inconsistent state. The new keys are stored and valid. Wait until the service is healthy. If a node still accepts the old keys then, run the rotation again.
+- **A backup that starts during the rotation can fail.** Run it again.
 
 ## Support
 
@@ -35032,6 +32804,235 @@ To trust the Zerops CA system-wide (so clients pick it up automatically without 
 :::tip
 For application code, most TLS libraries accept a custom CA bundle without modifying system trust &mdash; for example `PGSSLROOTCERT` for libpq, `tls.RootCAs` in Go, or the `ca` option in Node's `tls` module.
 :::
+
+
+----------------------------------------
+
+# References > Pulumi
+
+
+Use the Zerops provider for Pulumi to deploy applications with WebApp or primitive resources.
+
+## Install
+
+- Version: `0.1.1`; [Pulumi CLI](https://www.pulumi.com/docs/install/) 3.x.
+- Start with `zerops-app` / `WebApp`; its SDK includes `zerops` primitives.
+
+| Language | WebApp package / install | Primitives-only package / install |
+| --- | --- | --- |
+| Python ≥ 3.10 | `python -m pip install pulumi-zerops-app==0.1.1` | `python -m pip install pulumi-zerops==0.1.1` |
+| Go ≥ 1.26.6 | `go get github.com/zeropsio/pulumi-zerops/sdk-app/go/zeropsapp@v0.1.1` | `go get github.com/zeropsio/pulumi-zerops/sdk/go/zerops@v0.1.1` |
+| TypeScript / Node.js | `npm install @zerops/pulumi-app@0.1.1` | `npm install @zerops/pulumi@0.1.1` |
+| YAML | `zerops-app` plugin; no SDK | `zerops` plugin; no SDK |
+| C# | Coming soon: NuGet `Zerops.Pulumi.App` / `Zerops.Pulumi` | None |
+| Java | Coming soon: Maven `io.zerops:pulumi-app` / `io.zerops:pulumi` | None |
+| Java | Coming soon: Maven `io.zerops:pulumi-app` / `io.zerops:pulumi` | None |
+
+- Plugins download automatically from the provider's GitHub release.
+- Pulumi Registry listing pending; use the [GitHub repository](https://github.com/zeropsio/pulumi-zerops).
+
+## Auth
+
+- Create a token in [token management](https://app.zerops.io/settings/token-management)
+  ([guide](/references/cli#personal-access-tokens)).
+- Supply `ZEROPS_TOKEN` securely, or set a secret in an initialized stack:
+
+```sh
+pulumi config set --secret zerops:token
+```
+
+- Multiple organizations: set `zerops:organizationId` to the organization's
+  membership `clientId`.
+
+## Quickstart
+
+**Python:**
+
+```sh
+pulumi new https://github.com/zeropsio/pulumi-zerops/tree/v0.1.1/templates/zerops-python
+pulumi up
+```
+
+---
+
+**Go:**
+
+```sh
+pulumi new https://github.com/zeropsio/pulumi-zerops/tree/v0.1.1/templates/zerops-go
+pulumi up
+```
+
+---
+
+**TypeScript:**
+
+```sh
+pulumi new https://github.com/zeropsio/pulumi-zerops/tree/v0.1.1/templates/zerops-typescript
+pulumi up
+```
+
+---
+
+**YAML:**
+
+```sh
+pulumi new https://github.com/zeropsio/pulumi-zerops/tree/v0.1.1/templates/zerops-yaml
+pulumi up
+```
+
+- Templates include `app/` and prompt for `appName` and a secret Zerops token.
+- PostgreSQL starts disabled; enable with `pulumi config set database true`.
+- Open the `url` stack output after deployment.
+
+## WebApp
+
+- Replace the template's infrastructure program with the matching example.
+- Creates a `LIGHT` project, runtime, PostgreSQL, deployment and public subdomain.
+- `app/`: template application and `zerops.yaml` with setup `app`; see the
+  [zerops.yaml specification](/zerops-yaml/specification).
+
+**Python:**
+
+```python title="__main__.py"
+import pulumi
+from pulumi_zerops_app import WebApp
+
+web = WebApp(
+"web",
+app_name="hello",
+runtime="python@3.12",
+source="./app",
+database=True,
+)
+pulumi.export("url", web.url)
+```
+
+---
+
+**Go:**
+
+```go title="main.go"
+package main
+
+import (
+"github.com/pulumi/pulumi/sdk/v3/go/pulumi"
+"github.com/zeropsio/pulumi-zerops/sdk-app/go/zeropsapp"
+)
+
+func main() {
+pulumi.Run(func(ctx *pulumi.Context) error {
+    source, database := "./app", true
+    web, err := zeropsapp.NewWebApp(ctx, "web", &zeropsapp.WebAppArgs{
+        AppName: "hello", Runtime: "python@3.12",
+        Source: &source, Database: &database,
+    })
+    if err != nil {
+        return err
+    }
+    ctx.Export("url", web.Url)
+    return nil
+})
+}
+```
+
+---
+
+**TypeScript:**
+
+```ts title="index.ts"
+
+const web = new WebApp("web", {
+appName: "hello",
+runtime: "python@3.12",
+source: "./app",
+database: true,
+});
+export const url = web.url;
+```
+
+---
+
+**YAML:**
+
+```yaml title="Pulumi.yaml"
+name: hello
+runtime: yaml
+resources:
+  web:
+type: zerops-app:index:WebApp
+options:
+  version: 0.1.1
+  pluginDownloadURL: github://api.github.com/zeropsio/pulumi-zerops
+properties:
+  appName: hello
+  runtime: python@3.12
+  source: ./app
+  database: true
+outputs:
+  url: ${web.url}
+```
+
+| Input (schema / YAML name) | Behavior |
+| --- | --- |
+| `appName` | Required project name. |
+| `runtime` | Required service type; independent of the Pulumi language. |
+| `database` / `databaseType` | Default `false`; when enabled, `postgresql:single@16`; HA requires `postgresql:ha@16`. |
+| `env` | Additional variables; database mode injects server-side refs including `${db_connectionString}` and `${db_password}`. |
+| `publicAccess` | Default `true`; subdomain requires a source deployment with HTTP ports. |
+| `source` / `zeropsYaml` | Application directory; reads its `zerops.yml` / `zerops.yaml` unless supplied explicitly. |
+| `hostname` | Default `app`; must match the deployment setup; `db` reserved with database enabled. |
+| `hostname` | Default `app`; must match the deployment setup; `db` reserved with database enabled. |
+
+## Primitives
+
+- [Resource semantics, deployment modes and import IDs](/references/terraform).
+- Tokens below use Pulumi's short YAML form.
+
+| Resource | Token |
+| --- | --- |
+| Project | `zerops:index:Project` |
+| Service | `zerops:index:Service` |
+| Project / service variables | `zerops:index:ProjectEnv` / `zerops:index:ServiceEnv` |
+| Deployment | `zerops:index:ServiceDeploy` |
+| Object storage | `zerops:index:ObjectStorage` |
+| Subdomain | `zerops:index:ServiceSubdomainAccess` |
+| HTTP / port routing | `zerops:index:PublicHttpRouting` / `zerops:index:PublicPortRouting` |
+| Dedicated IPv4 | `zerops:index:ProjectDedicatedIpv4` |
+| Git integration / backups | `zerops:index:ServiceGitIntegration` / `zerops:index:ServiceBackupConfig` |
+| Restart / YAML import | `zerops:index:ServiceRestart` / `zerops:index:ProjectImport` |
+| VPN / L7 balancer | `zerops:index:ProjectVpnPeer` / `zerops:index:ProjectL7BalancerConfig` |
+| Logging / Prometheus | `zerops:index:ProjectRemoteLogging` / `zerops:index:ProjectPrometheusConfig` |
+| Integration token | `zerops:index:IntegrationToken` |
+| Integration token | `zerops:index:IntegrationToken` |
+
+## Behavior Notes
+
+- Dual-mode managed types require explicit `:single@` / `:ha@`, for example
+  `postgresql:single@16`; runtime types such as `python@3.12` are unchanged.
+- Floors: PostgreSQL disk `2` GB, ClickHouse RAM `0.375` GB, Elasticsearch RAM
+  `2` GB; smaller configured values fail preview. Overrides:
+  `zerops:postgresqlMinDiskGb`, `ZEROPS_CLICKHOUSE_MIN_RAM_GB`,
+  `ZEROPS_ELASTICSEARCH_MIN_RAM_GB`.
+- `WebApp.source`: directory only. `ServiceDeploy`: exactly one of `sourceDir`,
+  `archivePath`, `git`; supply `zeropsYaml`. Provider Git pins the planned commit;
+  server Git builds public branch HEAD at build time.
+- Source/input changes replace `ServiceDeploy` and trigger a new deployment;
+  destroying that resource does not stop or roll back the application.
+- Directory uploads exclude `.git` only; `.gitignore` is not an upload filter.
+  Keep secrets, `.env`, dependencies and caches outside `app/`.
+- Pulumi secrets are encrypted in state, not omitted. WebApp database environment
+  references resolve on Zerops; generated passwords are not read into state.
+- Routing `forceSync` overrides `zerops:routingForceSync` (default `false`);
+  forcing synchronization permits foreign staged routing changes.
+- Resources incur [charges](https://zerops.io/pricing); destroying the project
+  deletes application and database data.
+- Zerops public API is beta; provider `0.x` releases may break compatibility.
+
+## Links
+
+- [GitHub repository and full reference](https://github.com/zeropsio/pulumi-zerops/tree/v0.1.1)
+- [Issues](https://github.com/zeropsio/pulumi-zerops/issues)
+- [Terraform / OpenTofu reference](/references/terraform)
 
 
 ----------------------------------------
@@ -41525,7 +39526,7 @@ The master API key is automatically generated and managed by the platform. You c
 - The `apiKey` environment variable in your service configuration
 
 :::warning
-Currently, as a security-focused design decision, the master API key cannot be modified after generation.
+The master API key cannot be set to a value of your choice. Zerops can generate a new one, see [Rotating secrets](#rotating-secrets).
 :::
 
 ### CORS Configuration
@@ -41558,6 +39559,33 @@ Node addressing patterns:
 **Format:**```node-stable-{n}.db.{hostname}.zerops```
 - **maintain consistent IP mapping** until node retirement (scaling down or failure events)
 - e.g. `node-stable-1.db.typesenseha.zerops`, `node-stable-2.db.typesenseha.zerops`
+
+## Rotating secrets
+
+[Rotating secrets](/features/env-variables#rotating-secrets) describes when and how to rotate, and what to do when it goes wrong. This section covers what is specific to Typesense.
+
+### What is rotated
+
+- The master API key: the `apiKey` variable.
+
+API keys that you created through the Typesense keys API are not changed. They work again as soon as the service is back.
+
+### During the rotation
+
+| | Single-node | HA |
+|---|---|---|
+| Typesense | restarts | all nodes restart at the same time |
+| Open connections | are closed | are closed, because all nodes restart |
+| Searches and writes | are unavailable until Typesense has loaded its collections | are unavailable until the nodes have loaded their collections and elected a leader |
+| Keys | only the new key is accepted from the restart on | only the new key is accepted from the restart on, on all nodes alike |
+| Keys | only the new key is accepted from the restart on | only the new key is accepted from the restart on, on all nodes alike |
+
+### Good to know
+
+- **The more data, the longer the service is unavailable.** After the restart Typesense loads its collections before it answers again.
+- **With a large dataset the nodes can need longer to load than the rotation waits.** The rotation then fails with the message that the secrets were rotated, but part of the service was left in an inconsistent state. The new key is stored and active. Wait until the service is healthy before you run the rotation again.
+- **Searches can return only part of the results right after the service answers again.** For a short time Typesense replays recent writes.
+- **If writes keep failing after a failed rotation, run the rotation again.** This happens when a node did not change during the rotation.
 
 ## Quick Start Example
 
@@ -41602,7 +39630,8 @@ const searchResults = await client.collections('companies')
 #### API Key Security
 - Never expose the master API key in client-side code
 - Generate scoped search-only API keys for frontend applications
-- Rotate API keys periodically through your service configuration
+- Rotate the API keys that you created periodically through the Typesense keys API
+- Replace the master API key through [Rotating secrets](#rotating-secrets)
 
 #### High Availability
 - Implement retry logic in clients for handling temporary unavailability
@@ -43218,6 +41247,31 @@ const heartbeat = setInterval(() => {
 ```
 
 For ordinary request/response traffic, a [connection pool](https://valkey.io/topics/clients/) that recycles connections handles this transparently.
+
+## Rotating secrets
+
+[Rotating secrets](/features/env-variables#rotating-secrets) describes when and how to rotate, and what to do when it goes wrong. This section covers what is specific to Valkey.
+
+### What is rotated
+
+- The password of the `default` user: the `password` variable. The connection string variables follow.
+
+Nothing else in the service is changed.
+
+### During the rotation
+
+| | Single-node | HA |
+|---|---|---|
+| Valkey | keeps running | keeps running |
+| Open connections | stay open | stay open, unless the service freezes under memory pressure (see below) |
+| New connections | fail until the variables hold the new values | fail until the variables hold the new values |
+| New connections | fail until the variables hold the new values | fail until the variables hold the new values |
+
+### Good to know
+
+- **The rotation needs some extra memory for a moment.** Zerops tries to add RAM to the service before the rotation, and the extra RAM is released again afterwards. This only works if the [maximum RAM](/features/scaling#minimum-and-maximum-ram) of the service leaves room for it.
+- **Check the maximum RAM before you rotate.** Make sure it is above the current usage of the service, and raise it if it is not. A service that has no memory left can freeze for a few seconds during the rotation, and in HA mode such a freeze can cause a failover.
+- **An older service without a password cannot be rotated.** Valkey services created before June 2026 have no `password` variable and run without a password, so there is nothing to rotate. Zerops refuses the rotation with the message that secrets rotation is not supported, and changes nothing.
 
 ## Persistence
 
