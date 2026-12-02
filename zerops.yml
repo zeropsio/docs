@@ -143,6 +143,12 @@ zerops:
   - setup: docspool
     build:
       base: ubuntu/nodejs@22
+      buildCommands:
+        # Gather every file the yarn workspace install reads, keeping their paths.
+        - mkdir -p zcp-prepare
+        - cp --parents package.json yarn.lock apps/docs/package.json packages/*/package.json zcp-prepare/
+      addToRunPrepare:
+        - zcp-prepare
     run:
       base: ubuntu/nodejs@22
       ports:
@@ -154,4 +160,8 @@ zerops:
           httpSupport: true
       prepareCommands:
         - sudo sh -c 'u=https://github.com/zeropsio/zcp/releases/latest/download/zcp-devsup-linux-amd64; f=/usr/local/bin/zcp-devsup; if command -v curl >/dev/null; then curl -fsSL "$u" -o "$f"; else wget -qO "$f" "$u"; fi && chmod 0755 "$f"'
+        # Bake the workspace's dependencies into /var/www; a lease checks its
+        # branch out over them (node_modules stays ignored).
+        - cp -a /home/zerops/zcp-prepare/. /var/www/
+        - cd /var/www && yarn install --frozen-lockfile --non-interactive
       start: zcp-devsup run
