@@ -60,6 +60,18 @@ Zerops runs Linux only. Runtime containers run Alpine or Ubuntu, and the VMs of 
 
 Zerops doesn't run Windows, and there are no plans for it. Zerops also doesn't offer a VPS where you install your own operating system.
 
+### Limits Inside Runtime Containers {#limits-inside-runtime-containers}
+
+Runtime services run in unprivileged containers. Most software runs there unchanged, but a few things differ from a VM or your own machine:
+
+- **Resource figures.** `/proc/cpuinfo`, `/proc/meminfo`, `/proc/stat` and `/proc/uptime` show the container's own CPU count, memory and uptime. `/proc/loadavg` shows the load of the whole server, so don't base scaling decisions on it.
+- **Kernel settings.** Network settings under `/proc/sys/net` can be changed. Settings that affect the whole server, such as `vm.*`, `fs.*` or `kernel.pid_max`, can't.
+- **Sandboxing tools.** `unshare` and `firejail` work, also for users other than root. Tools that create a new user namespace and mount a fresh `/proc` fail with "Operation not permitted":
+  - bubblewrap: leave out `--proc`, or don't use `--unshare-user`.
+  - nsjail: add `--disable_proc`, or run it as root with `--disable_clone_newuser`. Its cgroup limits aren't available.
+- **System calls.** `sync` and `syncfs` return "Operation not permitted". Loading kernel modules, `kexec`, changing the system time and `AF_VSOCK` sockets aren't available.
+- **Docker.** Docker Engine can't run in a runtime container. Use the [Docker service](/docker/overview), which runs in a VM.
+
 ### When to Use What
 
 <div className="grid grid-cols-1 md:grid-cols-2 gap-1 mt-1">

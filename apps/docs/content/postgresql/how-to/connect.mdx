@@ -126,6 +126,7 @@ A few things to know:
 - **Transaction pooling.** A server connection is returned to the pool after each transaction, not when the client disconnects. Prepared statements are supported (cached per server connection), but session-scoped features that span transactions (session-level `SET`, advisory locks held across statements, `LISTEN`/`NOTIFY`) won't behave as expected. Use a direct `5432` connection for those.
 - **TLS is required** on `6432` (see [above](#connection-ports-and-tls)), even for internal connections.
 - **HA mode.** pgBouncer pools connections to the primary (writes). Read routing across replicas on port `5433` is separate and is not pooled.
+- **Roles that you create with SQL.** pgBouncer accepts every role that has a password. Zerops refreshes pgBouncer's list of roles regularly, so a new role usually works on `6432` within a minute. Until then, connect with it on `5432`. A **Reload** of the PostgreSQL service refreshes the list right away.
 
 ## Connection limits
 
@@ -156,7 +157,7 @@ A few things to know:
   </tbody>
 </table>
 
-- **Not all of `max_connections` is yours.** 3 connections are reserved for superusers, and Zerops itself uses up to 4 (monitoring, health checks, backups).
+- **Not all of `max_connections` is yours.** 3 connections are reserved for superusers.
 - **pgBouncer's server-side pool is much smaller than its client limit.** Each user/database pair gets up to `2 × vCPU + 1` server connections (the database's CPU cores), and each database at most a third of `max_connections`. Transactions beyond that wait in a queue instead of failing.
 - **The limits cannot be overridden.** If you need more connections, connect through `6432`, or raise the minimum RAM to the next memory step.
 - **HA mode.** The limits apply per node. Port `5433` balances across both replicas, so reads get twice the `max_connections`. Each of the two proxies runs its own pgBouncer with the full client limit, but both pool into the same primary: with several busy databases they can still exhaust its `max_connections`.
@@ -173,6 +174,14 @@ A few things to know:
 - The password of the internal `zps` maintenance role.
 
 Roles that you created yourself keep their passwords.
+
+### Repair edited password variables
+
+The rotation doesn't need the current values of the password variables.
+So it also repairs a service whose `password` or `superUserPassword` variable was edited by hand and no longer matches the database.
+The rotation works only while the service is running and healthy.
+If the service failed, for example after a stop or a restart, [contact support](/help/contacts).
+Rotate the secrets, and then reload or restart the services that use them.
 
 ### During the rotation
 
@@ -211,7 +220,8 @@ For read-only connections (HA mode only), use `connectionStringReplicas` instead
 See the [Environment Variables](/features/env-variables) documentation for details and for adding your own variables.
 
 :::caution Important notes
-- When changing a password, update both the database user and the environment variable, since they don't synchronize automatically.
+- Never edit the generated password variables, such as `password` and `superUserPassword`, by hand. A change of a variable doesn't change the password in the database. Connections then fail, and some operations on the service, such as a stop or a restart, can fail too. To get new passwords, use [Rotate secrets](#rotating-secrets), which also [repairs edited variables](#repair-edited-password-variables) while the service is still running.
+- If you need a password of your own choice, create your own role with SQL.
 - Zerops uses the `postgresql://` URI scheme. If your software requires the shorter `postgres://`, create a custom environment variable with that format.
 - Internal connections on `5432`/`5433` don't use SSL/TLS. Security comes from the private network. For TLS-encrypted [connection pooling](#connection-pooling-with-pgbouncer), connect to pgBouncer on `6432`.
 :::

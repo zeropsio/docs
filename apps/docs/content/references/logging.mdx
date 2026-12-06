@@ -7,7 +7,10 @@ Zerops automatically collects logs from all services in your project through a b
 
 ## Project-Wide Logs
 
-To view all project logs, navigate to your project detail and select the **Logs overview** section, where you'll find a consolidated view of all logging activity from all services with multiple filtering options.
+To view all project logs, navigate to your project detail and select **Logs browser**, where you'll find a consolidated view of all logging activity from all services with multiple filtering options.
+
+The project logs can also be searched in the VictoriaLogs UI.
+Click **Open VictoriaLogs UI in new tab** on the **Logs browser** card, or **Open embedded VictoriaLogs UI** in the toolbar of the project logs.
 
 Additionally, in the **Advanced Observability** section, you can set up [log forwarding](/references/log-forwarding) to external logging services for more advanced analysis and long-term storage.
 
@@ -17,7 +20,7 @@ Zerops provides different log types depending on the service:
 
 ### Build Logs
 Shows the output from your build process:
-- **GUI**: Service detail → **Pipelines & CI/CD settings** section → Pipeline detail → Build log
+- **GUI**: Service detail → **Pipelines & CI / CD settings** section → Pipeline detail → Build log
 - **CLI**: <a href="/references/zcli/commands#service-log"><code>zcli service log --showBuildLogs</code></a>
 
 :::note
@@ -26,7 +29,7 @@ The build log button is available only when the [build pipeline](/features/pipel
 
 ### Prepare Runtime Logs
 Documents the creation of a custom runtime image:
-- **GUI**: Service detail → **Pipelines & CI/CD settings** section → Pipeline detail → Prepare runtime log
+- **GUI**: Service detail → **Pipelines & CI / CD settings** section → Pipeline detail → Prepare runtime log
 - **CLI**: *Not currently supported*
 
 :::note
@@ -47,6 +50,51 @@ Each container has its own log. For services with multiple containers, select th
 To view logs from all containers of a service combined, you can either use the Project logs view or click the **Go to full service log** button in the service detail page.
 :::
 
+#### Copy or save a log {#copy-or-save-a-log}
+
+The log view loads a limited number of lines, for example **Last 1000 logs**, and the **Load more** button loads older ones.
+To copy or save a log, click the three-dot button in the log toolbar and choose **Open as plain logs**.
+The log opens in a new browser tab with the current filter, and you can select, copy or save it there.
+**Open as RFC 3164 logs** and **Open as RFC 5424 logs** open the same log in syslog formats.
+
+`zcli service log` returns at most 1000 lines, see its [`--limit` flag](/references/zcli/commands#service-log).
+To keep a complete copy of your logs, set up [log forwarding](/references/log-forwarding).
+
 :::important
 For severity levels to work properly in Zerops, your application must log to syslog.
 :::
+
+## Time zone {#time-zone}
+
+Log timestamps are shown in UTC.
+The GUI has no setting that changes the time zone of the log lines.
+When you pick a custom time range, the date and time pickers use the time zone of your browser.
+
+## Log storage and retention {#log-storage-and-retention}
+
+Every project stores its logs in its own logger service, which is part of the [project core](/features/infrastructure#project-core-options).
+This covers the logs of all services of the project, the build and prepare runtime logs, and the HTTP logs of the balancer.
+
+Zerops keeps the logs of a project for up to 1 year or up to 1 GiB, whichever limit comes first.
+When the logs reach 1 GiB, the oldest logs are deleted first.
+You can't change these limits.
+To keep logs for longer, or under your own rules, [forward them](/references/log-forwarding) to your own logging service.
+
+Zerops replaces the values of some secret variables with `[REDACTED]` before it stores the logs. Don't rely on it, and keep secrets out of your log output.
+
+## HTTP access logs {#http-access-logs}
+
+The L7 balancer of the project writes an access log line for every HTTP request.
+Each line contains, among other things:
+
+- the client IP address. This is the visitor's address, or the address of a proxy in front of the balancer, see [Client IP Address](/references/networking/l7-balancer-config#client-ip-address)
+- the requested URL with its query string
+- the referrer
+- the user agent
+
+The format of the access log is fixed, and you can't turn the access log off or anonymize the IP addresses in it.
+
+Traffic that comes to the [shared IPv4 address](/references/networking/public-access#ipv4-configuration), and all traffic to a `*.zerops.app` subdomain, also passes through a proxy that is shared by the projects of the region.
+That proxy keeps its own log, which contains the IP address of the visitor and the domain.
+For a `*.zerops.app` subdomain, it also contains the requested URL with its query string.
+To keep your traffic out of that log, use your own domain with only IPv6 or a [dedicated IPv4 address](/references/networking/public-access#ipv4-configuration), and disable the Zerops subdomain.
