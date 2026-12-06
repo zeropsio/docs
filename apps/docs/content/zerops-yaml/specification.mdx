@@ -70,15 +70,29 @@ zerops:
 
 Each service configuration requires a `run` section. Optional `build` and `deploy` sections can be added to further customize your process.
 
+:::note Size limit
+A `zerops.yaml` can be at most 50 KiB. Comments don't count towards the limit, except when the service is built with `buildFromGit`. A larger file is rejected with `build file too large, over 50kB`.
+:::
+
 ## Service Configuration
 
 ### setup <Badge type="required" />
 
-Contains the hostname of your service (must exist in Zerops).
+The name of the configuration.
+By default, Zerops uses the setup whose name matches the hostname of the service, so `setup: app` is used for a service named `app`.
 
 ```yaml
 setup: app
 ```
+
+The name doesn't have to match the hostname. You can choose a setup explicitly:
+
+- with zCLI, use the `--setup` flag, for example `zcli push app --setup production`
+- with a [GitHub](/references/github-integration) or [GitLab](/references/gitlab-integration) integration, enter the setup name in the integration settings
+- in [import YAML](/references/import#service-zeropsyaml-configuration), use `zeropsSetup`
+
+If no setup matches, the build fails with `The setup was not found.`
+In CI, `zcli push` fails with `Cannot find corresponding setup in zerops.yaml, please select with --setup`.
 
 ### extends <Badge type="optional" />
 
@@ -248,6 +262,12 @@ build:
 `build.buildCommands` run in the `/build/source` directory.
 :::
 
+:::caution
+Start your application in [run.start](#start-), not in `buildCommands`.
+Build commands run in a temporary build container that Zerops deletes after the build.
+A server or a watcher, such as `npm run dev` or `npm start`, never exits, so the build hangs until the [build time limit](/features/pipeline#build-time-limit) ends it.
+:::
+
 #### Running commands in a single shell instance:
 
 ```yaml
@@ -387,7 +407,7 @@ deploy:
     retryPeriod: "10s"
 ```
 
-Readiness checks work similarly to [health checks](#healthcheck-) but are specifically for deployment. They verify if a new deployment is ready to receive traffic.
+Readiness checks work similarly to [health checks](#healthcheck-), but they run once after each start of a container, during a deploy or a restart. They verify that the container is ready to receive traffic.
 
 Available parameters:
 
@@ -397,11 +417,16 @@ The `httpGet` and `exec` options work the same way as in [health checks](#health
 #### Common parameters <Badge type="optional" />
 The following parameters can be used with either `httpGet` or `exec` readiness checks:
 
-- **failureTimeout** - Time until container is marked as failed. Use a duration string with a unit, for example `"60s"`.
-- **retryPeriod** - Time interval between readiness check attempts, for example `"10s"` (equivalent to `execPeriod` in health checks).
+- **failureTimeout** - Time until container is marked as failed. Default `5m`.
+- **retryPeriod** - Time interval between readiness check attempts (equivalent to `execPeriod` in health checks). Default `10s`.
+
+Write both like the durations of the [health check](#healthcheck-).
+
+The readiness check runs after every start of a container. That includes a deploy and a restart.
+If it keeps failing for `failureTimeout`, the start fails. A readiness check that depends on the database therefore also fails a restart while the database is down.
 
 :::tip
-Unlike health checks which run continuously, readiness checks only run during deployments to determine when your application is ready to accept traffic.
+Unlike health checks which run continuously, readiness checks run once after each start of a container, during a deploy or a restart, to determine when your application is ready to accept traffic.
 :::
 
 
@@ -471,6 +496,23 @@ run:
 :::note
 `run.initCommands` run in the `/var/www` directory.
 :::
+
+Init commands run on every start of a container.
+That includes a restart after a failed [health check](#healthcheck-) and a restart during [platform maintenance](/help/maintenance#what-happens-to-a-container).
+If an init command fails, the start fails and the container doesn't receive traffic.
+For example, if a migration can't reach a database that is down, the restart fails. The container stays failed after the database recovers.
+See [a service that won't start](/help/troubleshooting#service-does-not-start).
+
+To run a migration only once per deployed version, use [zsc exec-once](/references/zsc#exec-once) with the version ID in the key:
+
+```yaml
+run:
+  initCommands:
+    - zsc exec-once ${ZEROPS_appVersionId}-migrate -- npm run db:migrate
+```
+
+A restart of the same version then skips the command.
+Make any command that must run on every start tolerate failures, for example with `|| true`.
 
 ### start <Badge type="required-some"/>
 
@@ -736,13 +778,34 @@ Configures the health check to run a local command.
 
 #### Common parameters <Badge type="optional" />
 The following parameters can be used with either `httpGet` or `exec` health checks:
-- **failureTimeout** - Time until container fails after consecutive health check failures (reset by success). Use a duration string with a unit, for example `"30s"`.
-- **disconnectTimeout** - Time until container is disconnected and becomes publicly unavailable.
-- **recoveryTimeout** - Time until container is connected and becomes publicly available.
-- **execPeriod** - Time interval between health check attempts.
+- **failureTimeout** - Time until container fails after consecutive health check failures (reset by success). Default `3m`.
+- **disconnectTimeout** - Time until container is disconnected and becomes publicly unavailable. Default `1m`.
+- **recoveryTimeout** - Time until container is connected and becomes publicly available. Default `30s`.
+- **execPeriod** - Time interval between health check attempts. Default `10s`.
+- **restart** - What Zerops restarts when the health check fails for `failureTimeout`:
+  - `container` (default) restarts the whole container.
+  - `service` restarts only the start commands inside the container.
+
+All durations are strings with a unit, such as `"30s"` or `"2m"`. Each value must be between `10s` and `1h`.
+A bare number such as `120` fails validation with ``cannot unmarshal !!int `120` into time.Duration``.
+
+```yaml
+run:
+  healthCheck:
+    httpGet:
+      port: 3000
+      path: /health/live
+    failureTimeout: "2m"
+    restart: service
+```
 
 :::tip
-Health checks continuously monitor your running application, while readiness checks verify if a new deployment is ready to receive traffic. For readiness checks, see the [readinessCheck section](#readinesscheck-).
+Point the health check at an endpoint that doesn't depend on the database or other services.
+A restart can't fix a database outage. With a check that depends on the database, every container fails at the same moment.
+:::
+
+:::tip
+Health checks continuously monitor your running application, while readiness checks run after every start of a container, during a deploy or a restart, and verify that it's ready to receive traffic. For readiness checks, see the [readinessCheck section](#readinesscheck-).
 :::
 
 ### crontab <Badge type="optional" />

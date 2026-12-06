@@ -207,6 +207,11 @@ zsc exec-once [flags] <key> -- <command> [args...]
 - **On failure**: All containers report the command as failed
 - **With --retryUntilSuccessful**: The command is retried on a different container until it succeeds
 
+Zerops remembers the result of each key. A later run with a key that succeeded skips the command.
+A later run with a key that failed reports the failure again, unless you add `--retryUntilSuccessful`.
+
+Use a separate key for each command. Include `${ZEROPS_appVersionId}` in the key to run the command once per deployed version, so that restarts of the same version skip it.
+
 #### Examples
 ```sh
 # Execute a command once for the entire service stack
@@ -214,6 +219,10 @@ zsc exec-once someStaticKey -- /var/www/myBinary some initial command --flag="va
 
 # Run migrations for each new app version deployed to Zerops
 zsc exec-once ${ZEROPS_appVersionId} -- php /var/bin/console migrations:continue
+
+# Use one key per command when a version runs more than one
+zsc exec-once ${ZEROPS_appVersionId}-migrate -- php /var/bin/console migrations:continue
+zsc exec-once ${ZEROPS_appVersionId}-seed -- php /var/bin/console app:seed
 ```
 
 :::info
@@ -224,11 +233,16 @@ This command is ideal for database migrations, initialization scripts, and other
 
 ### fail-me
 
-Deliberately fails the current container for testing purposes.
+Marks the current container as failed. Zerops then replaces it with a new container.
+This does the same as deleting the container with the trash icon in the Zerops GUI.
 
 ```sh
 zsc fail-me
 ```
+
+Use it to replace a container that misbehaves, to move a container to an [updated runtime image](/features/pipeline#apply-an-updated-runtime-image), or to test how your service handles a failed container.
+The new container doesn't keep the files written to the [disk of the old one](/storage/overview#container-filesystem-is-volatile).
+The command doesn't work in build and runtime prepare containers.
 
 #### Available flags
 - `-h, --help`: Help for the fail-me command

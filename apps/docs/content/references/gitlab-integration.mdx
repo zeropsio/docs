@@ -24,7 +24,7 @@ Follow these steps to connect your Gitlab repository with Zerops:
 
    - Log into the [**Zerops GUI**](https://app.zerops.io/)
    - Select the relevant service from your dashboard.
-   - In the left-hand menu, navigate to **Build, Deploy, Run Pipeline Settings**.
+   - In the left-hand menu, navigate to **Pipelines & CI / CD settings**.
 
 2. **Connect to GitLab**
 
@@ -40,12 +40,21 @@ Zerops requires full access to configure webhooks and download your code. Your s
 
    - Choose the repository to integrate
    - Select a trigger method:
-     - **New tag**: Builds trigger on new tags
+     - **New Tag**: Builds trigger on new tags
        - Optionally add a regex to filter tags
-     - **Push to branch**: Builds trigger on pushes to a specific branch
+     - **Push to Branch**: Builds trigger on pushes to a specific branch
+   - With **Push to Branch**, you can tick **Trigger once after the activation?** to start one build right after you connect the repository. The branch must already contain `zerops.yaml`.
+   - If the [setup](/zerops-yaml/specification#setup-) name in `zerops.yaml` differs from the service hostname, enter the setup name in the form.
 
 4. **Finalize Setup**
-   - Confirm your settings to complete the integration
+   - Click **Activate pipeline trigger** to complete the integration
+
+### Why a push didn't start a build
+
+A push starts a build only when it matches the trigger. See [which pushes start a pipeline](/features/pipeline#which-pushes-start-a-pipeline).
+
+If a push matches the trigger but the build can't start, Zerops [notifies you](/features/pipeline#pipeline-notifications) with an error notification and an email.
+The same error is in the response to the webhook. In your GitLab project, open **Settings** > **Webhooks**, edit the Zerops webhook and look at its recent events.
 
 ---
 
@@ -59,12 +68,40 @@ You will still see a successful delivery of a webhook in your GitLab repository 
 
 ---
 
+## Deploy from GitLab CI/CD
+
+Instead of the integration, you can deploy from a GitLab CI/CD job with [zCLI](/references/cli).
+
+1. Create an [access token](/references/cli#personal-access-tokens) in Zerops. A token that can access only the one project is enough.
+2. In GitLab, open **Settings** > **CI/CD** > **Variables** and add the token as a masked variable named `ZEROPS_TOKEN`.
+   zCLI logs in with this variable automatically, so the job doesn't need `zcli login`.
+3. Add the ID of the service as a variable named `ZEROPS_SERVICE_ID`. To find it, open the service in Zerops and choose **Copy Service ID** from the three dots menu.
+4. Add a job to `.gitlab-ci.yml`:
+
+```yaml
+deploy:
+  stage: deploy
+  image: ubuntu:latest
+  script:
+    - apt-get update && apt-get install -y curl git
+    - curl -L https://zerops.io/zcli/install.sh | sh
+    - export PATH="$HOME/.local/bin:$PATH"
+    - zcli push --service-id "$ZEROPS_SERVICE_ID"
+  only:
+    - main
+```
+
+The install script puts zCLI into `$HOME/.local/bin`, which isn't on the `PATH` in the `ubuntu:latest` image. That's why the job adds it.
+zCLI needs `git` to package your code, unless you pass `--no-git`.
+If the setup name in `zerops.yaml` differs from the service hostname, add `--setup <name>`.
+See [zcli push](/references/zcli/commands#service-push) for all flags.
+
 ## Disconnecting Your Repository
 
 To disconnect your GitLab repository from Zerops:
 
 1. Navigate to the **Service Details** page for the relevant service
-1. Select **Build, Deploy, Run Pipeline Settings** from the menu.
+1. Select **Pipelines & CI / CD settings** from the menu.
 1. Click **Stop automatic build trigger**
 
 **This action will remove the GitLab webhook and delete the associated integration configuration, effectively halting automated builds from this repository.**

@@ -1,0 +1,74 @@
+---
+title: Troubleshooting
+description: Find out why a runtime service doesn't start, keeps restarting or gets stuck in a deploy, and how to recover it.
+---
+
+This page helps when a runtime service doesn't start, keeps restarting, or a deploy doesn't finish.
+Most of these problems come from the application or its configuration, not from the platform.
+Start with the [runtime log](/references/logging) of the service, which shows the output of your init and start commands.
+
+## Failed states {#container-states}
+
+A container can be in the state FAILED or ACTION_FAILED. A service whose container is in either state shows the status **failed** in the GUI. REPAIR_FAILED is a state of the whole service.
+
+- **FAILED:** Zerops couldn't create the container, for example during a deploy or when the service scaled up.
+  A container also ends in this state when you [replace it](/references/zsc#fail-me) with the trash icon or `zsc fail-me`.
+  Zerops repairs the service automatically. It creates a new container and deletes the failed one.
+- **ACTION_FAILED:** a start or restart of the container failed.
+  Zerops doesn't repair this state automatically. You can start, stop or restart the container again after you fix the cause.
+- **REPAIR_FAILED:** Zerops tried to repair the service, and the repairs kept failing.
+  Zerops doesn't try again automatically. Check the runtime log for the cause, and [contact support](/help/contacts) if you can't fix it.
+
+### Restart refused for a FAILED container {#restart-refused-for-a-failed-container}
+
+An error that names the process `container.restart` and the current status `FAILED` means that you tried to restart a container in the FAILED state.
+A restart can't start from that state.
+Zerops replaces a FAILED container on its own, which is what a suggestion of the type `WAIT_FOR_SYSTEM_TRIGGERS_PROCESS` means.
+Wait until the new container is running, and meanwhile check the runtime log to find out why the old one failed.
+
+## A service doesn't start or keeps restarting {#service-does-not-start}
+
+Common causes are:
+
+- **The start command crashes.** For example, the application connects at startup to a service that doesn't exist in the project.
+- **An init command fails.** [Init commands](/zerops-yaml/specification#initcommands-) run on every start of a container.
+- **The readiness check fails.** The [readiness check](/zerops-yaml/specification#readinesscheck-) runs after every start too, so a check that depends on a database fails the start while the database is down.
+- **Software in the container uses up its resources** and stops responding. Raise the maximum CPU or RAM in the [scaling settings](/features/scaling) of the service.
+- **The health check fails.** A [health check](/zerops-yaml/specification#healthcheck-) that depends on a database restarts every container when the database is down.
+  Point the health check at an endpoint that doesn't depend on other services.
+
+To recover, fix the cause and deploy again.
+If the cause was temporary, such as a database that was down, restart the container.
+You can also [replace the container](/references/zsc#fail-me) with a new one.
+
+### Restart, or Stop and then Start {#restart-or-stop-and-start}
+
+Neither action creates a new container, and both run the init and start commands again.
+
+- **Restart** stops and starts the same container on the same server, and keeps its disk. If that server doesn't have the free CPU that the container needs, the restart fails.
+- **Stop** releases the CPU and memory reserved for the container. **Start** reserves them again.
+  If the server doesn't have enough free capacity, Zerops can move the stopped container to another server first.
+
+So if a restart hangs or fails, try **Stop** and then **Start**.
+To run a stopped container again, use **Start**.
+
+## A deploy is stuck {#deploy-is-stuck}
+
+If a deploy stays in the deploy phase for a long time after the build finished, an init command usually never ends or waits for input.
+Without a [readiness check](/zerops-yaml/specification#readinesscheck-), Zerops waits until that command times out.
+
+The new container is already running, so you can connect to it.
+Open the [web terminal](/references/networking/ssh) in the GUI or connect over SSH, find the stuck process, for example with `ps aux`, and stop it with `kill`.
+The deploy then fails, and you can fix the command and deploy again.
+
+During platform maintenance, a deploy can also wait until the maintenance of its server ends. See [during maintenance](/help/maintenance#during-maintenance).
+
+## A deploy fails with `signal: killed` {#deploy-fails-with-signal-killed}
+
+The error `signal: killed` can mean that a process in the container reached the RAM limit of the container.
+The runtime log then shows a line that starts with `OOM Alert: Process '...' terminated - memory limit exceeded`.
+
+Activating a new version needs extra memory for a short time, for example for PHP-FPM, Nginx and the setup that Zerops runs in the container.
+If the minimum and the maximum RAM are set to the same low value, automatic scaling can't add memory.
+Raise the maximum RAM in the [scaling settings](/features/scaling#minimum-and-maximum-ram) of the service, and deploy again.
+You can keep the minimum low. Watch the RAM usage in the [resource graphs](/features/scaling#resource-history-graphs), and lower the maximum later if you want to cap the cost.

@@ -29,11 +29,17 @@ For detailed information about configuration options, environment variables, and
 
 ### login
 
-Logs you into Zerops using a generated token or your login credentials.
+Logs you into Zerops. Without a token, zCLI v1.1.3 and later opens a browser where you confirm the login. With a token, it logs in with the token.
 
 ```sh
+zcli login
 zcli login <token>
 ```
+
+**Flags:**
+- `--browser` - Log in using a browser even when the `ZEROPS_TOKEN` environment variable is set
+
+Browser login isn't available in CI. To use a token without logging in, for example in CI, see [using access tokens](/references/cli#using-access-tokens).
 
 ### logout
 
@@ -90,6 +96,11 @@ Resets the scope for a project.
 zcli scope reset
 ```
 
+zCLI saves the project that you choose with `zcli scope project` and loads it for commands that work with a project, and for plain `zcli`.
+If plain `zcli` prints `Scoped project` followed by `[403][insufficientPermissions] Insufficient permissions`, or project commands fail with that error, your current login can't access that project.
+This happens when you set the scope under another login or token, when your access to the project was removed, or when you were removed from the organization.
+Run `zcli scope reset`, then `zcli scope project <project-id>` with a project that you can access.
+
 ### project create
 
 Creates a new project for a specified organization.
@@ -118,6 +129,13 @@ zcli project delete [project-id] [flags]
 **Flags:**
 - `--confirm` - Skip confirmation prompts for destructive operations
 - `-P, --project-id string` - Required when you have access to multiple projects
+
+To delete a project in the Zerops GUI, click the three dots on the project card or the project page and choose **Delete project**.
+Type the project name to confirm, and click **Confirm**.
+Only users with full access to the project can delete it.
+
+Deleting a project also [releases its dedicated IPv4 address](/billing/overview#release).
+For what happens to the backups of a deleted project, see [backup security](/features/backup#security).
 
 ### project env
 
@@ -214,6 +232,7 @@ zcli service push [service-id-or-name] [flags]
 - `--archive-file-path string` - Creates a tar.gz archive with application code
 - `-g, --deploy-git-folder` - Include the .git folder in the upload
 - `--disable-logs` - Disable logs during push
+- `--no-wait` - Don't wait for the build and deploy to finish (zCLI v1.1.2 and later)
 - `--no-git` - Upload entire working directory as-is (cannot be combined with --workspace-state or --deploy-git-folder)
 - `-P, --project-id string` - Required when you have access to multiple projects
 - `-S, --service-id string` - Required when you have access to multiple services
@@ -226,6 +245,10 @@ zcli service push [service-id-or-name] [flags]
 - `staged` - pushes only staged files
 - `all` - pushes all staged and unstaged files (default)
 - `--zerops-yaml-path string` - Sets a custom path to the zerops.yml file
+
+With `--no-wait`, zCLI uploads the code, waits until Zerops creates the deploy process, and exits successfully.
+A CI job then succeeds even if the build or deploy fails later, so check the result in Zerops or rely on its [failure email](/features/pipeline#pipeline-notifications).
+You can also set it as `ZEROPS_NOWAIT=true`.
 
 :::tip
 You can also use `zcli push` as shorthand for `zcli service push`.
@@ -242,7 +265,7 @@ zcli service deploy [service-id-or-name]
 ```
 
 **Flags:**
-Same as <a href="#service-push"><code>service push</code></a> command.
+Same as <a href="#service-push"><code>service push</code></a> command, including `--no-wait` (zCLI v1.1.2 and later).
 
 ### service start/stop
 
