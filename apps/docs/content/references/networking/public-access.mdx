@@ -16,6 +16,12 @@ Choose the access method that best fits your needs:
 - **[Custom Domain Access](#custom-domain-access)** - Production-ready access through your own domains with full SSL support
 - **[Direct Port Access](#direct-port-access)** - Direct port routing for non-HTTP protocols and specialized applications
 
+:::note Before you start
+Subdomain and domain access need a [deployed](/features/pipeline#first-deploy) service with at least one port that has [`httpSupport: true`](/zerops-yaml/specification#httpsupport-) in `zerops.yaml`.
+The default is `false`. Static, Nginx and PHP services that declare no ports get port 80 with HTTP support automatically.
+Without such a port, the GUI doesn't show the subdomain and domain sections for the service at all, and the form for a new domain doesn't list the service.
+:::
+
 ## Zerops Subdomain Access
 
 Zerops subdomains provide quick public access through `.zerops.app` addresses, ideal for development and testing environments.
@@ -23,8 +29,8 @@ Zerops subdomains provide quick public access through `.zerops.app` addresses, i
 ### Configuration
 
 1. Navigate to your service detail page in Zerops GUI
-2. Select **Subdomain & domain & IP access** from the left menu (for runtime services)
-3. Toggle the **Zerops subdomain access** switch
+2. Select **Subdomain & domain & IP access** from the left menu. If the service's ports can't be opened as public ports, the item is called **Subdomain & domain access**
+3. In the **Public Access through zerops.app Subdomain** section, turn on **Enable Zerops Subdomain Access?**
 
 <figure style={{ textAlign: 'center', margin: '1rem 0' }}>
   <Image
@@ -53,6 +59,7 @@ When using Zerops subdomains:
 - Maximum upload size is limited to 50MB
 - Not recommended for production traffic due to scalability bottleneck
 - Better suited for development and testing environments
+- Your application sees the address of the shared proxy instead of the visitor's address, see [Client IP Address](/references/networking/l7-balancer-config#client-ip-address)
 :::
 
 ## Custom Domain Access
@@ -80,7 +87,10 @@ Before setting up domain access, you need to configure public IP addresses. Zero
 - Protects against blacklisting risks associated with shared IPs
 - Called **unique IPv4 address** in the GUI, available on an active project once your organization has made a top-up
 - Monthly subscription, never refunded. A released address leaves a paid period that you can reuse on any of your projects, see [Billing](/billing/overview#dedicated-ipv4-address)
-- When released, the project falls back to the shared IPv4. A new activation may get a different address, so check your DNS A records
+- Doesn't change while the add-on is active. Restarts, deploys and scaling keep the same address
+- If Zerops ever has to move it to a different address, you'll be told at least 14 days ahead, except in an emergency. Where your DNS allows it, point your domain with a [CNAME record](/references/networking/dns#using-cname-records), which follows such a change automatically
+- When it's [released](/billing/overview#release), the project falls back to the shared IPv4. A new activation may get a different address, so check your DNS A records
+- Your application sees the IP address of visitors who connect over IPv4, see [Client IP Address](/references/networking/l7-balancer-config#client-ip-address)
 - **Recommended for production workloads**
 
 **Shared IPv4 Address (Free)**
@@ -90,15 +100,36 @@ Before setting up domain access, you need to configure public IP addresses. Zero
   - For HTTP/HTTPS traffic only
   - Restricted number of open connections
   - Shorter connection timeouts
+  - Your application doesn't see the visitor's IP address
 - **Not recommended for production use**
+
+#### Outbound Traffic
+
+Outbound connections from your services use the project's public addresses as their source:
+- **With a dedicated IPv4**, all outbound IPv4 traffic from every service in the project uses the dedicated address. A remote API can allowlist it.
+- **Without a dedicated IPv4**, outbound IPv4 traffic uses the shared IPv4 of the project's region. Every project in the region without a dedicated IPv4 shares this address, so a remote service that limits or blocks by IP can be affected by other users' traffic.
+- **Outbound IPv6 traffic** uses the project's own IPv6 address.
+
+The address is per project. You can't set a different outbound address for one service.
+
+The shared IPv4 is the same address for inbound and outbound traffic. It's fixed for each region:
+
+| Region | Shared IPv4 |
+|--------|-------------|
+| prg1 | `93.185.106.128` |
+| ny1 | `46.243.52.17` |
+| sea1 | `46.243.53.17` |
+
+You can use these addresses in allowlists. Zerops keeps them stable, but in an emergency they could change without notice. If you need an address that only your project uses, activate a dedicated IPv4.
 
 #### IPv6 Configuration
 
 **IPv6 Address (Free)**
 - Dedicated to your project and shared across all project services
 - One IPv6 address per project limit
-- Automatically activated with first domain setup
+- Assigned when the project is created
 - Available for all projects at no additional cost
+- Used for the project's [outbound IPv6 traffic](#outbound-traffic)
 
 :::tip Dual Stack Recommendation
 Since IPv6 support is not universal, using both IPv4 and IPv6 is recommended for maximum accessibility.
@@ -108,23 +139,41 @@ Since IPv6 support is not universal, using both IPv4 and IPv6 is recommended for
 
 To configure domain access:
 
-1. Go to your service detail page in Zerops GUI and select **Subdomain & domain & IP access** (or access from project's **Project & Services Access Overview** section → **HTTP Balancer (L7) Configuration & Public Access Through Domains**)
+1. Open your project's **Project & Services Access Overview** page and go to the **HTTP Balancer (L7) Configuration & Public Accesses Through Domains** section
    - For advanced L7 balancer settings (connection handling, buffers, performance optimization), click **Advanced balancer configuration**
-2. Click **Setup first domain access**
+2. Click **Set up the first domain access**, or **Set up a new domain access** if the project already has one
 3. Configure domain settings:
    - Enter domain names (e.g., `mydomain.com`, `app.mydomain.com`)
    - Add multiple domains if needed (useful for multi-language sites)
    - Choose SSL certificate management
-4. Define routing rules:
-   - **Source:** The public path (the part of URL after your domain)
-   - **Destination:** Choose which application and internal port receives the traffic
-   - Add multiple routing configurations as needed
+4. Define routing rules. Each rule has two fields:
+   - **Public Path:** The path after your domain. It must start with `/` and can't contain a domain name.
+   - **Service + Port:** The service and its port that receive the traffic.
+   - Click **Add another route** to send other paths to other services. Each path can appear only once in one domain access.
 
 :::tip Alternative Access
-Domain configuration can also be accessed from individual service pages under **Subdomain & domain & IP access**.
+Domain configuration can also be accessed from the service detail page, in the **Public Access through Your Domains** section of **Subdomain & domain & IP access**.
 :::
 
-All settings can be modified later as your needs change.
+For example, a domain access for `mydomain.com` with these two rules sends every path that starts with `/admin` to the `cms` service and everything else to the `web` service:
+
+| Public Path | Service + Port |
+|-------------|----------------|
+| `/` | `web` port 3000 |
+| `/admin` | `cms` port 8080 |
+
+A single application needs only one rule, with the path `/` pointing to its HTTP port.
+To redirect one domain to another, for example `www.mydomain.com` to `mydomain.com`, see [Redirect Configuration](/references/networking/l7-balancer-config#redirect-configuration).
+
+Changes apply as soon as you save them. There's no separate publish step.
+
+#### Edit or Delete a Domain Access
+
+On the domain access card, click the **more** button (three dots):
+- **Edit** opens the domain access dialog. Change the domains or the rules there, then click **Update domain access**.
+  To remove one rule, click the round **x** button at the start of its row. The button appears only when the domain access has more than one rule.
+- **Delete** removes the whole domain access immediately. There's no confirmation.
+- **Re-check All Domains** runs the [DNS check](#domain-dns-check) again.
 
 <Video
   width="80%"
@@ -145,6 +194,22 @@ After setting up domain access in Zerops, configure your DNS records with your d
 - **Other providers:** Use the [DNS and Proxy Configuration Guide](/references/networking/dns) for universal DNS setup instructions
 :::
 
+### Domain DNS Check
+
+After you save a domain access, Zerops checks the DNS records of each domain before it issues a certificate.
+Zerops asks the domain's name servers for all its A and AAAA records. Then it sends an HTTP request on port 80 to every one of these addresses.
+Each address must lead to your project. The GUI shows the state of the check next to each domain.
+
+- A pending check means that your project's HTTP balancer hasn't confirmed the new configuration yet. This isn't a DNS problem.
+  If a domain stays pending, contact [support](mailto:support@zerops.io).
+- A failed check means a DNS problem. The usual causes are:
+  - An A or AAAA record that points somewhere else. This includes an old or default AAAA record that your registrar added.
+  - Name servers of the domain that return different records.
+  - A proxy or CDN that blocks port 80 or the `/.well-known/acme-challenge/` path. For Cloudflare, see [Domain Verification Failed](/references/networking/cloudflare#domain-verification-failed-dns-warning-in-zerops).
+
+Zerops retries a failed check automatically, at first after 30 seconds and then less often, up to once a day.
+After you fix the records, you can run the check right away with **Re-check All Domains** in the domain access menu.
+
 ### HTTPS & SSL Configuration
 
 When using Let's Encrypt certificates (recommended):
@@ -153,6 +218,12 @@ When using Let's Encrypt certificates (recommended):
 - Zerops handles all certificate installation and renewal automatically
 - Certificates are provided free of charge
 - No manual certificate management required
+
+**HTTP to HTTPS Redirect:**
+
+When SSL is on for a domain and its certificate is issued, the balancer answers every plain HTTP request with a `301` redirect to the same URL over HTTPS.
+The only exception is `/.well-known/acme-challenge/`, which certificate issuance needs. You can't turn the redirect off or limit it to some clients.
+If some clients can only use plain HTTP, for example older devices, expose the application to them through [direct port access](#direct-port-access).
 
 **Traffic Flow:**
 1. Traffic arrives at your public IPv4/IPv6 addresses
@@ -193,21 +264,29 @@ Currently, direct public port access is only available for runtime services and 
 
 ### Port Configuration
 
-1. Navigate to your service detail page in Zerops GUI:
-   - For runtime services: Select **Subdomain & domain & IP access**
-   - For PostgreSQL services: Select **Direct access through IP address**
-   - Or access from project's **Project & Services Access Overview** section → **Direct IP Accesses to Services**
+1. Open your project's **Project & Services Access Overview** page and go to the **Direct IP Accesses to Services** part of the **Project Core (L3) Balancer & Direct Access through Port Routing** section
 2. Configure port settings:
-   - Either **Setup first access through IPv6** or activate a **unique IPv4 address** (if needed)
+   - Either click **Set up the first access through IPv6**, or activate a **unique IPv4 address** and set up access through it
    - Choose any port from 10-65435 (ports 80 and 443 are reserved)
    - Select destination service and internal port
    - Each public port can be mapped to any internal service port
    - Multiple public ports can point to the same internal port if needed
    - Port configurations can be set independently for IPv4 and IPv6
 
+Changes apply as soon as you save them. There's no separate publish step.
+
 :::tip Service-Level Access
-For runtime services, you can also access port configuration from the service detail page under **Subdomain & domain & IP access**.
+You can also manage public ports from the service detail page, in the **Public Access through IP Addresses** section.
+For runtime services, open **Subdomain & domain & IP access**, or **Direct access through IP address** if the service has no HTTP port. For PostgreSQL, open **Direct IP access**.
 :::
+
+#### Remove a Public Port
+
+On the card of the public port, click the **more** button (three dots) and choose **Delete**. The port is removed immediately, and there's no confirmation.
+IPv4 and IPv6 ports are separate, so delete both if you want the service to be reachable only inside the project.
+
+Removing the ports doesn't release the project's dedicated IPv4. To release it, open the project's **Resources Cost & Add-ons** page.
+In the **Add-ons** section, click **Release IPv4 address** on the **Unique IPv4 address** card. See [Billing](/billing/overview#release) for what happens to the paid period.
 
 ### Firewall Configuration
 
@@ -228,6 +307,10 @@ Secure your public ports with optional firewall rules:
    style={{ width: '90%', height: 'auto' }}
  />
 </figure>
+
+These rules apply only to direct port access. They don't affect domain access through the HTTP balancer on ports 80 and 443, even on the same IP address.
+To limit domain access by IP address, use the [Access Policy](/references/networking/l7-balancer-config#access-policy-configuration) of the HTTP balancer.
+So you can, for example, restrict a website to an office network and still accept mail on a public SMTP port of the same dedicated IPv4.
 
 For information about Zerops' platform-wide firewall and port restrictions, see the [Firewall Reference Guide](/references/networking/firewall).
 

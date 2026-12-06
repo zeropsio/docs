@@ -24,7 +24,8 @@ The L7 HTTP Balancer handles all HTTP/HTTPS traffic and provides advanced applic
 
 ## L7 HTTP Balancer Configuration
 
-Access the advanced balancer configuration through your project's HTTP Balancer section → **Advanced balancer configuration**.
+Open your project's **Project & Services Access Overview** page and click **Advanced balancer configuration** in the **HTTP Balancer (L7) Configuration & Public Accesses Through Domains** section.
+The **HTTP Balancer Configuration** dialog opens. Click **Save Configuration** to apply your changes.
 
 ### Connection Handling
 
@@ -411,11 +412,23 @@ The balancer sets the following headers on every request proxied to your applica
 The `Forwarded` (RFC 7239) and `Proxy` headers are stripped from incoming requests and never reach your application. Configure your framework to read the `X-Forwarded-*` headers above instead.
 :::
 
+### Client IP Address
+
+The client IP address is the address that opened the connection to the balancer. It's what `X-Real-IP` contains, what the access log records and what the [Access Policy](#access-policy-configuration) checks. It depends on how the visitor reaches your project:
+
+- **Dedicated IPv4:** the balancer sees the visitor's own IP address.
+- **Shared IPv4:** the balancer sees the address of the Zerops shared proxy, not the visitor's address. This also applies to the [Zerops subdomain](/references/networking/public-access#zerops-subdomain-access).
+- **Through a proxy such as Cloudflare:** the balancer sees the proxy's address. The proxy usually sends the visitor's address in `X-Forwarded-For`, and the balancer keeps it in the chain.
+
+If your application or your access rules need the visitor's IPv4 address, use a dedicated IPv4.
+
 ## Advanced Routing Features
 
 The L7 HTTP Balancer supports sophisticated routing beyond basic domain mapping.
 
-Access the advanced location configuration through your project's HTTP Balancer section → click the **gear/settings icon** next to any domain location to open the **Advanced Location Configuration** dialog.
+Each setting applies to one location (a **Public Path** rule) of a domain access, and to every domain in that domain access.
+To open the **Advanced Location Configuration** dialog, click the cog icon next to a location in the domain access edit dialog. The cog icon of a location on the domain access card opens that edit dialog.
+Click **Apply configuration to location**, then **Update domain access**. Changes apply as soon as you save them.
 
 ### Redirect Configuration
 
@@ -426,6 +439,16 @@ Redirect requests to different URLs with full control:
 - **Redirect Code**: HTTP status code for redirection (e.g., 301, 302, 307, 308)
 - **Preserve Path**: Keep original path in redirect URL
 - **Preserve Query**: Keep original query parameters in redirect URL
+
+#### Redirect www to the Bare Domain
+
+A domain can be in only one domain access of a project, and the location settings apply to every domain in it. So a redirect from one domain to another needs two domain accesses:
+
+1. A domain access for `example.com` with the location `/` pointing to your application.
+2. A domain access for `www.example.com`, also with the location `/` pointing to the same service and port. Every location needs a target, even one that only redirects.
+3. In the advanced configuration of that `/` location, set the redirect URL to `https://example.com` and the code to `301`. Keep **Preserve Path** and **Preserve Query** on.
+
+The reverse direction works the same way. If you'd rather redirect in your application, put both domains in one domain access.
 
 <figure style={{ textAlign: 'center', margin: '1rem 0' }}>
   <img
@@ -442,7 +465,7 @@ Implement IP-based access control. If the request fails the check, a 403 Forbidd
 
 **Policy Types:**
 - **Default Policy**: `allow` or `deny`
-- **CIDR Blocks**: List of IP addresses/ranges that will have the opposite policy than the default
+- **CIDR Blocks (one per line)**: List of IP addresses/ranges that will have the opposite policy than the default
 
 **Supported Formats:**
 - IPv4 address: `192.168.1.1`
@@ -458,6 +481,19 @@ Implement IP-based access control. If the request fails the check, a 403 Forbidd
     height="auto"
   />
 </figure>
+
+**What the policy checks:**
+- The policy checks the [client IP address](#client-ip-address), which is the address that connected to the balancer.
+  Behind a proxy such as Cloudflare, that's the proxy's address. To allow only Cloudflare, see [Restrict Access to Cloudflare](/references/networking/cloudflare#restrict-access-to-cloudflare).
+- On the shared IPv4, every request comes from the Zerops shared proxy, so IP rules can't tell visitors apart. Use a dedicated IPv4 for IP-based rules.
+
+**Scope:**
+- The policy is set for each location separately. To protect a whole domain, turn it on for every location of the domain access. Requests to paths without a location get a `404`.
+- A policy on a location applies to requests over both IPv4 and IPv6.
+- The [Zerops subdomain](/references/networking/public-access#zerops-subdomain-access) has its own routes that your policy doesn't cover. Turn off the subdomain access if you don't want it to bypass the policy.
+- Certificate renewal keeps working, because `/.well-known/acme-challenge/` has its own location that the policy doesn't touch.
+- On a domain with SSL, plain HTTP requests are [redirected to HTTPS](/references/networking/public-access#https--ssl-configuration) before the policy applies.
+- The policy applies only to HTTP traffic through the balancer. It doesn't affect [direct port access](/references/networking/public-access#firewall-configuration), which has its own firewall.
 
 ### Rate Limiting Configuration
 
