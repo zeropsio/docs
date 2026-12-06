@@ -82,38 +82,9 @@ function substituteVariables(content, siteDir) {
         }
     });
 
-    // Also handle template literals like ${variable} - just remove them as context isn't available
-    content = content.replace(/\$\{[^}]+\}/g, '');
-
     return content;
 }
 
-// Convert Tabs/TabItem components to readable markdown format
-function convertTabsToMarkdown(content) {
-    const tabsPattern = /<Tabs[^>]*>([\s\S]*?)<\/Tabs>/g;
-
-    return content.replace(tabsPattern, (fullMatch, tabsContent) => {
-        const tabItemPattern = /<TabItem\s+[^>]*value="([^"]*)"[^>]*label="([^"]*)"[^>]*>([\s\S]*?)<\/TabItem>/g;
-
-        let result = [];
-        let match;
-
-        while ((match = tabItemPattern.exec(tabsContent)) !== null) {
-            const [, value, label, itemContent] = match;
-
-            // Clean up indentation from the tab content
-            const cleanContent = itemContent
-                .split('\n')
-                .map(line => line.replace(/^\s{4}/, '')) // Remove 4-space indentation
-                .join('\n')
-                .trim();
-
-            result.push(`**${label}:**\n\n${cleanContent}`);
-        }
-
-        return result.join('\n\n---\n\n');
-    });
-}
 
 // Convert details/summary components to readable markdown format
 function convertDetailsToMarkdown(content) {
@@ -370,11 +341,16 @@ function resolveImports(content, currentFilePath, docsDir, siteDir, processedFil
                 new Set(processedFiles)
             );
 
-            // Replace the import statement with the imported content
-            content = content.replace(
-                fullMatch,
-                `\n${processedImportContent}\n`
-            );
+            // A default import goes where the page renders it, and an import that the page never renders adds nothing.
+            const name = (fullMatch.match(/^import\s+(\w+)\s+from/) || [])[1];
+            const usage = name ? new RegExp(`<${name}\\s*/>`, 'g') : null;
+            if (usage && usage.test(content)) {
+                content = content.replace(fullMatch, '').replace(usage, () => `\n${processedImportContent}\n`);
+            } else if (usage) {
+                content = content.replace(fullMatch, '');
+            } else {
+                content = content.replace(fullMatch, `\n${processedImportContent}\n`);
+            }
 
             console.log(`  ✓ Inlined import: ${importPath} into ${currentFilePath}`);
         } catch (error) {
@@ -403,6 +379,14 @@ function cleanMarkdownForDisplay(content, filepath, siteDir, docsDir) {
     // 4. Remove <br/> tags (replace with newlines)
     content = content.replace(/<br\s*\/?>/g, '\n');
 
+    // 4b. Render the Var components. This needs the import lines and the unsubstituted {data.x} attributes.
+    content = C.resolveVarComponents(content, {
+        data: getDataJson(siteDir),
+        getData: getDataJson,
+        siteDir,
+        fileDir: path.join(docsDir, fileDir),
+    });
+
     // 5. Remove remaining import statements (after inlining MDX imports)
     content = content.replace(/^import\s+.*?from\s+['"].*?['"];?\s*$/gm, '');
 
@@ -410,71 +394,12 @@ function cleanMarkdownForDisplay(content, filepath, siteDir, docsDir) {
     // expands {data.x} JSX attributes, which would break UnorderedCodeList matching)
     content = convertHtmlTablesToMarkdown(content, siteDir);
 
+    // Lists outside tables read {data.x}, so they convert before the data substitution rewrites their attribute.
+    content = C.convertUnorderedListToMarkdown(content, getDataJson, siteDir);
+    content = C.convertUnorderedCodeListStandalone(content, getDataJson, siteDir);
+
     // 6. Substitute variables like {data.something}
     content = substituteVariables(content, siteDir);
-
-    // 6b. Resolve Var components (SetVar, Var, VarLink, VarCodeBlock, VarReasons, IfVar)
-    // First, collect all SetVar values
-    const vars = {};
-    content.replace(
-        /<SetVar\s+name=["']([^"']+)["']\s+value=["']([^"']+)["']\s*\/>/g,
-        (match, name, value) => { vars[name] = value; return ''; }
-    );
-    // Also collect SetVar with JSX expression values (simple strings)
-    content.replace(
-        /<SetVar\s+name=["']([^"']+)["']\s+value=\{([^}]+)\}\s*\/>/g,
-        (match, name, expr) => {
-            // Only handle simple string/data references, skip arrays/objects
-            const trimmed = expr.trim();
-            if (!trimmed.startsWith('[') && !trimmed.startsWith('{')) {
-                // Try to resolve data.x.y references
-                const dataMatch = trimmed.match(/^data\.(.+)$/);
-                if (dataMatch) {
-                    const data = getDataJson(siteDir);
-                    const keys = dataMatch[1].split('.');
-                    let val = data;
-                    for (const key of keys) {
-                        if (val && typeof val === 'object' && key in val) {
-                            val = val[key];
-                        } else {
-                            val = null;
-                            break;
-                        }
-                    }
-                    if (val !== null && typeof val !== 'object') {
-                        vars[name] = String(val);
-                    }
-                }
-            }
-            return '';
-        }
-    );
-    // Remove all SetVar tags
-    content = content.replace(/<SetVar\s+[^>]*\/>/g, '');
-    // Replace <Var name="x" /> with the variable value
-    content = content.replace(
-        /<Var\s+name=["']([^"']+)["']\s*\/>/g,
-        (match, name) => vars[name] || ''
-    );
-    // Replace <VarLink name="x" path="/{{VAR}}/...">children</VarLink> with markdown links
-    content = content.replace(
-        /<VarLink\s+name=["']([^"']+)["']\s+path=["']([^"']+)["']\s*>([\s\S]*?)<\/VarLink>/g,
-        (match, name, path, children) => {
-            const value = vars[name] || '';
-            const href = path.replace(/\{\{VAR\}\}/g, value);
-            // Clean children of any remaining HTML/JSX
-            const cleanChildren = children
-                .replace(/<Var\s+name=["']([^"']+)["']\s*\/>/g, (m, n) => vars[n] || '')
-                .replace(/<code>(.*?)<\/code>/g, '`$1`')
-                .replace(/<[^>]+>/g, '')
-                .trim();
-            return `[${cleanChildren}](${href})`;
-        }
-    );
-    // Remove VarCodeBlock, VarReasons, IfVar (complex components we can't easily resolve)
-    content = content.replace(/<VarCodeBlock\s+[^>]*\/>/g, '');
-    content = content.replace(/<VarReasons\s+[^>]*\/>/g, '');
-    content = content.replace(/<IfVar\s+[^>]*>([\s\S]*?)<\/IfVar>/g, '$1');
 
     // 7. Remove all images (HTML and markdown) - sources won't resolve in raw markdown
     content = content.replace(/<Image\s+[^>]*\/?>/g, '');
@@ -520,7 +445,7 @@ function cleanMarkdownForDisplay(content, filepath, siteDir, docsDir) {
     content = convertFAQToMarkdown(content);
 
     // 14. Convert Tabs/TabItem components to readable markdown (preserve content)
-    content = convertTabsToMarkdown(content);
+    content = C.convertTabsToMarkdown(content);
 
     // --- Custom-component converters (order matters) -----------------------
     // 14a. Note callouts -> Docusaurus admonitions (with title preserved)
@@ -893,6 +818,8 @@ module.exports = function markdownSourcePlugin(context, options) {
     };
 };
 
+module.exports.resolveImports = resolveImports;
+module.exports.substituteVariables = substituteVariables;
 module.exports.sourceToRelativePath = sourceToRelativePath;
 module.exports.normalizePermalinkKey = normalizePermalinkKey;
 module.exports.permalinkToDestRelative = permalinkToDestRelative;

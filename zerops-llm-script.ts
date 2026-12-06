@@ -5,6 +5,7 @@ import * as globModule from 'glob'
 // plugin). Single source of truth so the LLM bundle and the per-page .md route
 // produce consistent output.
 import * as C from './apps/docs/src/plugins/markdown-source/converters'
+import * as MarkdownSource from './apps/docs/src/plugins/markdown-source/index'
 
 const frontmatterRegex = /^\n*---(\n.+)*?\n---\n/
 const frontmatterBlockRegex = /^\s*---\n([\s\S]*?)\n---\n/
@@ -45,9 +46,23 @@ function capitalizeDelimiter(str: string): string {
     .join('-')
 }
 
-function cleanMarkdownContent(content: string): string {
+function cleanMarkdownContent(content: string, file: string): string {
   // 1. Strip frontmatter
   let cleaned = content.replace(frontmatterRegex, '')
+
+  // 1b. Inline imported MDX components and render the Var components, as the per-page .md route does.
+  const siteDir = path.resolve('apps/docs')
+  cleaned = cleaned.replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
+  cleaned = MarkdownSource.resolveImports(cleaned, file, contentDir, siteDir)
+  cleaned = C.resolveVarComponents(cleaned, {
+    data: getDataJson(),
+    getData: getDataJson,
+    siteDir,
+    fileDir: path.dirname(path.resolve(contentDir, file)),
+  })
+  cleaned = C.convertUnorderedListToMarkdown(cleaned, getDataJson, siteDir)
+  cleaned = C.convertUnorderedCodeListStandalone(cleaned, getDataJson, siteDir)
+  cleaned = MarkdownSource.substituteVariables(cleaned, siteDir)
 
   // 2. Drop JSX comments, normalize <br>, drop import lines, drop images.
   cleaned = cleaned.replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
@@ -153,7 +168,7 @@ async function generateContent(
       'utf-8'
     )
     
-    const cleanedContent = cleanMarkdownContent(fileContent)
+    const cleanedContent = cleanMarkdownContent(fileContent, file)
     const title = extractLabel(file)
     
     if (i === 0) {
