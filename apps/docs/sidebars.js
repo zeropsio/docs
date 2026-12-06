@@ -157,6 +157,15 @@ module.exports = {
     },
     {
       type: 'doc',
+      id: 'features/account-security',
+      label: 'Account & Security',
+      customProps: {
+        sidebar_icon: 'key',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
       id: 'features/env-variables',
       label: 'Environment Variables',
       customProps: {
