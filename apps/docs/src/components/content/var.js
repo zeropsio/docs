@@ -3,8 +3,9 @@ import CodeBlock from '@theme/CodeBlock';
 
 const variables = {};
 
-export const SetVar = ({ name, value }) => {
-  variables[name] = value;
+// Children let a page pass Markdown, such as a fenced code block, as the value.
+export const SetVar = ({ name, value, children }) => {
+  variables[name] = value !== undefined ? value : children;
   return null;
 };
 
@@ -22,9 +23,10 @@ export const VarLink = ({ name, path, children }) => {
   return <a href={href}>{children}</a>;
 };
 
-export const VarCodeBlock = ({ codeVar, languageVar }) => {
-  const codeTemplate = variables[codeVar] || '';
-  const language = variables[languageVar] || 'javascript';
+// A component can pass its template inline as `code` instead of naming a variable in `codeVar`.
+export const VarCodeBlock = ({ codeVar, languageVar, code: inlineCode, language: inlineLanguage }) => {
+  const codeTemplate = inlineCode !== undefined ? inlineCode : variables[codeVar] || '';
+  const language = inlineLanguage || variables[languageVar] || 'javascript';
 
   let code = codeTemplate;
   Object.keys(variables).forEach(key => {
