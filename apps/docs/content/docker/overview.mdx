@@ -10,6 +10,25 @@ The Docker service runs Docker Engine in a dedicated virtual machine (VM). Use i
 A VM boots slower than a container and its resources don't scale automatically, so your own code is usually better served by a native runtime service.
 See [Containers vs VMs](/features/container-vs-vm) for the difference.
 
+Docker Engine can't run inside the Alpine, Ubuntu or other runtime services.
+They run in unprivileged containers, so sandboxing tools such as bubblewrap may not work there either.
+To run Docker images, use the Docker service.
+
+## Docker Service or Native Runtime {#docker-service-or-native-runtime}
+
+Native runtime services are faster than Docker services.
+A container shares the kernel of its server and has less virtualization than a VM, so it uses less RAM and CPU.
+A container starts in about 2 seconds, while a VM takes about 35 seconds.
+Native runtime services also scale their resources without a restart and add containers automatically.
+
+To move an application from a Docker service to a native runtime service, replace the Dockerfile with a [zerops.yaml](/zerops-yaml/specification):
+
+1. Pick the runtime `base` that matches the base image of your Dockerfile.
+2. Move the build steps of the Dockerfile to `buildCommands`.
+3. Set `deployFiles` and the `start` command.
+
+Every project has an L7 balancer that terminates HTTPS and creates the certificates, so you don't need a reverse proxy such as Caddy in front of your application.
+
 ## Quick Start
 
 Create the service with a `zerops-import.yaml`:
@@ -215,6 +234,7 @@ Add a [readiness check](/zerops-yaml/specification#readinesscheck-) so that Zero
 VMs are ephemeral like containers.
 Data on the VM disk, including Docker volumes, is lost when a deploy replaces the VM.
 Keep persistent data in a database or storage service.
+A Docker service can't mount a [Local Storage](/local-storage/overview) volume.
 
 ## Debugging
 

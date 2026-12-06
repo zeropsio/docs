@@ -77,6 +77,9 @@ Examples:
 - `0 0 1 * *` - First day of every month at midnight
 - `0 */6 * * *` - Every 6 hours
 
+Every backup is a full backup, and a backup of a large database can take a long time.
+If you need frequent backups of a large database, run it in [HA mode](/features/scaling#highly-available-ha-mode) and back it up every few hours, for example every 6 hours.
+
 ### Backup Tagging
 
 Zerops uses tags to categorize and manage backups:
@@ -193,6 +196,34 @@ We're working on enhancing the restore experience, potentially including more au
 
 For assistance with restoration, contact Zerops support.
 
+### Restore into another service or project {#restore-into-another-service-or-project}
+
+Zerops has no built-in action that copies a service or restores a backup into another service.
+You can do it yourself with a downloaded backup.
+
+A downloaded backup is already decrypted.
+The encryption key of the project protects only the backups that Zerops stores.
+So you can restore a downloaded backup into any service of the same type, including a service in another project.
+For example, you can fill the database of a preview environment with data from production.
+The [zerops-showcase-deploy](https://github.com/zeropsio/zerops-showcase-deploy) reference pipeline creates such preview environments for every branch and pull request, see [Full lifecycle automation](/references/github-integration#advanced-full-lifecycle-automation).
+It starts each preview with empty databases, so filling them with data is up to you.
+
+To avoid a slow transfer over the internet, run the restore from a service inside Zerops.
+
+### Move data to a new service {#move-data-to-a-new-service}
+
+Some changes need a new service, because an existing managed service can't change them:
+
+- **A new major version.** Managed services can't be upgraded to another major version in place.
+- **High availability.** The [deployment mode](/features/scaling#deployment-modes-databases-and-seaweedfs) of a service is chosen when you create it and can't be changed later.
+
+To make such a change:
+
+1. Create a new service with the version or mode that you need.
+2. Move the data into it, for example by restoring a [downloaded backup](#restore-into-another-service-or-project) with the tools of the service, or with your own application or script.
+3. Point your applications at the new service.
+4. Delete the old service when you no longer need it.
+
 ## High Availability (HA)
 
 For multi-node HA services:
@@ -207,8 +238,8 @@ Backups are protected with end-to-end encryption:
 - **Unique Encryption**: Each project gets its own encryption key (X25519)
 - **Secure Process**: Data is encrypted immediately as backups are created
 - **Zero-Trust**: Even Zerops staff cannot access your raw backup data
-- **Isolated Storage**: Backups are stored separately from your regular data
-- **Secure Download**: Backups are only decrypted when you download them
+- **Isolated Storage**: Backups are stored separately from your regular data, in the same datacenter as the project
+- **Secure Download**: Backups are only decrypted when you download them, so a downloaded backup can be [restored anywhere](#restore-into-another-service-or-project)
 
 :::important
 When a project is deleted, the encryption key is permanently destroyed after 7 days, making the backup data unrecoverable.

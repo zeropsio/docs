@@ -45,6 +45,7 @@ Local Storage is a good fit for:
 - **Single-node stateful apps**: Prometheus, Gitea, and similar applications that keep their state in a local data directory — see the [Gitea recipe ↗](https://github.com/zeropsio/recipe-gitea) for a complete example built on Local Storage
 - **Sharing filesystem state**: certificates, caches, and other files shared across containers and services within a project, with immediate visibility of writes
 - **Anything that needs a real local filesystem**: workloads that break on network filesystems because they rely on locking, mmap, inotify, or atomic renames
+- **Self-hosted databases**: Zerops has no managed MongoDB, but you can run MongoDB or another database server in a runtime service and keep its data on a Local Storage volume. Zerops doesn't manage such a database. It runs without high availability, and you take care of its [consistent backups](/local-storage/how-to/manage#consistent-database-backups) yourself.
 
 :::caution Not currently highly available
 The volume lives on a single physical machine, together with every runtime service that mounts it. If that hardware fails, or when maintenance requires moving workloads elsewhere, Zerops moves the volume to a healthy server and every connected runtime service goes through a small outage — stop, move, start. Recovering the volume and its data is not guaranteed.
@@ -64,8 +65,8 @@ Already on the deprecated Shared Storage? Follow the [migration guide](/local-st
 
 - **Co-location**: all containers of every connected runtime service are placed on the same physical machine as the volume. Connecting a volume therefore ties the runtime service itself to that machine — a hardware failure or [maintenance](/help/maintenance#who-is-affected) of that machine affects all connected services at once, even a service with several containers, and horizontal scaling is limited by the capacity of that machine.
 - **One volume per runtime service**: a runtime service mounts at most one Local Storage volume. Multiple runtime services can mount the same volume.
-- The volume is mounted in runtime containers only — it is not available during build and prepare phases.
-- **Backups are `.tar.gz` archives of the live volume**, so database files can be captured mid-write. Schedule an application-level copy (`sqlite3 .backup`) for a restorable database — see [consistent database backups](/local-storage/how-to/manage#consistent-database-backups). Snapshot-based, point-in-time backups are planned.
+- The volume is mounted in runtime containers only — it is not available during build and prepare phases. [Docker](/docker/overview) services can't mount a volume.
+- **Backups are `.tar.gz` archives of the live volume**, so database files can be captured mid-write. Schedule an application-level copy (`sqlite3 .backup`) for a restorable database — see [consistent database backups](/local-storage/how-to/manage#consistent-database-backups).
 - Single container mode only; there is currently no HA mode.
 
 ## Next steps

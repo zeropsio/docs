@@ -13,10 +13,10 @@ Maintenance is any work on the servers of a region: security updates, upgrades o
 Most of it needs a server to restart, or its containers to move to another server.
 
 Security updates are the most frequent reason today.
-The number of security fixes of the Linux kernel has grown sharply, and Zerops applies them to all servers within days.
+The number of security fixes of the Linux kernel has grown sharply, and Zerops applies them to all servers.
 
 - **How long:** a container is typically unavailable for 3 to 10 minutes.
-- **How often:** about once a month in every region.
+- **How often:** there is no fixed schedule. When many security fixes come out, a region can have maintenance every week.
 - **When:** at any time of the day. Zerops does not announce maintenance in advance.
 - **Where you see it:** every maintenance is reported on the [status page](#status-page), and the GUI marks the affected services, see [Was it maintenance?](#was-it-maintenance).
 
@@ -31,6 +31,7 @@ If the time matches, maintenance is the likely cause.
 ## What happens to a container {#what-happens-to-a-container}
 
 During maintenance, a container is stopped and started again, on the same server or on another one.
+Containers of services that are not highly available, and the container of the Lightweight core, are stopped and started again after the server restarts.
 Your application starts the same way as after any restart of the container.
 
 **What stays:** the disk of the container with all its data, the deployed version, the environment variables, the hostname and the IP addresses.
@@ -41,12 +42,12 @@ Your application starts the same way as after any restart of the container.
 
 | Your setup | During maintenance of its server |
 |---|---|
-| Runtime service with one container | Unavailable. |
+| Runtime service with one container | Unavailable. Visitors get a 502 error from the balancer, because no container of the service can receive requests. |
 | Runtime service with a minimum of 2 containers | Stays available, the other containers serve the requests. |
 | Database, search engine, message broker or shared storage in [single container mode](/features/scaling#single-container-mode) | Unavailable. |
 | The same in [HA mode](/features/scaling#highly-available-ha-mode) | Stays available, with a [short failover](#high-availability). |
-| Project with the [Lightweight core](/features/infrastructure#lightweight-core) | When the server of the core is in maintenance, the whole project is unreachable from the internet. This includes services whose containers run on other servers. |
-| Project with the [Serious core](/features/infrastructure#serious-core) | Stays reachable. The logs and metrics of the project can have a gap of a few minutes. |
+| Project with the [Lightweight core](/features/infrastructure#lightweight-core) | When the server of the core is in maintenance, the whole project is unreachable from the internet. This includes services whose containers run on other servers. The logs, the [web terminal](#web-terminal-and-private-network) and the private network between the services are unavailable too. |
+| Project with the [Serious core](/features/infrastructure#serious-core) | Stays reachable, because its L7 and L3 balancers are highly available. Zerops moves the core master container to another server first. The logs and metrics of the project can have a gap of a few minutes. |
 | [Docker](/docker/overview#resources-and-scaling) service | The same as a runtime service: unavailable with one VM, available with 2 or more. |
 | [Local Storage](/local-storage/tech-details#co-location-and-scheduling) and the runtime services connected to it | Unavailable. All their containers run on the server of the volume. |
 | [Zerops Box](/zbox/workspace-service#service-lifecycle) workspace | Unavailable. The workspace parks its running sandboxes first. |
@@ -62,23 +63,38 @@ A project is highly available when all of this is true:
 4. No runtime service has a [Local Storage](/local-storage/tech-details#co-location-and-scheduling) volume connected, because the volume keeps all containers of the service on one server.
 
 A highly available setup stays available during maintenance.
-Expect a short failover: open connections are dropped, and writes to a database can fail for a few seconds.
+Expect no downtime, or a few seconds until the traffic is routed to the other containers.
+Open connections are dropped, and writes to a database can fail for a few seconds.
 Your application has to reconnect and retry.
 If a highly available setup was unavailable for longer, [contact support](#contact-support).
+Without high availability, expect a downtime of several minutes or more.
 
-Zerops places the containers of a service on different servers when capacity allows.
+In nearly all cases, Zerops places every container of a service on a physical server of its own.
 Before maintenance of a server, Zerops makes sure that every service with several containers keeps containers running on other servers.
-
-The same setup keeps your project available when a server fails.
 
 **What it costs:** the Serious core is a monthly subscription, and every container of a service is billed for its own resources.
 See [project core plans](/billing/pricing#project-core-plans) and [services with several containers](/billing/pricing#several-containers).
+
+### When a server fails {#when-a-server-fails}
+
+A highly available setup also keeps your project available when a server fails.
+The containers on the other servers keep serving.
+Zerops then either waits until the server is back, or creates replacement containers on other servers.
+
+A service in single container mode is unavailable while its server is down.
+If the server can't be repaired and its data can't be recovered, a database in single container mode loses everything that was written since its last [backup](/features/backup).
 
 ## During maintenance {#during-maintenance}
 
 - **Operations wait.** A deploy, restart, stop or environment variable change that needs a container on a server in maintenance waits until the maintenance of that server ends, and then finishes.
 - **Automatic scaling is paused.** Zerops does not scale the containers on a server in maintenance until the maintenance of that server ends.
 - **A scheduled backup can be skipped.** If the time of a [backup](/features/backup) falls into the downtime of its container, the backup runs at its next scheduled time.
+
+### Web terminal and private network {#web-terminal-and-private-network}
+
+The web terminal and the private network between the services of a project go through the L3 balancer of the project core.
+With the Lightweight core, the L3 balancer runs in the single core container. While the server of that container is in maintenance, you can't use the web terminal, and the services of the project can't reach each other.
+With the Serious core, Zerops moves the core master container to another server before the maintenance starts.
 
 ## Status page {#status-page}
 
@@ -95,7 +111,8 @@ Your running services keep serving.
 
 ## SLA and compensation {#sla}
 
-Zerops does not guarantee an uptime percentage.
+Zerops does not offer an SLA and does not guarantee an uptime percentage.
+To limit downtime, use a [highly available setup](#high-availability).
 Scheduled downtime for maintenance gives no claim to compensation.
 For a service failure, the [Terms and Conditions](https://docs.google.com/document/d/e/2PACX-1vShf30OdwdQDQgasDJIx39jpcC9KJ5bMQVM2POUrGN0CIN0X60TTpeDv6XqoW9w64JcmKhjJ5A_Q7--/pub) limit the compensation and require a written report within 24 hours of its start.
 

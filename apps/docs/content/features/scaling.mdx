@@ -107,6 +107,8 @@ Docker services do not support automatic vertical scaling. Resources for Docker 
 To prevent automatic scaling of specific resources, simply set identical minimum and maximum values for CPU, RAM, or Disk.
 :::
 
+The highest values that you can set for a container depend on the limits of your account. See [Limits](/billing/overview#limits).
+
 ### CPU Settings
 
 #### CPU Mode
@@ -115,7 +117,7 @@ Two CPU allocation modes are available for any service:
 
 **Shared CPU**
 
-Shared CPU provides a physical CPU core shared with up to 10 other applications. Performance varies depending on neighbors, ranging from 1/10 to 10/10 power. This option is cost-effective for non-critical workloads, development, and testing environments.
+Shared CPU provides a physical CPU core that is shared by several containers. Shared CPU is overcommitted at a ratio of 1:10, so performance varies depending on neighbors, ranging from 1/10 to 10/10 power. This option is cost-effective for non-critical workloads, development, and testing environments.
 
 **Dedicated CPU**
 
@@ -140,6 +142,10 @@ Determines how many CPU cores are allocated when containers start:
 - After startup, resources are automatically adjusted based on actual usage and limits
 
 #### CPU Scaling Thresholds
+
+Shared CPU scales too.
+When a shared core is busy, Zerops adds CPU to the containers that use most of it, up to the maximum CPU of the service.
+The thresholds below don't apply to shared CPU.
 
 For services using [dedicated CPU](#cpu-mode) only, CPU scaling is controlled by:
 
@@ -307,6 +313,7 @@ For databases and SeaweedFS services, Zerops offers two deployment modes focused
 
 :::warning
 Deployment mode cannot be changed after creation.
+To move to HA mode, create a new service and [move the data into it](/features/backup#move-data-to-a-new-service).
 :::
 
 :::note
@@ -329,7 +336,7 @@ Single Container Mode provides one container with vertical scaling only. This is
 Highly Available (HA) Mode creates multiple containers with built-in redundancy. This mode is strongly recommended for production environments and mission-critical data.
 
 **Characteristics:**
-- Multiple containers, placed on different physical machines when capacity allows
+- Multiple containers, placed on different physical machines in nearly all cases
 - Stays available during [maintenance](/help/maintenance#high-availability), with a short failover
 - Automatic failover and recovery mechanisms
 - Data redundancy and integrity protection
@@ -398,7 +405,16 @@ These graphs help understand application resource needs, identify usage patterns
 * **Solution:**
     - Increase the "Minimum free RAM" setting
     - Check for memory leaks in the application
-    - Consider setting a higher minimum RAM value
+    - If the error comes during a deploy, see [A deploy fails with `signal: killed`](/help/troubleshooting#deploy-fails-with-signal-killed)
+
+**Service Stops Responding with CPU at Its Maximum**
+* **Issue:** The service responds slowly or times out, and its CPU graph stays at the maximum CPU of the service.
+* **Possible Cause:** The processes in the container need more CPU than the maximum allows. Vertical scaling never goes above the maximum CPU, and horizontal scaling stops at the maximum number of containers. Requests then wait in a queue and can time out. A restart helps only until the cause comes back.
+* **Solution:**
+    - Check in the [resource history graphs](#resource-history-graphs) when the CPU reached the maximum, and compare it with your traffic
+    - If it is real load, raise the maximum CPU, switch to [dedicated CPU](#cpu-mode), or allow more containers
+    - With dedicated CPU, you can also raise the [CPU scaling thresholds](#cpu-scaling-thresholds), so that the service scales up earlier
+    - If the load comes from a bug, an endless loop or a tool that runs in the container, fix or remove it
 
 **Excessive Resource Costs**
 * **Issue:** Resources scaling up but not scaling down efficiently.
