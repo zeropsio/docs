@@ -1,5 +1,9 @@
 'use strict';
 
+const vm = require('vm');
+const fs = require('fs');
+const nodePath = require('path');
+
 // Converters: MDX/JSX -> Markdown.
 //
 // Each `convert*` function takes a string of MDX/HTML and returns a string with
@@ -67,11 +71,17 @@ function splitTopLevelObjects(arrayBody) {
 function convertTabsToMarkdown(content) {
     const tabsPattern = /<Tabs[^>]*>([\s\S]*?)<\/Tabs>/g;
     return content.replace(tabsPattern, (_, tabsContent) => {
-        const tabItemPattern = /<TabItem\s+[^>]*value="([^"]*)"[^>]*label="([^"]*)"[^>]*>([\s\S]*?)<\/TabItem>/g;
+        // Attributes in any order, quoted with ' or ", so that a label like '"Cannot find module"' still matches.
+        const tabItemPattern = /<TabItem\b([^>]*)>([\s\S]*?)<\/TabItem>/g;
         const result = [];
         let match;
         while ((match = tabItemPattern.exec(tabsContent)) !== null) {
-            const [, , label, itemContent] = match;
+            const [, attrs, itemContent] = match;
+            const quoted = (name) => {
+                const m = attrs.match(new RegExp(`\\b${name}=(["'])([\\s\\S]*?)\\1`));
+                return m ? m[2] : null;
+            };
+            const label = quoted('label') || quoted('value') || '';
             const cleanContent = itemContent
                 .split('\n')
                 .map(line => line.replace(/^\s{4}/, ''))
@@ -616,6 +626,213 @@ function stripSelfClosing(content, name) {
     return out.join('');
 }
 
+// <UnorderedList data={data.x} /> renders a plain list. A nested array is one item, which the browser runs together.
+function convertUnorderedListToMarkdown(content, getData, siteDir) {
+    return content.replace(/<UnorderedList\s+data=\{([^}]+)\}\s*\/>/g, (match, dataPath) => {
+        const data = getData(siteDir);
+        let val = data;
+        for (const key of dataPath.trim().replace(/^data\./, '').split('.')) {
+            if (val && typeof val === 'object' && key in val) val = val[key];
+            else return match;
+        }
+        if (!Array.isArray(val)) return match;
+        return '\n' + val.map((item) => `- ${Array.isArray(item) ? item.join(', ') : item}`).join('\n') + '\n';
+    });
+}
+
+// ----- Var components (src/components/content/var.js) --------------------
+//
+// Pages set values with <SetVar>, and shared components read them with <Var>, <IfVar>, <VarLink>, <VarCodeBlock> and <VarReasons>.
+// These render them the way var.js does in the browser, so the markdown keeps every code sample and conditional paragraph.
+
+function htmlToInlineMarkdown(html) {
+    return String(html)
+        .replace(/<code>([\s\S]*?)<\/code>/g, '`$1`')
+        .replace(/<(strong|b)>([\s\S]*?)<\/\1>/g, '**$2**')
+        .replace(/<(em|i)>([\s\S]*?)<\/\1>/g, '*$2*')
+        .replace(/<a\s+[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/g, '[$2]($1)')
+        .replace(/<[^>]+>/g, '');
+}
+
+function findMatchingBraceIgnoringQuotes(str, openIdx) {
+    let depth = 0;
+    for (let i = openIdx; i < str.length; i++) {
+        if (str[i] === '{') depth++;
+        else if (str[i] === '}' && --depth === 0) return i;
+    }
+    return -1;
+}
+
+// A JSX expression value. A fragment like {<>…</>} becomes inline markdown, anything else is evaluated with `data` in scope.
+function evalVarExpression(expr, data) {
+    const t = expr.trim();
+    if (t.startsWith('<')) {
+        // String containers like {' '} or {'--verbosity <LEVEL>'} hold literal text, so they're kept out of the tag stripping.
+        const literals = [];
+        const body = t.replace(/^<>/, '').replace(/<\/>$/, '').replace(/\{\s*(['"`])((?:\\.|(?!\1)[\s\S])*)\1\s*\}/g, (m, q, text) => {
+            literals.push(text.replace(/\\(.)/g, '$1'));
+            return `\u0000${literals.length - 1}\u0000`;
+        });
+        return htmlToInlineMarkdown(body).trim().replace(/\u0000(\d+)\u0000/g, (m, n) => literals[n]);
+    }
+    try {
+        return vm.runInNewContext(`(${t})`, { data }, { timeout: 1000 });
+    } catch (_) {
+        return undefined;
+    }
+}
+
+// React renders strings as they are, arrays item by item, and nothing for booleans and empty values.
+function varToText(value) {
+    if (value === null || value === undefined || typeof value === 'boolean') return '';
+    if (Array.isArray(value)) return value.map(varToText).join('');
+    return String(value);
+}
+
+// Collects every <SetVar> of the page and removes the tags. Handles value="…", value={…} and children.
+function collectSetVars(content, data, convertChildren) {
+    const vars = {};
+    const re = /<SetVar\s+name=["']([^"']+)["']\s*/g;
+    let out = '';
+    let last = 0;
+    let m;
+    while ((m = re.exec(content))) {
+        let j = re.lastIndex;
+        let value;
+        let end;
+        if (content.startsWith('value=', j)) {
+            j += 'value='.length;
+            const ch = content[j];
+            if (ch === '"' || ch === "'") {
+                const close = content.indexOf(ch, j + 1);
+                if (close === -1) continue;
+                value = content.slice(j + 1, close);
+                j = close + 1;
+            } else if (ch === '{') {
+                // A fragment contains prose, where an apostrophe isn't a string delimiter.
+                const close = /^\{\s*</.test(content.slice(j, j + 40)) ? findMatchingBraceIgnoringQuotes(content, j) : findMatchingBrace(content, j);
+                if (close === -1) {
+                    console.warn(`[markdown-source-plugin] Can't read the value of SetVar "${m[1]}"`);
+                    continue;
+                }
+                value = evalVarExpression(content.slice(j + 1, close), data);
+                if (value === undefined) console.warn(`[markdown-source-plugin] Can't evaluate the value of SetVar "${m[1]}"`);
+                j = close + 1;
+            } else {
+                continue;
+            }
+            const selfClose = content.indexOf('/>', j);
+            if (selfClose === -1) continue;
+            end = selfClose + 2;
+        } else if (content[j] === '>') {
+            const close = content.indexOf('</SetVar>', j);
+            if (close === -1) continue;
+            value = convertChildren(content.slice(j + 1, close).replace(/^\s*\n/, '').replace(/\n\s*$/, ''));
+            end = close + '</SetVar>'.length;
+        } else {
+            continue;
+        }
+        vars[m[1]] = value;
+        out += content.slice(last, m.index);
+        last = end;
+        re.lastIndex = end;
+    }
+    return { vars, content: out + content.slice(last) };
+}
+
+// Loads the JS modules that the page imports as a namespace (import * as x from '….js'), for <VarCodeBlock code={x.y}>.
+// They hold only `export const name = …` values.
+function loadNamespaceImports(content, siteDir, fileDir) {
+    const modules = {};
+    const re = /^import\s+\*\s+as\s+(\w+)\s+from\s+['"]([^'"]+)['"];?\s*$/gm;
+    let m;
+    while ((m = re.exec(content))) {
+        const spec = m[2];
+        if (/\.mdx?$/.test(spec) || !/^(@site\/|\.\.?\/)/.test(spec)) continue;
+        const base = spec.startsWith('@site/') ? nodePath.join(siteDir, spec.slice('@site/'.length)) : nodePath.resolve(fileDir || siteDir, spec);
+        const file = ['', '.js', '.mjs'].map((ext) => base + ext).find((f) => fs.existsSync(f) && fs.statSync(f).isFile());
+        if (!file) continue;
+        try {
+            // Keeps a local binding, so that one export can use another. A line inside a template literal must not start with `export const`.
+            const src = fs.readFileSync(file, 'utf8').replace(/^export\s+const\s+(\w+)\s*=/gm, 'const $1 = exports.$1 =');
+            const exportsObj = {};
+            vm.runInNewContext(src, { exports: exportsObj }, { timeout: 1000 });
+            modules[m[1]] = exportsObj;
+        } catch (err) {
+            console.warn(`[markdown-source-plugin] Can't load ${spec}: ${err.message}`);
+        }
+    }
+    return modules;
+}
+
+function fenceFor(code) {
+    const longest = Math.max(2, ...(code.match(/`+/g) || []).map((run) => run.length));
+    return '`'.repeat(longest + 1);
+}
+
+function resolveVarComponents(content, { data = {}, getData, siteDir, fileDir } = {}) {
+    const convertChildren = (text) => (getData
+        ? convertUnorderedListToMarkdown(convertUnorderedCodeListStandalone(text, getData, siteDir), getData, siteDir)
+        : text);
+    const modules = loadNamespaceImports(content, siteDir, fileDir);
+    const collected = collectSetVars(content, data, convertChildren);
+    const vars = collected.vars;
+    content = collected.content;
+
+    // Innermost first, so that nested blocks resolve too.
+    let prev;
+    do {
+        prev = content;
+        content = content.replace(/<IfVar\s+name=["']([^"']+)["']\s*>((?:(?!<IfVar\b)[\s\S])*?)<\/IfVar>/g,
+            (match, name, children) => (vars[name] ? children : ''));
+    } while (content !== prev);
+
+    content = content.replace(/<VarCodeBlock\b([^>]*?)\/>/g, (match, attrs) => {
+        let code = '';
+        const codeExpr = attrs.match(/\bcode=\{\s*(\w+)\.(\w+)\s*\}/);
+        const codeVar = getAttr(attrs, 'codeVar');
+        if (codeExpr) {
+            const mod = modules[codeExpr[1]];
+            if (mod && typeof mod[codeExpr[2]] === 'string') code = mod[codeExpr[2]];
+        } else if (codeVar) {
+            code = varToText(vars[codeVar]);
+        }
+        if (!code) console.warn(`[markdown-source-plugin] Can't resolve the code of ${match.trim()}`);
+        const languageVar = getAttr(attrs, 'languageVar');
+        const language = getAttr(attrs, 'language') || (languageVar && varToText(vars[languageVar])) || 'javascript';
+        for (const key of Object.keys(vars)) {
+            code = code.split(`{{${key}}}`).join(String(vars[key]));
+        }
+        const fence = fenceFor(code);
+        return `\n${fence}${language}\n${code}\n${fence}\n`;
+    });
+
+    content = content.replace(/<VarReasons\s+name=["']([^"']+)["']\s*\/>/g, (match, name) => {
+        const reasons = vars[name];
+        if (!Array.isArray(reasons) || reasons.length === 0) {
+            return "If your application needs additional tools beyond the default environment, you'll need to build a custom runtime image.";
+        }
+        return reasons.map((reason) => `- ${htmlToInlineMarkdown(reason)}`).join('\n');
+    });
+
+    content = content.replace(
+        /<VarLink\s+name=["']([^"']+)["']\s+path=["']([^"']+)["']\s*>([\s\S]*?)<\/VarLink>/g,
+        (match, name, path, children) => {
+            const href = path.replace(/\{\{VAR\}\}/g, varToText(vars[name]));
+            const text = htmlToInlineMarkdown(children.replace(/<Var\s+name=["']([^"']+)["']\s*\/>/g, (m2, n) => varToText(vars[n]))).trim();
+            return `[${text}](${href})`;
+        }
+    );
+
+    // A value can itself contain <Var> tags, up to three levels deep.
+    for (let pass = 0; pass < 3; pass++) {
+        const next = content.replace(/<Var\s+name=["']([^"']+)["']\s*\/>/g, (match, name) => varToText(vars[name]));
+        if (next === content) break;
+        content = next;
+    }
+    return content;
+}
+
 module.exports = {
     // helpers
     getAttr,
@@ -643,6 +860,8 @@ module.exports = {
     convertExpandableTableToMarkdown,
     convertUnorderedCodeListStandalone,
     dropSilentComponents,
+    resolveVarComponents,
+    convertUnorderedListToMarkdown,
     NOTE_TYPE_TO_ADMONITION,
     BADGE_TYPE_LABELS,
     SILENT_DROP_COMPONENTS,

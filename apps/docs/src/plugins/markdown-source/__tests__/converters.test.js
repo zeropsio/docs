@@ -2,6 +2,9 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const C = require('../converters');
 
 // ---------- Note --------------------------------------------------------
@@ -510,4 +513,110 @@ Some intro text with **bold** and \`code\`.
     assert.doesNotMatch(out, /<section className/);
     assert.doesNotMatch(out, /<CodingAgentsTopology/);
     assert.doesNotMatch(out, /\{`/, 'No leftover JSX template-literal artifacts');
+});
+
+// ---------- Var components ----------------------------------------------
+
+test('resolveVarComponents: Var reads every SetVar form', () => {
+    const input = [
+        '<SetVar name="plain" value="Node.js" />',
+        '<SetVar name="fromData" value={data.os.default} />',
+        "<SetVar name=\"joined\" value={['a', 'b'].join('\\n')} />",
+        '<SetVar name="jsx" value={<><code>npm</code> and <strong>git</strong></>} />',
+        '<SetVar name="children">',
+        '',
+        '```yaml',
+        'run: {}',
+        '```',
+        '',
+        '</SetVar>',
+        '<Var name="plain" /> on <Var name="fromData" />. <Var name="joined" />. <Var name="jsx" />.',
+        '<Var name="children" />',
+    ].join('\n');
+    const out = C.resolveVarComponents(input, { data: { os: { default: 'Alpine Linux' } } });
+    assert.ok(!out.includes('SetVar'));
+    assert.ok(out.includes('Node.js on Alpine Linux. a\nb. `npm` and **git**.'));
+    assert.ok(out.includes('```yaml\nrun: {}\n```'));
+});
+
+test('resolveVarComponents: string containers in a fragment keep their literal text', () => {
+    const input = [
+        "<SetVar name=\"note\" value={<>{' '}Suppose your app</>} />",
+        "<SetVar name=\"flag\" value={<>the <code>{'--verbosity <LEVEL>'}</code> option</>} />",
+        "<SetVar name=\"apostrophe\" value={<>Don't use <code>x</code></>} />",
+        'A<Var name="note" />. B <Var name="flag" />. C <Var name="apostrophe" />.',
+    ].join('\n');
+    const out = C.resolveVarComponents(input);
+    assert.ok(out.includes('A Suppose your app.'));
+    assert.ok(out.includes('B the `--verbosity <LEVEL>` option.'));
+    assert.ok(out.includes("C Don't use `x`."));
+    assert.ok(!out.includes('SetVar'));
+});
+
+test('resolveVarComponents: IfVar keeps its children only for a truthy value, also when nested', () => {
+    const input = '<SetVar name="on" value={true} /><SetVar name="off" value="" />'
+        + '<IfVar name="on">kept</IfVar>|<IfVar name="off">dropped</IfVar>|<IfVar name="missing">dropped</IfVar>|'
+        + '<IfVar name="on">A<IfVar name="off">B</IfVar>C</IfVar>';
+    assert.equal(C.resolveVarComponents(input).trim(), 'kept|||AC');
+});
+
+test('resolveVarComponents: VarCodeBlock with codeVar and languageVar fills in placeholders', () => {
+    const input = [
+        '<SetVar name="code" value={`run:\n  base: {{base}}\n  envVariables:\n    DB_PASS: \\${db_password}`} />',
+        '<SetVar name="lang" value="yaml" />',
+        '<SetVar name="base" value="nodejs@22" />',
+        '<VarCodeBlock codeVar="code" languageVar="lang" />',
+    ].join('\n');
+    assert.ok(C.resolveVarComponents(input).includes('```yaml\nrun:\n  base: nodejs@22\n  envVariables:\n    DB_PASS: ${db_password}\n```'));
+});
+
+test('resolveVarComponents: VarCodeBlock reads code from a namespace-imported module', (t) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'var-snippets-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    fs.mkdirSync(path.join(dir, 'src'));
+    fs.writeFileSync(path.join(dir, 'src', 'snippets.js'),
+        'export const header = `build:`;\nexport const sample = `${header}\n  base: {{base}}`;\n');
+    const input = [
+        "import * as snippets from '@site/src/snippets';",
+        '<SetVar name="base" value="go@1" />',
+        '<VarCodeBlock language="yaml" code={snippets.sample} />',
+    ].join('\n');
+    const out = C.resolveVarComponents(input, { siteDir: dir });
+    assert.ok(out.includes('```yaml\nbuild:\n  base: go@1\n```'));
+});
+
+test('resolveVarComponents: VarReasons and VarLink become markdown', () => {
+    const input = [
+        "<SetVar name=\"reasons\" value={['<strong>Tools</strong>: <code>pm2</code>', 'Other']} />",
+        '<SetVar name="path" value="nodejs" />',
+        '<VarReasons name="reasons" />',
+        '<VarLink name="path" path="/{{VAR}}/how-to/logs">build <Var name="path" /> log</VarLink>',
+    ].join('\n');
+    const out = C.resolveVarComponents(input);
+    assert.ok(out.includes('- **Tools**: `pm2`\n- Other'));
+    assert.ok(out.includes('[build nodejs log](/nodejs/how-to/logs)'));
+});
+
+// ---------- Tabs and lists ----------------------------------------------
+
+test('convertTabsToMarkdown: keeps every tab, whatever the quotes and the attribute order', () => {
+    const input = [
+        '<Tabs>',
+        '<TabItem value="module" label=\'"Cannot find module"\' default>',
+        'First body',
+        '</TabItem>',
+        '<TabItem label="Second" value="db">',
+        'Second body',
+        '</TabItem>',
+        '</Tabs>',
+    ].join('\n');
+    const out = C.convertTabsToMarkdown(input);
+    assert.ok(out.includes('**"Cannot find module":**\n\nFirst body'));
+    assert.ok(out.includes('**Second:**\n\nSecond body'));
+});
+
+test('convertUnorderedListToMarkdown: renders the data items, nested arrays as one item', () => {
+    const getData = () => ({ java: { base: [['java@21', 'java@latest'], ['java@17']], readable: ['21', '17'] } });
+    assert.equal(C.convertUnorderedListToMarkdown('<UnorderedList data={data.java.base} />', getData).trim(), '- java@21, java@latest\n- java@17');
+    assert.equal(C.convertUnorderedListToMarkdown('<UnorderedList data={data.java.readable}/>', getData).trim(), '- 21\n- 17');
 });
