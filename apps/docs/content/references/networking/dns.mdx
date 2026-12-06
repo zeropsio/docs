@@ -16,26 +16,41 @@ DNS records for Zerops services can be configured in two main ways:
 * **Without Proxy (DNS Only)**: Direct connection to your Zerops service's IP address
 
 DNS allows you to set two records based on IP address type:
-* **A** record for **IPv4** - Zerops offers either a free **shared** IPv4 or a paid **dedicated** IPv4
+* **A** record for **IPv4** - Zerops offers either a free **shared** IPv4 or a paid **dedicated** IPv4. The shared IPv4 of each region is listed in [Outbound Traffic](/references/networking/public-access#outbound-traffic)
 * **AAAA** record for **IPv6** - Zerops provides a free **dedicated** IPv6
 
 ### Using CNAME Records
 
 CNAME can be used for non-apex domains (subdomains) or with DNS providers that support CNAME flattening at the apex. When you set up a CNAME in Zerops, it internally creates A and AAAA records pointing to your project.
 
-To find your CNAME target value, go to your service in the Zerops GUI, navigate to **Public access & internal ports**, and select the **CNAME** option when adding a domain.
+To find your CNAME target value, [add a domain access](/references/networking/public-access#http-routing-setup) in the Zerops GUI.
+The dialog shows the card **Prepare records at your DNS provider**, where the **CNAME** tab is open by default.
+The same card also appears on the project's and the service's access pages while the [DNS check](/references/networking/public-access#domain-dns-check) of a domain is pending or has failed.
 
 ```
 Type    Name              Content                         Proxy status       TTL
 CNAME   <your-domain>     <your-project-cname-target>     DNS only/Proxied   Auto
 ```
 
+The CNAME target always resolves to your project's IPv6 address.
+It also resolves to an IPv4 address if the project has a dedicated IPv4, or if **Shared IPv4 included in the CNAME** is on.
+The toggle is on the **CNAME** tab, and it's shown only for projects without a dedicated IPv4.
+
 :::warning Using Proxy with Shared IPv4
-When using any CDN or proxy service with CNAME records, you should **exclude the shared IPv4**. Toggle off "Shared IPv4 included in the CNAME" in the Zerops GUI.
+When using any CDN or proxy service with CNAME records, you should **exclude the shared IPv4**. Turn off **Shared IPv4 included in the CNAME** in the Zerops GUI.
 
 Zerops does a reverse lookup of the AAAA record of the domain for requests to our shared IPv4 address. If you use a shared IPv4 and also enable a proxy for the AAAA record, Zerops will not be able to correctly route the request because it sees the proxy's IP instead of your project's IPv6.
 
 This setting affects all domains in your project.
+:::
+
+:::caution DNS-only CNAME without an IPv4
+If the shared IPv4 is turned off and the project has no dedicated IPv4, a DNS-only CNAME resolves to the IPv6 address only.
+Visitors without IPv6 then can't reach the domain. Browsers show `DNS_PROBE_POSSIBLE`, and `curl -4` fails with `Could not resolve host`.
+To make the domain reachable over IPv4, do one of these:
+- Proxy the CNAME through Cloudflare or another proxy that connects to your project over IPv6.
+- Activate a [dedicated IPv4](/references/networking/public-access#ipv4-configuration) for the project.
+- Turn **Shared IPv4 included in the CNAME** back on. The shared IPv4 isn't recommended for production.
 :::
 
 ### With Proxy
@@ -200,13 +215,17 @@ curl -6 -v https://<your-domain>
    - Verify proxy status settings
    - Check IPv6 address accuracy
    - Allow time for DNS propagation (typically 5-10 minutes)
+   - If `curl -4` fails with `Could not resolve host` for a CNAME, see [DNS-only CNAME without an IPv4](#using-cname-records)
 
 2. **Connection Problems**
    - Test both IPv4 and IPv6 connectivity
    - Check proxy server status if applicable
    - Confirm port configurations
 
-3. **Certificate Issues**
+3. **Domain Check Pending or Failed in Zerops**
+   - See [Domain DNS Check](/references/networking/public-access#domain-dns-check) for what each state means and the usual causes
+
+4. **Certificate Issues**
    - Verify proper _acme-challenge CNAME configuration for wildcard domains
    - Check that DNS records match the domains configured in Zerops
    - **Provider-specific certificate problems**: Consult your DNS provider's documentation for SSL/TLS configuration requirements
