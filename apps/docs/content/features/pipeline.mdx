@@ -102,9 +102,21 @@ Learn more about `zerops.yaml` parameters for your runtime:
 Set up automatic builds triggered by Git events. You can establish continuous deployment in two ways:
 
 * **New Service:** Create a new runtime service and connect it to your GitHub or GitLab repository during the service creation process.
-* **Existing Services:** Go to the service detail and choose **Pipelines & CI/CD settings** from the left menu. Click **Connect with a GitHub repository** or **Connect with a GitLab repository** to link your repository.
+* **Existing Services:** Go to the service detail and choose **Pipelines & CI / CD settings** from the left menu. Click **Connect with a GitHub repository** or **Connect with a GitLab repository** to link your repository.
 
 Once connected, Zerops will automatically build and deploy your application with each push to the selected branch or when you create a new tag.
+
+#### Which pushes start a pipeline {#which-pushes-start-a-pipeline}
+
+The trigger that you choose when you connect the repository decides which pushes start a pipeline:
+
+- **Push to Branch** starts a pipeline only for a push to that branch.
+- **New Tag** starts a pipeline only when you push a tag. If you set a regular expression, the tag name must match it.
+
+Zerops ignores other pushes without a notification, and the repository shows the webhook delivery as successful.
+
+If a push matches the trigger but the build can't start, Zerops [notifies you](#pipeline-notifications).
+For example, the build can't start when no [setup](/zerops-yaml/specification#setup-) in `zerops.yaml` matches the service, or when `zerops.yaml` isn't valid.
 
 <figure style={{ textAlign: 'center', margin: '1rem 0' }}>
   <Image
@@ -129,7 +141,7 @@ See [CLI commands documentation](/references/zcli/commands#service-operations) f
 
 #### Using Zerops GUI
 
-In **Pipelines & CI/CD settings** section of your service detail:
+In **Pipelines & CI / CD settings** section of your service detail:
 
 - **Re-deploy last pipeline** - With optional secret env variable updates
 - **Trigger new pipeline** - From git repo or with custom configuration
@@ -160,6 +172,9 @@ Zerops starts a temporary build container and executes these steps:
 6. **Cache files** - Optionally [caches](/features/build-cache) selected files for faster future builds
 
 Zerops automatically deletes the build container after the build finishes or fails.
+
+If the build fails, the pipeline stops before the deploy phase, and Zerops doesn't create any new runtime containers.
+The active version of your application keeps running and serving traffic.
 
 ### Build hardware resources
 
@@ -200,7 +215,14 @@ Build container resources are not charged separately. Limited build time is incl
 
 ### Build time limit
 
-The entire build pipeline has a **1 hour** time limit. After 1 hour, Zerops terminates the build pipeline and deletes the build container.
+The entire build pipeline has a **4 hour** time limit. After 4 hours, Zerops terminates the build pipeline and deletes the build container.
+
+If a build runs until the time limit, a command usually waits for input or never exits:
+
+- A command asks a question, such as `Proceed? (y/n)`, or starts a setup wizard. Nobody can answer it in the build container.
+  Run your tools non-interactively, for example with `-y`, `--yes` or `--no-interaction`.
+  Many tools also skip their questions when you set `CI=true` in [build.envVariables](/zerops-yaml/specification#envvariables-).
+- A command starts a server or a watcher, such as `npm run dev`. See [buildCommands](/zerops-yaml/specification#buildcommands-).
 
 ### Customize the build environment
 
@@ -297,9 +319,15 @@ Zerops caches custom runtime images to optimize deployment times. The runtime pr
 - File contents specified in `build.addToRunPrepare` remain unchanged
 - The custom runtime image cache hasn't been manually invalidated
 
+After Zerops updates a base image, clear the cache before you deploy to make sure that the custom runtime image is built on it.
+
 #### Manual cache invalidation
 
-To invalidate the custom runtime image cache, go to your service detail in the Zerops GUI, choose **Pipelines & CI/CD settings** section from the left menu, and click on the button under **Pipeline #**. Then click on the **Clear runtime prepare image** button.
+To invalidate the custom runtime image cache, go to your service detail in the Zerops GUI and choose **Pipelines & CI / CD settings** from the left menu.
+In the **Pipeline history** section, click **Clear runtime prepare image**.
+The next deploy then runs `run.prepareCommands` again.
+
+This is separate from the [build cache](/features/build-cache#cache-invalidation-reference), which has its own **Clear build cache** button.
 
 Learn more about building custom runtime images:
 
@@ -310,6 +338,17 @@ Do not include your application code in the custom runtime image, as your built 
 
 Local Storage volumes are also not available during the runtime prepare phase, and start commands (such as a SeaweedFS mount) do not run there.
 :::
+
+### Apply an updated runtime image {#apply-an-updated-runtime-image}
+
+Zerops updates its runtime images in place, for example with security fixes. The version stays the same, so every new container starts from the updated image.
+A running container keeps the image that it was created from.
+
+To move a service to the updated image, replace its containers.
+Delete a container with the trash icon in the Zerops GUI, or run [zsc fail-me](/references/zsc#fail-me) inside it. A new deploy replaces all containers of the service.
+
+If the service uses `run.prepareCommands`, its containers start from the cached runtime prepare image, which still has the old base.
+In that case, [clear the runtime prepare image](#manual-cache-invalidation) and deploy again.
 
 ## Deploy phase
 
@@ -372,12 +411,12 @@ When readiness checks are defined, Zerops:
 
 1. **Starts your application**
 2. **Performs readiness check**
-3. **Waits and retries** - If check fails, waits 5 seconds and repeats step 2
+3. **Waits and retries** - If check fails, waits for [`retryPeriod`](/zerops-yaml/specification#readinesscheck-) and repeats step 2
 4. **Activates container** - If check succeeds, marks container as active
 
 Runtime containers with pending readiness checks do not receive incoming requests - only active containers handle traffic.
 
-If readiness checks fail for 5 minutes, Zerops marks the container as failed, deletes it, creates a new container, and repeats the deployment process.
+If readiness checks fail for [`failureTimeout`](/zerops-yaml/specification#readinesscheck-), Zerops marks the container as failed, deletes it, creates a new container, and repeats the deployment process.
 
 **Readiness check types:**
 
@@ -385,6 +424,7 @@ If readiness checks fail for 5 minutes, Zerops marks the container as failed, de
 - `exec.command` - Succeeds when command returns status code 0 (5-second timeout)
 
 Read the [runtime log](/nodejs/how-to/logs#runtime-log) to troubleshoot failed readiness checks.
+If a deploy seems stuck or the new containers don't start, see [Troubleshooting](/help/troubleshooting).
 
 ## Manual deploy using Zerops CLI
 
@@ -445,11 +485,21 @@ When you need to cancel an incorrect running build, use the Zerops GUI. Go to th
 Build cancellation is only available before the build pipeline finishes. Once the build completes, deployment cannot be cancelled.
 :::
 
+### Pipeline notifications {#pipeline-notifications}
+
+When a pipeline fails, Zerops shows an error notification in the GUI and sends an email to the members of the organization.
+The email subject is `Zerops pipeline for <organization>/<project>/<service> has failed`.
+When a Git push [matches the trigger](#which-pushes-start-a-pipeline) but the build can't start, Zerops also shows a notification and sends an email. Its subject is `Zerops build webhook for <organization>/<project>/<service> has failed`.
+
+Zerops doesn't send pipeline notifications to Slack or to a webhook.
+To get them in another tool, run the deploy from your CI with [zcli push](/references/zcli/commands#service-push) and use the notifications of your CI.
+zcli waits for the pipeline and exits with an error if it fails. With `--no-wait`, it exits before the build ends.
+
 ### Application versions
 
 Zerops keeps the 10 most recent versions of your application in internal storage.
 
-Access the application versions list in Zerops GUI by going to service detail and choosing the **Pipelines & CI/CD settings** section from the left menu. The active version is highlighted - click the button below to show all archived versions.
+Access the application versions list in Zerops GUI by going to service detail and choosing the **Pipelines & CI / CD settings** section from the left menu. The active version is highlighted - click the button below to show all archived versions.
 
 <figure style={{ textAlign: 'center', margin: '1rem 0' }}>
   <Image

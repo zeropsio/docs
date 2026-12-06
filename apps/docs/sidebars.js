@@ -1069,6 +1069,15 @@ module.exports = {
     },
     {
       type: 'doc',
+      id: 'help/troubleshooting',
+      label: 'Troubleshooting',
+      customProps: {
+        sidebar_icon: 'tools',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
       id: 'help/maintenance',
       label: 'Maintenance & Availability',
       customProps: {
