@@ -144,7 +144,17 @@ function convertNoteToMarkdown(content) {
 // Convert <AsciiGraph>{`...`}<span>{`...`}</span>{`...`}</AsciiGraph> blocks
 // to fenced code blocks. The component renders a <pre>; in markdown that's a
 // triple-backtick block. Strips inline span highlights (text preserved).
+// <AsciiGraph name="…" /> takes its text from src/components/AsciiGraph/graphs.js.
 function convertAsciiGraphToMarkdown(content) {
+    content = content.replace(/<AsciiGraph\b[^>]*?\bname=["']([^"']+)["'][^>]*?\/>/g, (_, name) => {
+        const graph = asciiGraphs()[name];
+        if (!graph) {
+            // Dropped, because a tag left in place would let the children-based pattern below match up to a later </AsciiGraph>.
+            console.warn(`[markdown-source-plugin] No AsciiGraph named "${name}" in graphs.js`);
+            return '';
+        }
+        return `\n\`\`\`text\n${graph.text}\n\`\`\`\n`;
+    });
     return content.replace(
         /<AsciiGraph(\s+[^>]*)?>([\s\S]*?)<\/AsciiGraph>/g,
         (_, _attrs, body) => {
@@ -162,6 +172,10 @@ function convertAsciiGraphToMarkdown(content) {
             return `\n\`\`\`text\n${stripped}\n\`\`\`\n`;
         }
     );
+}
+
+function asciiGraphs() {
+    return require(nodePath.join(__dirname, '../../components/AsciiGraph/graphs.js'));
 }
 
 // Find each <DocCardList ... items={[...]} ... /> (or with explicit close)
