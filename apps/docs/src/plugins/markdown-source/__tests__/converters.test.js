@@ -78,6 +78,22 @@ test('convertAsciiGraphToMarkdown: strips inline span highlights', () => {
     assert.equal(out, '```text\nfoo HL bar\n```');
 });
 
+test('convertAsciiGraphToMarkdown: renders a named graph from graphs.js with its indentation', () => {
+    const graphs = require('../../../components/AsciiGraph/graphs.js');
+    for (const [name, graph] of Object.entries(graphs)) {
+        const out = C.convertAsciiGraphToMarkdown(`before\n\n<AsciiGraph ariaLabel="x" name="${name}" />\n\nafter`);
+        assert.ok(out.includes('```text\n' + graph.text + '\n```'), name);
+        assert.doesNotMatch(out, /<AsciiGraph/);
+    }
+});
+
+test('convertAsciiGraphToMarkdown: drops an unknown graph name without touching a later graph', () => {
+    const input = '<AsciiGraph name="missing" />\n\ntext between\n\n<AsciiGraph>{`abc`}</AsciiGraph>';
+    const out = C.convertAsciiGraphToMarkdown(input);
+    assert.match(out, /^\n\ntext between\n\n/);
+    assert.match(out, /```text\nabc\n```/);
+});
+
 test('convertAsciiGraphToMarkdown: preserves multi-line ASCII art', () => {
     const input = `<AsciiGraph ariaLabel="loop">{\`    \`}<span className="ascii-graph__highlight">{\`zcp\`}</span>{\`
              │
