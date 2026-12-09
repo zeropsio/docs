@@ -126,7 +126,7 @@ A few things to know:
 - **Transaction pooling.** A server connection is returned to the pool after each transaction, not when the client disconnects. Prepared statements are supported (cached per server connection), but session-scoped features that span transactions (session-level `SET`, advisory locks held across statements, `LISTEN`/`NOTIFY`) won't behave as expected. Use a direct `5432` connection for those.
 - **TLS is required** on `6432` (see [above](#connection-ports-and-tls)), even for internal connections.
 - **HA mode.** pgBouncer pools connections to the primary (writes). Read routing across replicas on port `5433` is separate and is not pooled.
-- **Roles that you create with SQL.** pgBouncer accepts every role that has a password. Zerops refreshes pgBouncer's list of roles regularly, so a new role usually works on `6432` within a minute. Until then, connect with it on `5432`. A **Reload** of the PostgreSQL service refreshes the list right away.
+- **Roles that you create with SQL.** pgBouncer accepts every role that has a password, but it doesn't see new roles or changed passwords on its own. After you create a role or change its password, **Reload** the PostgreSQL service so that pgBouncer gets the new list. Until then, connect with the role on `5432`.
 
 ## Connection limits
 
@@ -220,7 +220,7 @@ For read-only connections (HA mode only), use `connectionStringReplicas` instead
 See the [Environment Variables](/features/env-variables) documentation for details and for adding your own variables.
 
 :::caution Important notes
-- Never edit the generated password variables, such as `password` and `superUserPassword`, by hand. A change of a variable doesn't change the password in the database. Connections then fail, and some operations on the service, such as a stop or a restart, can fail too. To get new passwords, use [Rotate secrets](#rotating-secrets), which also [repairs edited variables](#repair-edited-password-variables) while the service is still running.
+- To get new passwords, use [Rotate secrets](#rotating-secrets). A change of a generated password variable, such as `password` or `superUserPassword`, doesn't change the password in the database. If you edit one by hand, change the password of the role with SQL to the same value. Otherwise connections fail, and some operations on the service, such as a stop or a restart, can fail too. Rotate secrets also [repairs edited variables](#repair-edited-password-variables) while the service is still running.
 - If you need a password of your own choice, create your own role with SQL.
 - Zerops uses the `postgresql://` URI scheme. If your software requires the shorter `postgres://`, create a custom environment variable with that format.
 - Internal connections on `5432`/`5433` don't use SSL/TLS. Security comes from the private network. For TLS-encrypted [connection pooling](#connection-pooling-with-pgbouncer), connect to pgBouncer on `6432`.
