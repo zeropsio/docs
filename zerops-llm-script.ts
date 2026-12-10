@@ -113,7 +113,7 @@ function cleanMarkdownContent(content: string, file: string): string {
 
   // 5. Final catch-all: strip any remaining unknown uppercase JSX components
   // while preserving markdown tables (the LLM corpus reads tables as data).
-  const sections = cleaned.split(/(\|.*\|\n\|.*\|\n(\|.*\|\n)*)/)
+  const sections = cleaned.split(/(\|.*\|\n\|.*\|\n(?:\|.*\|\n)*)/)
   let processed = ''
   for (const section of sections) {
     if (!section) continue
