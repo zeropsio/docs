@@ -52,6 +52,21 @@ Neither action creates a new container, and both run the init and start commands
 So if a restart hangs or fails, try **Stop** and then **Start**.
 To run a stopped container again, use **Start**.
 
+## Public access returns 502 Bad Gateway {#502-bad-gateway}
+
+A `502 Bad Gateway` error from a subdomain or your own domain means that the balancer couldn't get an answer from any container of the service.
+Check these in order:
+
+1. **The application runs.** The [runtime log](/references/logging) shows whether the start command started the application and whether it crashed.
+2. **The application listens on all interfaces,** not only on `localhost`. See [listen on all interfaces](/references/networking/internal-access#listen-on-all-interfaces).
+3. **The port matches.** The application listens on the port that the [`ports`](/zerops-yaml/specification#ports-) of your `zerops.yaml` declare with `httpSupport: true`, and the public access points at that port.
+4. **The application is still starting.** Right after a deploy or a restart, the application may need time before it answers. A [readiness check](/zerops-yaml/specification#readinesscheck-) keeps traffic away from a container until it does.
+5. **The health check failed.** When a [health check](/zerops-yaml/specification#healthcheck-) fails, Zerops stops sending traffic to the container. When every container of the service fails it, no container is left to answer.
+
+To test the service from inside the project, connect with `zcli vpn up <project-id>` (see [VPN](/references/networking/vpn)) and run `curl http://<hostname>.zerops:<port>/` on your machine.
+In the GUI, you can run `curl http://<hostname>:<port>/` in the [web terminal](/references/networking/ssh) of another service.
+If either request works but public access doesn't, check the public access settings of the service.
+
 ## A deploy is stuck {#deploy-is-stuck}
 
 If a deploy stays in the deploy phase for a long time after the build finished, an init command usually never ends or waits for input.
