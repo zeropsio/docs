@@ -1,0 +1,62 @@
+---
+title: Production Checklist
+description: What to change when a project moves from development to production on Zerops, and which of those choices you can't change later.
+---
+
+Before production, run databases in HA mode, give runtime services at least two containers, keep files and sessions off the container disk, and replace development tools.
+
+## Plan these before you create the services
+
+Some choices are fixed when a service is created. Changing them later means a new service and moving the data.
+
+- **HA mode of databases, caches, search engines and message queues.** Write the `:ha` variant in the type, for example `postgresql:ha@18`. See the decision pages for [databases](/agents/choose-database), [caches](/agents/choose-cache), [message queues](/agents/choose-queue) and [search engines](/agents/choose-search).
+- **Separate projects for development, staging and production.** They keep the data and the variables of each stage apart.
+- **The project core.** The [Serious core](/features/infrastructure#serious-core) keeps the project reachable during platform maintenance. With the Lightweight core, the whole project is unreachable while the server of its core is in maintenance.
+
+A project is highly available only when it meets all the [conditions for high availability](/help/maintenance#high-availability).
+
+## Runtime services
+
+| Item | Development | Production |
+|---|---|---|
+| Containers | `minContainers: 1` | `minContainers: 2` or more, and an application that can run in several containers |
+| Readiness check | Optional | A [`readinessCheck`](/zerops-yaml/specification#readinesscheck-) so a new version gets traffic only when it answers |
+| Health check | Optional | A [`healthCheck`](/zerops-yaml/specification#healthcheck-) on an endpoint that doesn't depend on other services |
+| Debug output | On | Off, so error pages don't show secrets |
+| CPU | Shared | Consider `cpuMode: DEDICATED` for steady performance. See [CPU mode](/features/scaling#cpu-mode). |
+
+Two containers keep the service running during maintenance and when a container fails. A deploy doesn't need them, because Zerops starts the new containers before it removes the old ones, unless [`temporaryShutdown`](/zerops-yaml/specification#temporaryshutdown-) is on.
+
+When a health check keeps failing, Zerops stops sending traffic to the container after `disconnectTimeout` (1 minute by default). It restarts the container after `failureTimeout` (3 minutes by default).
+
+```yaml
+services:
+  - hostname: app
+    type: alpine/nodejs@22
+    minContainers: 2
+    maxContainers: 4
+```
+
+## Files and sessions
+
+Every deploy replaces the containers, and containers of one service don't share a disk. See [container filesystem is volatile](/storage/overview#container-filesystem-is-volatile).
+
+| What | Where |
+|---|---|
+| User uploads and media | [Object Storage](/object-storage/overview) |
+| Sessions and cache | [Valkey](/agents/choose-cache), never files on the disk |
+| Single-node stateful apps, such as SQLite | [Local Storage](/local-storage/overview) |
+| Temporary files | The container disk |
+
+## Development tools
+
+- **Mail catchers such as Mailpit.** Send email through a real provider. See [SMTP](/references/smtp). Keep the API key or password in a secret variable.
+- **Database tools such as Adminer.** Remove them, or turn off their public access. Reach the database over the [VPN](/references/networking/vpn) instead.
+- **Debug settings of the framework.** Turn them off, for example `APP_DEBUG: "false"` in Laravel, `DEBUG = False` in the settings of Django and `NODE_ENV: production` in Node.js.
+
+## Behind the balancer
+
+Public traffic reaches your application through the Zerops [L7 balancer](/references/networking/l7-balancer-config), which ends TLS.
+
+- Your application must listen on all interfaces. See [listen on all interfaces](/references/networking/internal-access#listen-on-all-interfaces).
+- Frameworks that build URLs or check HTTPS from the request need to trust the forwarded headers of the balancer. See [forwarded headers](/references/networking/l7-balancer-config#forwarded-headers).

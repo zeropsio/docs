@@ -1,5 +1,358 @@
 ----------------------------------------
 
+# Agents > Choose Cache
+
+Source: https://docs.zerops.io/agents/choose-cache.md
+
+
+Use Valkey for caching and sessions. It works with Redis clients and libraries.
+
+## Set up Valkey
+
+**High availability.** Write the variant in the type. `valkey:single@8.1` creates one container, and `valkey:ha@8.1` creates a highly available setup. You can't switch between the two later.
+A type without the variant creates the HA variant.
+
+**Version.** Write the version exactly as the [import schema](/agents/overview#check-types-versions-and-profiles) lists it, for example `valkey:single@8.1`, not `valkey:single@8`.
+
+**Scaling profile.** The `profile` field is `hobby`, `staging` or `production`. Use `hobby` for development, because it's the cheapest. Use `staging` for production, and move to `production` when the load needs it.
+If you leave `profile` out, the service gets `staging`. The [import schema](/agents/overview#check-types-versions-and-profiles) lists the profiles that Valkey accepts today.
+
+```yaml
+services:
+  - hostname: cache
+    type: valkey:single@8.1
+    profile: hobby
+```
+
+## Connect
+
+Valkey requires a password. Use `${cache_connectionString}`, which already contains the password, or pass `${cache_password}` to your client. The username is always `default`.
+Valkey services created before June 2026 may run without a password. See [connecting](/valkey/overview#connecting).
+
+## Don't use Valkey as a job queue
+
+By default, Valkey removes the least recently used keys when its memory is full (`maxmemory-policy: allkeys-lru`), so jobs in a queue can disappear.
+For jobs and messages, use a [message queue](/agents/choose-queue).
+If you must keep queue data in Valkey, set `maxmemory-policy` to `noeviction` and leave room for growth, as described in [tunable parameters](/valkey/overview#tunable-parameters).
+
+
+----------------------------------------
+
+# Agents > Choose Database
+
+Source: https://docs.zerops.io/agents/choose-database.md
+
+
+Use PostgreSQL unless the application needs MySQL compatibility, then use MariaDB. For analytical queries over large data, use ClickHouse.
+
+## Which database
+
+| Need | Service | Why |
+|---|---|---|
+| Most applications | [PostgreSQL](/postgresql/overview) | Connection pooling with pgBouncer, read replicas in HA mode, and scaling profiles tuned for the workload |
+| MySQL compatibility | [MariaDB](/mariadb/overview) | HA mode with MaxScale as the proxy |
+| Analytics over large data | [ClickHouse](/clickhouse/overview) | Columnar storage |
+| Analytics over large data | [ClickHouse](/clickhouse/overview) | Columnar storage |
+
+## Decide before you create the service
+
+**High availability.** The service type says whether the database runs as a cluster. `postgresql:ha@18` creates a highly available cluster, and `postgresql:single@18` creates one container.
+MariaDB and ClickHouse use the same form, for example `mariadb:single@10.6`.
+You can't switch between the two later. To move a database to HA, create a new service and move the data.
+A type without the variant, such as `postgresql@18`, creates the HA variant, so always write the variant.
+
+**Scaling profile (PostgreSQL only).** The `profile` field sets the autoscaling limits and the PostgreSQL configuration for the workload.
+
+- For development, use `oltp-hobby` on a single node. It's the cheapest profile, and HA clusters don't offer it.
+- For production, start with `oltp-staging`. Move to `oltp-production`, or `oltp-enterprise` on an HA cluster, when the load needs it.
+- If you leave `profile` out, a single node gets `oltp-staging` and an HA cluster gets `oltp-production`.
+
+See [scaling profiles](/postgresql/how-to/scale#scaling-profiles) for the profiles for analytics and write-heavy workloads.
+The [import schema](/agents/overview#check-types-versions-and-profiles) lists the profiles that each type accepts today.
+MariaDB and ClickHouse have no profiles. Set their limits with `verticalAutoscaling` in the [import YAML](/references/import).
+
+```yaml
+services:
+  - hostname: db
+    type: postgresql:single@18
+    profile: oltp-hobby
+```
+
+## Connect
+
+- Reference the generated variables of the database in your application, for example `DATABASE_URL: ${db_connectionString}` in `run.envVariables` of your `zerops.yaml`. See [environment variables](/features/env-variables#referencing-variables).
+- The connection strings of PostgreSQL and MariaDB don't name a database. If your client needs one, append it, for example `${db_connectionString}/${db_dbName}`.
+- In an HA cluster of ClickHouse, create databases with the `Replicated` engine `ON CLUSTER`, and tables with a `Replicated*MergeTree` engine. See [ClickHouse](/clickhouse/overview).
+
+Details are on the connection pages of [PostgreSQL](/postgresql/how-to/connect) and [MariaDB](/mariadb/how-to/connect).
+
+
+----------------------------------------
+
+# Agents > Choose Queue
+
+Source: https://docs.zerops.io/agents/choose-queue.md
+
+
+Use NATS for most messaging and background jobs. Use Kafka when you need an event log that keeps every message and can replay it.
+
+## Which queue
+
+| Need | Service | Why |
+|---|---|---|
+| Messaging and background jobs | [NATS](/nats/overview) | Simple to connect, JetStream for durable streams |
+| Lightweight publish and subscribe | NATS without JetStream | Low overhead, messages aren't stored |
+| Event streaming, event sourcing, audit logs | [Kafka](/kafka/overview) | Topics keep messages forever by default, ordered within a partition |
+| Event streaming, event sourcing, audit logs | [Kafka](/kafka/overview) | Topics keep messages forever by default, ordered within a partition |
+
+Valkey isn't a good queue. See [Choose a Cache](/agents/choose-cache#dont-use-valkey-as-a-job-queue).
+
+## NATS
+
+- Clients connect with the user `zerops` and a generated password. See [NATS](/nats/overview).
+- JetStream is on by default (`JET_STREAM_ENABLED`). It stores messages, so consumers can acknowledge them and get them again after a failure.
+- The maximum message size is 8 MB by default. Raise it with `MAX_PAYLOAD`, up to 64 MB.
+
+## Kafka
+
+- Clients authenticate with SASL PLAIN and generated credentials. See [Kafka](/kafka/overview).
+- Topics keep messages forever by default. Set a retention period on topics that don't need the whole history.
+- A single-node service keeps one copy of each topic. The HA variant keeps three copies on different brokers.
+
+
+----------------------------------------
+
+# Agents > Choose Runtime Base
+
+Source: https://docs.zerops.io/agents/choose-runtime-base.md
+
+
+Use Alpine for most applications, Ubuntu when a dependency needs glibc, and Docker only for a prebuilt image. Always write the OS in the base, such as `alpine/nodejs@22`.
+
+## Which base
+
+| Need | Base | Why |
+|---|---|---|
+| Most applications | Alpine, for example `alpine/nodejs@22` | Small and fast to start |
+| A dependency that needs glibc | Ubuntu, for example `ubuntu/python@3.12` | Go with CGO that links a library built for glibc, Python packages with C extensions built for glibc, and other binaries that don't run on musl |
+| Deno | `ubuntu/deno@2.0` | Deno has no Alpine image |
+| A prebuilt container image | [Docker](/docker/overview) | Runs your image in a virtual machine |
+| A prebuilt container image | [Docker](/docker/overview) | Runs your image in a virtual machine |
+
+Installing a package isn't by itself a reason for Ubuntu. Both systems install packages in `prepareCommands`, with `sudo apk add` on Alpine and `sudo apt-get install` on Ubuntu.
+The [import schema](/agents/overview#check-types-versions-and-profiles) lists the current versions of every base.
+
+## Write the OS in the base
+
+The operating system is part of the base, both in the `type` of the [import YAML](/references/import) and in `build.base` and `run.base` of your [`zerops.yaml`](/zerops-yaml/specification#os-).
+
+```yaml
+# import YAML
+services:
+  - hostname: app
+    type: alpine/nodejs@22
+```
+
+```yaml
+# zerops.yaml
+zerops:
+  - setup: app
+    build:
+      base: alpine/nodejs@22
+    run:
+      base: alpine/nodejs@22
+```
+
+A base without the OS means Alpine, or Ubuntu for a runtime or a version that has no Alpine image, such as Deno.
+Every deploy sets the service's base to the `run.base` of the deployed `zerops.yaml`, so write the same OS in both files.
+
+## Docker services
+
+Use a Docker service only when the application has to run from a prebuilt image. A Docker service differs from the other runtimes:
+
+- It runs in a virtual machine, not in a container, so it starts slower.
+- Its resources are fixed. It doesn't scale automatically, and its disk can only grow.
+- Run your containers with `--network=host` and `--rm`.
+- Use a specific image tag. A new `:latest` image isn't pulled again on later deploys.
+
+See [Docker](/docker/overview) for the details.
+
+
+----------------------------------------
+
+# Agents > Choose Search
+
+Source: https://docs.zerops.io/agents/choose-search.md
+
+
+Search over data in PostgreSQL may need no extra service. Otherwise use Meilisearch for full-text search, Elasticsearch for complex queries, Typesense for search as you type and Qdrant for vectors.
+
+## Which search engine
+
+| Need | Service | Why |
+|---|---|---|
+| Simple search over data that is already in PostgreSQL | [PostgreSQL](/postgresql/overview) | Full-text search with the text search dictionaries that Zerops ships, and vector search with the pgvector extension. No extra service to run and keep in sync. |
+| Simple full-text search | [Meilisearch](/meilisearch/overview) | Quick to set up, tolerates typos, has a key that is safe for the frontend. Single node only. |
+| Complex queries, full-text search with HA | [Elasticsearch](/elasticsearch/overview) | Clusters, plugins, a rich query language |
+| Search as you type with HA | [Typesense](/typesense/overview) | Fast, tolerates typos, a cluster in HA mode |
+| Vector and AI similarity search | [Qdrant](/qdrant/overview) | HTTP and gRPC APIs. Reachable only from inside the project. |
+| Vector and AI similarity search | [Qdrant](/qdrant/overview) | HTTP and gRPC APIs. Reachable only from inside the project. |
+
+## Good to know
+
+- **PostgreSQL** needs the superuser to install pgvector with `CREATE EXTENSION vector;`. See [extensions](/postgresql/how-to/manage#extensions), which also lists the dictionary files.
+- **Meilisearch** has no HA variant. Give the frontend the `defaultSearchKey`, and keep `masterKey` and `defaultAdminKey` on the backend.
+- **Elasticsearch** installs plugins from the `PLUGINS` variable, and sizes its JVM heap with `HEAP_PERCENT` (50 % of RAM by default).
+- **Typesense** generates its `apiKey`. You can't set your own value, but you can [rotate it](/typesense/overview#rotating-secrets).
+- **Qdrant** has no public access. Use `apiKey` for full access and `readOnlyApiKey` for search only.
+
+
+----------------------------------------
+
+# Agents > Overview
+
+Source: https://docs.zerops.io/agents/overview.md
+
+
+This section is for AI agents that create, deploy and run applications on Zerops, and for the people who instruct them.
+
+## Read the docs
+
+- [`llms.txt`](https://docs.zerops.io/llms.txt) lists every page with its address.
+- Add `.md` to the address of any page to get it as markdown, for example `https://docs.zerops.io/features/env-variables.md`.
+- [`llms-full.txt`](https://docs.zerops.io/llms-full.txt) holds all pages in one file. Each page starts with its title and a `Source:` line with its address.
+  `llms-full.txt.sha256` holds the SHA-256 hash of that file, so you can check whether your copy is current without downloading it again.
+- [`llms-small.txt`](https://docs.zerops.io/llms-small.txt) is the same without the reference pages, such as the API, CLI, import YAML and networking, and without the company, billing and help pages.
+
+## Change a project
+
+- [ZCP](/zcp/overview) gives an agent the tools to set up services, deploy, read logs and verify an application, through MCP.
+- [zCLI](/references/cli) and the [API](/references/api) cover everything else.
+- The [import YAML](/references/import) creates projects and services. The [`zerops.yaml`](/zerops-yaml/specification) of a repository says how Zerops builds, deploys and runs it.
+
+## Check types, versions and profiles {#check-types-versions-and-profiles}
+
+Zerops publishes JSON schemas of both YAML files. Validate your YAML against them before you import or deploy:
+
+- Import YAML: `https://api.app-prg1.zerops.io/api/rest/public/settings/import-project-yml-json-schema.json`
+- `zerops.yaml`: `https://api.app-prg1.zerops.io/api/rest/public/settings/zerops-yml-json-schema.json`
+
+The import schema lists every service type with its versions and variants, and the profiles that each type accepts with a description of when to pick each one.
+Zerops adds versions and profiles over time, so trust the schemas over the lists on these pages.
+The schema lists only the full form of each type. A type without the OS or the variant, such as `nodejs@22`, fails the validation even though Zerops accepts it.
+
+To see the resources that a profile sets, read the settings of the service type, for example:
+
+```
+GET https://api.app-prg1.zerops.io/api/rest/public/client/{clientId}/settings/stack-type/postgresql
+```
+
+The request needs a [token](/references/api#authentication). `GET /api/rest/public/user/info` returns your client ID in `clientUserList[].clientId`.
+Each version in `serviceStackTypeVersionList` has its profiles in `config.autoscalingProfiles`, with a description and the resources they set.
+The response can be large. For PostgreSQL, it is about 90 kB.
+
+## Choose services
+
+- [Choose a database](/agents/choose-database)
+- [Choose a cache](/agents/choose-cache)
+- [Choose a message queue](/agents/choose-queue)
+- [Choose a search engine](/agents/choose-search)
+- [Choose a runtime base](/agents/choose-runtime-base)
+- [Production checklist](/agents/production-checklist)
+
+## Mistakes that agents make often
+
+- **Leaving out the variant of a managed service.** `postgresql@18` creates an HA cluster. Write `postgresql:single@18` or `postgresql:ha@18`. You can't change it after the service is created.
+- **Leaving out the OS of a runtime.** A bare `nodejs@22` means Alpine. A bare `deno@2.0` means Ubuntu, because Deno has no Alpine image. Write the OS, such as `alpine/nodejs@22`, so that the YAML says which one you get. See [Choose a runtime base](/agents/choose-runtime-base#write-the-os-in-the-base).
+- **Shortening a version.** Write the version as the [import schema](#check-types-versions-and-profiles) lists it, for example `valkey:single@8.1`, not `valkey:single@8`.
+- **Referencing a variable with its own name.** `APP_KEY: ${APP_KEY}` gives the literal text `${APP_KEY}`. Project variables are available in every service without a reference. See [environment variables](/features/env-variables#referencing-variables).
+- **Listening on `localhost`.** Other services and the balancer can't reach the application then. See [listen on all interfaces](/references/networking/internal-access#listen-on-all-interfaces).
+- **Keeping files on the container disk.** Every deploy replaces the containers. See [container filesystem is volatile](/storage/overview#container-filesystem-is-volatile).
+- **Expecting a database name in the connection string.** The connection strings of PostgreSQL and MariaDB end with the port. Append `/${db_dbName}` if the client needs a database.
+- **Configuring an S3 client like AWS.** Object Storage needs path-style addressing and the region `us-east-1`. See [configure an S3 client](/object-storage/how-to/access#configure-an-s3-client).
+
+## Verify a deployed web service
+
+A finished deploy doesn't prove that the application works.
+
+1. Check that the build and the deploy finished, in the GUI, with zCLI or with ZCP.
+2. Read the [runtime log](/references/logging) for errors after the start.
+3. Request the public address of the service, its subdomain or domain, and check the status code and the body. A `502 Bad Gateway` has its own [checklist](/help/troubleshooting#502-bad-gateway).
+4. For a page that renders in the browser, check that it shows real content, not an empty shell or an error page.
+5. For a service without public access, connect to the project with `zcli vpn up <project-id>` (see [VPN](/references/networking/vpn)). Then request `http://<hostname>.zerops:<port>/` from your machine.
+   To run commands inside a container, connect with `ssh <hostname>` over the VPN (see [SSH](/references/networking/ssh)).
+
+
+----------------------------------------
+
+# Agents > Production Checklist
+
+Source: https://docs.zerops.io/agents/production-checklist.md
+
+
+Before production, run databases in HA mode, give runtime services at least two containers, keep files and sessions off the container disk, and replace development tools.
+
+## Plan these before you create the services
+
+Some choices are fixed when a service is created. Changing them later means a new service and moving the data.
+
+- **HA mode of databases, caches, search engines and message queues.** Write the `:ha` variant in the type, for example `postgresql:ha@18`. See the decision pages for [databases](/agents/choose-database), [caches](/agents/choose-cache), [message queues](/agents/choose-queue) and [search engines](/agents/choose-search).
+- **Separate projects for development, staging and production.** They keep the data and the variables of each stage apart.
+- **The project core.** The [Serious core](/features/infrastructure#serious-core) keeps the project reachable during platform maintenance. With the Lightweight core, the whole project is unreachable while the server of its core is in maintenance.
+
+A project is highly available only when it meets all the [conditions for high availability](/help/maintenance#high-availability).
+
+## Runtime services
+
+| Item | Development | Production |
+|---|---|---|
+| Containers | `minContainers: 1` | `minContainers: 2` or more, and an application that can run in several containers |
+| Readiness check | Optional | A [`readinessCheck`](/zerops-yaml/specification#readinesscheck-) so a new version gets traffic only when it answers |
+| Health check | Optional | A [`healthCheck`](/zerops-yaml/specification#healthcheck-) on an endpoint that doesn't depend on other services |
+| Debug output | On | Off, so error pages don't show secrets |
+| CPU | Shared | Consider `cpuMode: DEDICATED` for steady performance. See [CPU mode](/features/scaling#cpu-mode). |
+| CPU | Shared | Consider `cpuMode: DEDICATED` for steady performance. See [CPU mode](/features/scaling#cpu-mode). |
+
+Two containers keep the service running during maintenance and when a container fails. A deploy doesn't need them, because Zerops starts the new containers before it removes the old ones, unless [`temporaryShutdown`](/zerops-yaml/specification#temporaryshutdown-) is on.
+
+When a health check keeps failing, Zerops stops sending traffic to the container after `disconnectTimeout` (1 minute by default). It restarts the container after `failureTimeout` (3 minutes by default).
+
+```yaml
+services:
+  - hostname: app
+    type: alpine/nodejs@22
+    minContainers: 2
+    maxContainers: 4
+```
+
+## Files and sessions
+
+Every deploy replaces the containers, and containers of one service don't share a disk. See [container filesystem is volatile](/storage/overview#container-filesystem-is-volatile).
+
+| What | Where |
+|---|---|
+| User uploads and media | [Object Storage](/object-storage/overview) |
+| Sessions and cache | [Valkey](/agents/choose-cache), never files on the disk |
+| Single-node stateful apps, such as SQLite | [Local Storage](/local-storage/overview) |
+| Temporary files | The container disk |
+| Temporary files | The container disk |
+
+## Development tools
+
+- **Mail catchers such as Mailpit.** Send email through a real provider. See [SMTP](/references/smtp). Keep the API key or password in a secret variable.
+- **Database tools such as Adminer.** Remove them, or turn off their public access. Reach the database over the [VPN](/references/networking/vpn) instead.
+- **Debug settings of the framework.** Turn them off, for example `APP_DEBUG: "false"` in Laravel, `DEBUG = False` in the settings of Django and `NODE_ENV: production` in Node.js.
+
+## Behind the balancer
+
+Public traffic reaches your application through the Zerops [L7 balancer](/references/networking/l7-balancer-config), which ends TLS.
+
+- Your application must listen on all interfaces. See [listen on all interfaces](/references/networking/internal-access#listen-on-all-interfaces).
+- Frameworks that build URLs or check HTTPS from the request need to trust the forwarded headers of the balancer. See [forwarded headers](/references/networking/l7-balancer-config#forwarded-headers).
+
+
+----------------------------------------
+
 # Alpine > How To > Build Pipeline
 
 Source: https://docs.zerops.io/alpine/how-to/build-pipeline.md
@@ -102,7 +455,8 @@ _REQUIRED._ Sets the base technology for the build environment.
 
 Following options are available for Alpine builds:
 
-- `alpine@3.23`, `alpine@latest`
+- `alpine@3.24`, `alpine@latest`
+- `alpine@3.23`
 - `alpine@3.22`
 - `alpine@3.21`
 - `alpine@3.20`
@@ -411,7 +765,8 @@ If you don't specify the `run.base` attribute, Zerops keeps the current Alpine v
 
 Following options are available for Alpine builds:
 
-- `alpine@3.23`, `alpine@latest`
+- `alpine@3.24`, `alpine@latest`
+- `alpine@3.23`
 - `alpine@3.22`
 - `alpine@3.21`
 - `alpine@3.20`
@@ -1126,6 +1481,7 @@ First, set up a project in Zerops GUI. Then go to the project dashboard page and
 
 Following Alpine versions are currently supported:
 
+- 3.24
 - 3.23
 - 3.22
 - 3.21
@@ -1523,7 +1879,7 @@ Here are examples of configuring custom runtime images in your `zerops.yml`:
 ```yaml
 ...
   run:
-    base: alpine@3.23
+    base: alpine@3.24
     prepareCommands:
       - sudo apk update
       - sudo apk add --no-cache imagemagick ffmpeg
@@ -16018,14 +16374,13 @@ Build custom runtime images when you need:
 
 Configure custom runtime images in your `zerops.yml` file using these fields:
 
-#### `run.os` + `run.base`
+#### `run.base`
 
-Specify the operating system and base packages for your custom runtime image:
+Specify the operating system, the runtime and its version for your custom runtime image:
 
 ```yaml
 run:
-  os: alpine # or ubuntu
-  base: nodejs@20 # specify your runtime and version
+  base: alpine/nodejs@22 # or ubuntu/nodejs@22
 ```
 
 #### `run.prepareCommands`
@@ -22266,6 +22621,21 @@ Neither action creates a new container, and both run the init and start commands
 
 So if a restart hangs or fails, try **Stop** and then **Start**.
 To run a stopped container again, use **Start**.
+
+## Public access returns 502 Bad Gateway {#502-bad-gateway}
+
+A `502 Bad Gateway` error from a subdomain or your own domain means that the balancer couldn't get an answer from any container of the service.
+Check these in order:
+
+1. **The application runs.** The [runtime log](/references/logging) shows whether the start command started the application and whether it crashed.
+2. **The application listens on all interfaces,** not only on `localhost`. See [listen on all interfaces](/references/networking/internal-access#listen-on-all-interfaces).
+3. **The port matches.** The application listens on the port that the [`ports`](/zerops-yaml/specification#ports-) of your `zerops.yaml` declare with `httpSupport: true`, and the public access points at that port.
+4. **The application is still starting.** Right after a deploy or a restart, the application may need time before it answers. A [readiness check](/zerops-yaml/specification#readinesscheck-) keeps traffic away from a container until it does.
+5. **The health check failed.** When a [health check](/zerops-yaml/specification#healthcheck-) fails, Zerops stops sending traffic to the container. When every container of the service fails it, no container is left to answer.
+
+To test the service from inside the project, connect with `zcli vpn up <project-id>` (see [VPN](/references/networking/vpn)) and run `curl http://<hostname>.zerops:<port>/` on your machine.
+In the GUI, you can run `curl http://<hostname>:<port>/` in the [web terminal](/references/networking/ssh) of another service.
+If either request works but public access doesn't, check the public access settings of the service.
 
 ## A deploy is stuck {#deploy-is-stuck}
 
@@ -31873,6 +32243,26 @@ Zerops creates following environment variables when the Object storage service i
   </tbody>
 </table>
 
+## Configure an S3 client {#configure-an-s3-client}
+
+Most S3 clients and libraries need three settings beyond the keys:
+
+- **Endpoint:** the `apiUrl` variable, for example `${storage_apiUrl}`.
+- **Path-style addressing:** turn it on, for example `forcePathStyle: true` in the AWS SDK for JavaScript or `AWS_USE_PATH_STYLE_ENDPOINT=true` in Laravel. Zerops serves buckets under the endpoint's path, not as subdomains.
+- **Region:** use `us-east-1`. Clients require a region, and Zerops accepts this one. Don't use the `region` variable for it. That variable holds the Zerops region, such as `prg1`.
+
+```yaml
+zerops:
+  - setup: app
+    run:
+      envVariables:
+        S3_ENDPOINT: ${storage_apiUrl}
+        S3_BUCKET: ${storage_bucketName}
+        S3_ACCESS_KEY_ID: ${storage_accessKeyId}
+        S3_SECRET_ACCESS_KEY: ${storage_secretAccessKey}
+        S3_REGION: us-east-1
+```
+
 
 ----------------------------------------
 
@@ -35281,13 +35671,13 @@ Find your connection details in the service detail page under **Peek access deta
     </tr>
     <tr>
       <td className="w-fit font-semibold whitespace-nowrap">Connection string (primary)</td>
-      <td className="w-fit">`postgresql://${user}:${password}@${hostname}:5432/${dbName}`</td>
+      <td className="w-fit">`postgresql://${user}:${password}@${hostname}:5432`</td>
       <td className="w-fit">Same format with TLS port</td>
       <td className="w-fit">`connectionString` / `connectionTlsString`</td>
     </tr>
     <tr>
       <td className="w-fit font-semibold whitespace-nowrap">Connection string (replicas, HA only)</td>
-      <td className="w-fit">`postgresql://${user}:${password}@${hostname}:5433/${dbName}`</td>
+      <td className="w-fit">`postgresql://${user}:${password}@${hostname}:5433`</td>
       <td className="w-fit">N/A</td>
       <td className="w-fit">`connectionStringReplicas`</td>
     </tr>
@@ -35299,6 +35689,8 @@ Find your connection details in the service detail page under **Peek access deta
     </tr>
   </tbody>
 </table>
+
+The connection strings don't name a database. If your client needs one, append it, for example `${db_connectionString}/${db_dbName}`.
 
 :::warning
 Zerops creates a system user named `zps` with full privileges for maintenance. Do not delete it, change its password, or remove its privileges, as doing so disrupts Zerops' ability to maintain the database cluster.
@@ -41753,6 +42145,7 @@ Versions listed on the same line are aliases of the same underlying version.
     <tr>
       <td className="w-fit">Alpine</td>
       <td className="w-fit">
+- `alpine@3.24`
 - `alpine@3.23`
 - `alpine@3.22`
 - `alpine@3.21`
@@ -43908,6 +44301,39 @@ http://api:3000/health
 :::note
 Do not use `https://` when communicating between runtime services in the same project. The internal communication is done over a private network and is isolated from other projects.
 :::
+
+### Listen on all interfaces {#listen-on-all-interfaces}
+
+Your application must listen on all network interfaces of its container, not only on `localhost` (`127.0.0.1` or `::1`).
+Requests from other services, from the balancer of [public access](/references/networking/public-access) and from the [VPN](/references/networking/vpn) arrive at the container's address in the private network.
+An application that listens only on `localhost` works inside its container, but nothing else can reach it. With public access, visitors then get a `502 Bad Gateway` error.
+
+Listen on both IPv4 and IPv6:
+
+- Every hostname in the project resolves to an IPv4 and an IPv6 address, so another service can connect over either of them.
+- The balancer of public HTTP traffic connects to your containers over IPv4.
+
+The address `0.0.0.0` stands for all IPv4 interfaces, and `::` for all IPv6 interfaces.
+On Linux, a server that listens on `::` accepts IPv4 connections too, unless it turns that off with the `IPV6_V6ONLY` option.
+If your server can listen on only one of them, use `0.0.0.0`. Most clients try the IPv4 address when the IPv6 address refuses the connection.
+
+| Server | How to listen on all interfaces |
+|---|---|
+| Node.js (`http`, Express) | Leave out the host, for example `app.listen(3000)`. Node.js then listens on `::`, which accepts IPv4 too. |
+| Fastify | Fastify listens only on `localhost` by default. Use `fastify.listen({ port: 3000, host: '::' })`. |
+| Vite dev server | `vite --host` |
+| Go (`net/http`) | Leave out the host, for example `http.ListenAndServe(":8080", handler)`. Go then listens on IPv4 and IPv6. |
+| Python (Gunicorn, Uvicorn) | `gunicorn --bind 0.0.0.0:8000 app:app`, `uvicorn main:app --host 0.0.0.0 --port 8000` |
+| Django development server | `python manage.py runserver 0.0.0.0:8000` |
+| Ruby on Rails (Puma) | `bundle exec puma -b tcp://0.0.0.0:3000`, or `bin/rails server -b 0.0.0.0 -p 3000` |
+| Java (Spring Boot) | Spring Boot listens on all interfaces by default. Don't set `server.address` to `localhost`. |
+| .NET (Kestrel) | `ASPNETCORE_URLS=http://+:8080`, where `+` stands for all interfaces |
+| Elixir (Phoenix) | `http: [ip: {0, 0, 0, 0, 0, 0, 0, 0}, port: 4000]` in `config/runtime.exs` |
+| PHP, Nginx and static services | Zerops configures the web server, and it listens on IPv4 and IPv6. |
+| PHP, Nginx and static services | Zerops configures the web server, and it listens on IPv4 and IPv6. |
+
+The [readiness check](/zerops-yaml/specification#readinesscheck-) and the [health check](/zerops-yaml/specification#healthcheck-) run inside the container and connect to `localhost`.
+They pass even when the application listens only on `localhost`, so a passing check doesn't prove that other services can reach the application.
 
 ### Internal Ports Configuration
 
@@ -47300,7 +47726,7 @@ zerops:
         BUNDLE_PATH: vendor/bundle
 
       # REQUIRED. Your Ruby application start command
-      start: bundle exec puma -p 8080 -b tcp://0.0.0.0
+      start: bundle exec puma -b tcp://0.0.0.0:8080
 ```
 
 The top-level element is always `zerops`.
@@ -47959,10 +48385,10 @@ zerops:
     # ==== how to run your application ====
     run:
       # REQUIRED. Your Ruby application start command
-      start: bundle exec puma -p 8080 -b tcp://0.0.0.0
+      start: bundle exec puma -b tcp://0.0.0.0:8080
 ```
 
-We recommend starting your Ruby application via `bundle exec`, so the gems vendored into `vendor/bundle` during the build are used at runtime. The `-b tcp://0.0.0.0` option makes Puma bind to all interfaces, not just localhost.
+We recommend starting your Ruby application via `bundle exec`, so the gems vendored into `vendor/bundle` during the build are used at runtime. The `-b tcp://0.0.0.0:8080` option makes Puma bind to all interfaces, not just localhost.
 
 ### health check
 
@@ -48018,7 +48444,7 @@ zerops:
     # ==== how to run your application ====
     run:
       # REQUIRED. Your Ruby application start command
-      start: bundle exec puma -p 8080 -b tcp://0.0.0.0
+      start: bundle exec puma -b tcp://0.0.0.0:8080
 
       # OPTIONAL. Define a health check with a HTTP GET request option.
       # Configures the check on http://127.0.0.1:80/status
@@ -48066,7 +48492,7 @@ zerops:
     # ==== how to run your application ====
     run:
       # REQUIRED. Your Ruby application start command
-      start: bundle exec puma -p 8080 -b tcp://0.0.0.0
+      start: bundle exec puma -b tcp://0.0.0.0:8080
 
       # OPTIONAL. Define a health check with a shell command.
       healthCheck:
@@ -54409,9 +54835,9 @@ _REQUIRED._ Sets the base technology for the build environment.
 
 Following options are available for Ubuntu builds:
 
-- `ubuntu@26.04`
+- `ubuntu@26.04`, `ubuntu@latest`
 - `ubuntu@24.04`
-- `ubuntu@22.04`, `ubuntu@latest`
+- `ubuntu@22.04`
 
 ```yaml
 zerops:
@@ -54687,9 +55113,9 @@ If you don't specify the `run.base` attribute, Zerops keeps the current Ubuntu v
 
 Following options are available for Ubuntu builds:
 
-- `ubuntu@26.04`
+- `ubuntu@26.04`, `ubuntu@latest`
 - `ubuntu@24.04`
-- `ubuntu@22.04`, `ubuntu@latest`
+- `ubuntu@22.04`
 
 ```yaml
 zerops:
@@ -61806,7 +62232,8 @@ Versions listed on the same line are aliases of the same underlying version.
       <td className="w-fit">Alpine</td>
       <td className="w-fit">`alpine`</td>
       <td colspan="2" className="w-fit">
-- `alpine@3.23`, `alpine@latest`
+- `alpine@3.24`, `alpine@latest`
+- `alpine@3.23`
 - `alpine@3.22`
 - `alpine@3.21`
 - `alpine@3.20`
@@ -61819,9 +62246,9 @@ Versions listed on the same line are aliases of the same underlying version.
       <td className="w-fit">Ubuntu</td>
       <td className="w-fit">`ubuntu`</td>
       <td colspan="2" className="w-fit">
-- `ubuntu@26.04`
+- `ubuntu@26.04`, `ubuntu@latest`
 - `ubuntu@24.04`
-- `ubuntu@22.04`, `ubuntu@latest`
+- `ubuntu@22.04`
 </td>
     </tr>
   </tbody>
