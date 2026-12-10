@@ -37,6 +37,38 @@ http://api:3000/health
 Do not use `https://` when communicating between runtime services in the same project. The internal communication is done over a private network and is isolated from other projects.
 :::
 
+### Listen on all interfaces {#listen-on-all-interfaces}
+
+Your application must listen on all network interfaces of its container, not only on `localhost` (`127.0.0.1` or `::1`).
+Requests from other services, from the balancer of [public access](/references/networking/public-access) and from the [VPN](/references/networking/vpn) arrive at the container's address in the private network.
+An application that listens only on `localhost` works inside its container, but nothing else can reach it. With public access, visitors then get a `502 Bad Gateway` error.
+
+Listen on both IPv4 and IPv6:
+
+- Every hostname in the project resolves to an IPv4 and an IPv6 address, so another service can connect over either of them.
+- The balancer of public HTTP traffic connects to your containers over IPv4.
+
+The address `0.0.0.0` stands for all IPv4 interfaces, and `::` for all IPv6 interfaces.
+On Linux, a server that listens on `::` accepts IPv4 connections too, unless it turns that off with the `IPV6_V6ONLY` option.
+If your server can listen on only one of them, use `0.0.0.0`. Most clients try the IPv4 address when the IPv6 address refuses the connection.
+
+| Server | How to listen on all interfaces |
+|---|---|
+| Node.js (`http`, Express) | Leave out the host, for example `app.listen(3000)`. Node.js then listens on `::`, which accepts IPv4 too. |
+| Fastify | Fastify listens only on `localhost` by default. Use `fastify.listen({ port: 3000, host: '::' })`. |
+| Vite dev server | `vite --host` |
+| Go (`net/http`) | Leave out the host, for example `http.ListenAndServe(":8080", handler)`. Go then listens on IPv4 and IPv6. |
+| Python (Gunicorn, Uvicorn) | `gunicorn --bind 0.0.0.0:8000 app:app`, `uvicorn main:app --host 0.0.0.0 --port 8000` |
+| Django development server | `python manage.py runserver 0.0.0.0:8000` |
+| Ruby on Rails (Puma) | `bundle exec puma -b tcp://0.0.0.0:3000`, or `bin/rails server -b 0.0.0.0 -p 3000` |
+| Java (Spring Boot) | Spring Boot listens on all interfaces by default. Don't set `server.address` to `localhost`. |
+| .NET (Kestrel) | `ASPNETCORE_URLS=http://+:8080`, where `+` stands for all interfaces |
+| Elixir (Phoenix) | `http: [ip: {0, 0, 0, 0, 0, 0, 0, 0}, port: 4000]` in `config/runtime.exs` |
+| PHP, Nginx and static services | Zerops configures the web server, and it listens on IPv4 and IPv6. |
+
+The [readiness check](/zerops-yaml/specification#readinesscheck-) and the [health check](/zerops-yaml/specification#healthcheck-) run inside the container and connect to `localhost`.
+They pass even when the application listens only on `localhost`, so a passing check doesn't prove that other services can reach the application.
+
 ### Internal Ports Configuration
 
 Services expose internal ports for communication within the project:
