@@ -1,3 +1,4 @@
+import * as crypto from 'node:crypto'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import * as globModule from 'glob'
@@ -175,7 +176,7 @@ async function generateContent(
       content += '-'.repeat(40) + '\n\n'
     }
     
-    content += `# ${title}\n\n${cleanedContent}\n\n`
+    content += `# ${title}\n\nSource: https://docs.zerops.io/${sliceExt(file)}.md\n\n${cleanedContent}\n\n`
     content += '-'.repeat(40) + '\n\n'
   }
   
@@ -240,6 +241,10 @@ async function generateLLMDocs() {
 
   fs.writeFileSync(outputFullFile, fullContent, 'utf-8')
   console.log(`< Output '${outputFullFile}' `)
+
+  // Lets a client check whether its copy of llms-full.txt is current without downloading it.
+  const fullHash = crypto.createHash('sha256').update(fullContent, 'utf-8').digest('hex')
+  fs.writeFileSync(`${outputFullFile}.sha256`, `${fullHash}  llms-full.txt\n`, 'utf-8')
 
   const outputTinyFile = path.resolve(publicDir, 'llms-small.txt')
 
