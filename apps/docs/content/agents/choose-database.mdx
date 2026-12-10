@@ -1,0 +1,46 @@
+---
+title: Choose a Database
+description: Which managed database to use on Zerops, and the choices that you can't change after the service is created.
+---
+
+Use PostgreSQL unless the application needs MySQL compatibility, then use MariaDB. For analytical queries over large data, use ClickHouse.
+
+## Which database
+
+| Need | Service | Why |
+|---|---|---|
+| Most applications | [PostgreSQL](/postgresql/overview) | Connection pooling with pgBouncer, read replicas in HA mode, and scaling profiles tuned for the workload |
+| MySQL compatibility | [MariaDB](/mariadb/overview) | HA mode with MaxScale as the proxy |
+| Analytics over large data | [ClickHouse](/clickhouse/overview) | Columnar storage |
+
+## Decide before you create the service
+
+**High availability.** The service type says whether the database runs as a cluster. `postgresql:ha@18` creates a highly available cluster, and `postgresql:single@18` creates one container.
+MariaDB and ClickHouse use the same form, for example `mariadb:single@10.6`.
+You can't switch between the two later. To move a database to HA, create a new service and move the data.
+A type without the variant, such as `postgresql@18`, creates the HA variant, so always write the variant.
+
+**Scaling profile (PostgreSQL only).** The `profile` field sets the autoscaling limits and the PostgreSQL configuration for the workload.
+
+- For development, use `oltp-hobby` on a single node. It's the cheapest profile, and HA clusters don't offer it.
+- For production, start with `oltp-staging`. Move to `oltp-production`, or `oltp-enterprise` on an HA cluster, when the load needs it.
+- If you leave `profile` out, a single node gets `oltp-staging` and an HA cluster gets `oltp-production`.
+
+See [scaling profiles](/postgresql/how-to/scale#scaling-profiles) for the profiles for analytics and write-heavy workloads.
+The [import schema](/agents/overview#check-types-versions-and-profiles) lists the profiles that each type accepts today.
+MariaDB and ClickHouse have no profiles. Set their limits with `verticalAutoscaling` in the [import YAML](/references/import).
+
+```yaml
+services:
+  - hostname: db
+    type: postgresql:single@18
+    profile: oltp-hobby
+```
+
+## Connect
+
+- Reference the generated variables of the database in your application, for example `DATABASE_URL: ${db_connectionString}` in `run.envVariables` of your `zerops.yaml`. See [environment variables](/features/env-variables#referencing-variables).
+- The connection strings of PostgreSQL and MariaDB don't name a database. If your client needs one, append it, for example `${db_connectionString}/${db_dbName}`.
+- In an HA cluster of ClickHouse, create databases with the `Replicated` engine `ON CLUSTER`, and tables with a `Replicated*MergeTree` engine. See [ClickHouse](/clickhouse/overview).
+
+Details are on the connection pages of [PostgreSQL](/postgresql/how-to/connect) and [MariaDB](/mariadb/how-to/connect).

@@ -81,13 +81,74 @@ module.exports = {
       ],
     },
     {
-      type: 'doc',
-      id: 'features/coding-agents',
+      type: 'category',
+      link: {
+        type: 'doc',
+        id: 'features/coding-agents',
+      },
       label: 'Infrastructure for Coding Agents',
       customProps: {
         sidebar_icon: 'sparkles',
       },
       className: 'homepage-sidebar-item',
+      items: [
+        {
+          type: 'doc',
+          id: 'agents/overview',
+          label: 'Working with Zerops as an AI Agent',
+          customProps: {
+            exclude_from_doc_list: false,
+          },
+        },
+        {
+          type: 'doc',
+          id: 'agents/choose-database',
+          label: 'Choose a Database',
+          customProps: {
+            exclude_from_doc_list: false,
+          },
+        },
+        {
+          type: 'doc',
+          id: 'agents/choose-cache',
+          label: 'Choose a Cache',
+          customProps: {
+            exclude_from_doc_list: false,
+          },
+        },
+        {
+          type: 'doc',
+          id: 'agents/choose-queue',
+          label: 'Choose a Message Queue',
+          customProps: {
+            exclude_from_doc_list: false,
+          },
+        },
+        {
+          type: 'doc',
+          id: 'agents/choose-search',
+          label: 'Choose a Search Engine',
+          customProps: {
+            exclude_from_doc_list: false,
+          },
+        },
+        {
+          type: 'doc',
+          id: 'agents/choose-runtime-base',
+          label: 'Choose a Runtime Base',
+          customProps: {
+            exclude_from_doc_list: false,
+          },
+        },
+        {
+          type: 'doc',
+          id: 'agents/production-checklist',
+          label: 'Production Checklist',
+          customProps: {
+            exclude_from_doc_list: false,
+          },
+        },
+      ],
     },
     {
       type: 'category',

@@ -1,0 +1,72 @@
+---
+title: Working with Zerops as an AI Agent
+description: How an AI agent reads the Zerops docs, which tools it uses to change a project, and the configuration mistakes that agents make most often.
+---
+
+This section is for AI agents that create, deploy and run applications on Zerops, and for the people who instruct them.
+
+## Read the docs
+
+- [`llms.txt`](https://docs.zerops.io/llms.txt) lists every page with its address.
+- Add `.md` to the address of any page to get it as markdown, for example `https://docs.zerops.io/features/env-variables.md`.
+- [`llms-full.txt`](https://docs.zerops.io/llms-full.txt) holds all pages in one file. Each page starts with its title and a `Source:` line with its address.
+  `llms-full.txt.sha256` holds the SHA-256 hash of that file, so you can check whether your copy is current without downloading it again.
+- [`llms-small.txt`](https://docs.zerops.io/llms-small.txt) is the same without the reference pages, such as the API, CLI, import YAML and networking, and without the company, billing and help pages.
+
+## Change a project
+
+- [ZCP](/zcp/overview) gives an agent the tools to set up services, deploy, read logs and verify an application, through MCP.
+- [zCLI](/references/cli) and the [API](/references/api) cover everything else.
+- The [import YAML](/references/import) creates projects and services. The [`zerops.yaml`](/zerops-yaml/specification) of a repository says how Zerops builds, deploys and runs it.
+
+## Check types, versions and profiles {#check-types-versions-and-profiles}
+
+Zerops publishes JSON schemas of both YAML files. Validate your YAML against them before you import or deploy:
+
+- Import YAML: `https://api.app-prg1.zerops.io/api/rest/public/settings/import-project-yml-json-schema.json`
+- `zerops.yaml`: `https://api.app-prg1.zerops.io/api/rest/public/settings/zerops-yml-json-schema.json`
+
+The import schema lists every service type with its versions and variants, and the profiles that each type accepts with a description of when to pick each one.
+Zerops adds versions and profiles over time, so trust the schemas over the lists on these pages.
+The schema lists only the full form of each type. A type without the OS or the variant, such as `nodejs@22`, fails the validation even though Zerops accepts it.
+
+To see the resources that a profile sets, read the settings of the service type, for example:
+
+```
+GET https://api.app-prg1.zerops.io/api/rest/public/client/{clientId}/settings/stack-type/postgresql
+```
+
+The request needs a [token](/references/api#authentication). `GET /api/rest/public/user/info` returns your client ID in `clientUserList[].clientId`.
+Each version in `serviceStackTypeVersionList` has its profiles in `config.autoscalingProfiles`, with a description and the resources they set.
+The response can be large. For PostgreSQL, it is about 90 kB.
+
+## Choose services
+
+- [Choose a database](/agents/choose-database)
+- [Choose a cache](/agents/choose-cache)
+- [Choose a message queue](/agents/choose-queue)
+- [Choose a search engine](/agents/choose-search)
+- [Choose a runtime base](/agents/choose-runtime-base)
+- [Production checklist](/agents/production-checklist)
+
+## Mistakes that agents make often
+
+- **Leaving out the variant of a managed service.** `postgresql@18` creates an HA cluster. Write `postgresql:single@18` or `postgresql:ha@18`. You can't change it after the service is created.
+- **Leaving out the OS of a runtime.** A bare `nodejs@22` means Alpine. A bare `deno@2.9` means Ubuntu, because Deno 2.9 has no Alpine image. Write the OS, such as `alpine/nodejs@22`, so that the YAML says which one you get. See [Choose a runtime base](/agents/choose-runtime-base#write-the-os-in-the-base).
+- **Shortening a version.** Write the version as the [import schema](#check-types-versions-and-profiles) lists it, for example `valkey:single@8.1`, not `valkey:single@8`.
+- **Referencing a variable with its own name.** `APP_KEY: ${APP_KEY}` gives the literal text `${APP_KEY}`. Project variables are available in every service without a reference. See [environment variables](/features/env-variables#referencing-variables).
+- **Listening on `localhost`.** Other services and the balancer can't reach the application then. See [listen on all interfaces](/references/networking/internal-access#listen-on-all-interfaces).
+- **Keeping files on the container disk.** Every deploy replaces the containers. See [container filesystem is volatile](/storage/overview#container-filesystem-is-volatile).
+- **Expecting a database name in the connection string.** The connection strings of PostgreSQL and MariaDB end with the port. Append `/${db_dbName}` if the client needs a database.
+- **Configuring an S3 client like AWS.** Object Storage needs path-style addressing and the region `us-east-1`. See [configure an S3 client](/object-storage/how-to/access#configure-an-s3-client).
+
+## Verify a deployed web service
+
+A finished deploy doesn't prove that the application works.
+
+1. Check that the build and the deploy finished, in the GUI, with zCLI or with ZCP.
+2. Read the [runtime log](/references/logging) for errors after the start.
+3. Request the public address of the service, its subdomain or domain, and check the status code and the body. A `502 Bad Gateway` has its own [checklist](/help/troubleshooting#502-bad-gateway).
+4. For a page that renders in the browser, check that it shows real content, not an empty shell or an error page.
+5. For a service without public access, connect to the project with `zcli vpn up <project-id>` (see [VPN](/references/networking/vpn)). Then request `http://<hostname>.zerops:<port>/` from your machine.
+   To run commands inside a container, connect with `ssh <hostname>` over the VPN (see [SSH](/references/networking/ssh)).

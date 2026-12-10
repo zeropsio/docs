@@ -1,0 +1,53 @@
+---
+title: Choose a Runtime Base
+description: When to run an application on Alpine, on Ubuntu or in a Docker service, and how to write the base so that the operating system is the one you meant.
+---
+
+Use Alpine for most applications, Ubuntu when a dependency needs glibc, and Docker only for a prebuilt image. Always write the OS in the base, such as `alpine/nodejs@22`.
+
+## Which base
+
+| Need | Base | Why |
+|---|---|---|
+| Most applications | Alpine, for example `alpine/nodejs@22` | Small and fast to start |
+| A dependency that needs glibc | Ubuntu, for example `ubuntu/python@3.12` | Go with CGO that links a library built for glibc, Python packages with C extensions built for glibc, and other binaries that don't run on musl |
+| Deno | `ubuntu/deno@2.9`, or `alpine/deno@2.7` | Deno 2.9 has no Alpine image yet. Alpine offers 2.7. |
+| A prebuilt container image | [Docker](/docker/overview) | Runs your image in a virtual machine |
+
+Installing a package isn't by itself a reason for Ubuntu. Both systems install packages in `prepareCommands`, with `sudo apk add` on Alpine and `sudo apt-get install` on Ubuntu.
+The [import schema](/agents/overview#check-types-versions-and-profiles) lists the current versions of every base.
+
+## Write the OS in the base
+
+The operating system is part of the base, both in the `type` of the [import YAML](/references/import) and in `build.base` and `run.base` of your [`zerops.yaml`](/zerops-yaml/specification#os-).
+
+```yaml
+# import YAML
+services:
+  - hostname: app
+    type: alpine/nodejs@22
+```
+
+```yaml
+# zerops.yaml
+zerops:
+  - setup: app
+    build:
+      base: alpine/nodejs@22
+    run:
+      base: alpine/nodejs@22
+```
+
+A base without the OS means Alpine, or Ubuntu for a runtime or a version that has no Alpine image, such as Deno 2.9.
+Every deploy sets the service's base to the `run.base` of the deployed `zerops.yaml`, so write the same OS in both files.
+
+## Docker services
+
+Use a Docker service only when the application has to run from a prebuilt image. A Docker service differs from the other runtimes:
+
+- It runs in a virtual machine, not in a container, so it starts slower.
+- Its resources are fixed. It doesn't scale automatically, and its disk can only grow.
+- Run your containers with `--network=host` and `--rm`.
+- Use a specific image tag. A new `:latest` image isn't pulled again on later deploys.
+
+See [Docker](/docker/overview) for the details.

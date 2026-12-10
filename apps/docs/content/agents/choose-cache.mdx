@@ -1,0 +1,34 @@
+---
+title: Choose a Cache
+description: How to set up Valkey, the cache and session store on Zerops, and what not to use it for.
+---
+
+Use Valkey for caching and sessions. It works with Redis clients and libraries.
+
+## Set up Valkey
+
+**High availability.** Write the variant in the type. `valkey:single@8.1` creates one container, and `valkey:ha@8.1` creates a highly available setup. You can't switch between the two later.
+A type without the variant creates the HA variant.
+
+**Version.** Write the version exactly as the [import schema](/agents/overview#check-types-versions-and-profiles) lists it, for example `valkey:single@8.1`, not `valkey:single@8`.
+
+**Scaling profile.** The `profile` field is `hobby`, `staging` or `production`. Use `hobby` for development, because it's the cheapest. Use `staging` for production, and move to `production` when the load needs it.
+If you leave `profile` out, the service gets `staging`. The [import schema](/agents/overview#check-types-versions-and-profiles) lists the profiles that Valkey accepts today.
+
+```yaml
+services:
+  - hostname: cache
+    type: valkey:single@8.1
+    profile: hobby
+```
+
+## Connect
+
+Valkey requires a password. Use `${cache_connectionString}`, which already contains the password, or pass `${cache_password}` to your client. The username is always `default`.
+Valkey services created before June 2026 may run without a password. See [connecting](/valkey/overview#connecting).
+
+## Don't use Valkey as a job queue
+
+By default, Valkey removes the least recently used keys when its memory is full (`maxmemory-policy: allkeys-lru`), so jobs in a queue can disappear.
+For jobs and messages, use a [message queue](/agents/choose-queue).
+If you must keep queue data in Valkey, set `maxmemory-policy` to `noeviction` and leave room for growth, as described in [tunable parameters](/valkey/overview#tunable-parameters).
