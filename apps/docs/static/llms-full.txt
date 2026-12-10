@@ -135,7 +135,7 @@ Use Alpine for most applications, Ubuntu when a dependency needs glibc, and Dock
 |---|---|---|
 | Most applications | Alpine, for example `alpine/nodejs@22` | Small and fast to start |
 | A dependency that needs glibc | Ubuntu, for example `ubuntu/python@3.12` | Go with CGO that links a library built for glibc, Python packages with C extensions built for glibc, and other binaries that don't run on musl |
-| Deno | `ubuntu/deno@2.0` | Deno has no Alpine image |
+| Deno | `ubuntu/deno@2.9`, or `alpine/deno@2.7` | Deno 2.9 has no Alpine image yet. Alpine offers 2.7. |
 | A prebuilt container image | [Docker](/docker/overview) | Runs your image in a virtual machine |
 | A prebuilt container image | [Docker](/docker/overview) | Runs your image in a virtual machine |
 
@@ -163,7 +163,7 @@ zerops:
       base: alpine/nodejs@22
 ```
 
-A base without the OS means Alpine, or Ubuntu for a runtime or a version that has no Alpine image, such as Deno.
+A base without the OS means Alpine, or Ubuntu for a runtime or a version that has no Alpine image, such as Deno 2.9.
 Every deploy sets the service's base to the `run.base` of the deployed `zerops.yaml`, so write the same OS in both files.
 
 ## Docker services
@@ -263,7 +263,7 @@ The response can be large. For PostgreSQL, it is about 90 kB.
 ## Mistakes that agents make often
 
 - **Leaving out the variant of a managed service.** `postgresql@18` creates an HA cluster. Write `postgresql:single@18` or `postgresql:ha@18`. You can't change it after the service is created.
-- **Leaving out the OS of a runtime.** A bare `nodejs@22` means Alpine. A bare `deno@2.0` means Ubuntu, because Deno has no Alpine image. Write the OS, such as `alpine/nodejs@22`, so that the YAML says which one you get. See [Choose a runtime base](/agents/choose-runtime-base#write-the-os-in-the-base).
+- **Leaving out the OS of a runtime.** A bare `nodejs@22` means Alpine. A bare `deno@2.9` means Ubuntu, because Deno 2.9 has no Alpine image. Write the OS, such as `alpine/nodejs@22`, so that the YAML says which one you get. See [Choose a runtime base](/agents/choose-runtime-base#write-the-os-in-the-base).
 - **Shortening a version.** Write the version as the [import schema](#check-types-versions-and-profiles) lists it, for example `valkey:single@8.1`, not `valkey:single@8`.
 - **Referencing a variable with its own name.** `APP_KEY: ${APP_KEY}` gives the literal text `${APP_KEY}`. Project variables are available in every service without a reference. See [environment variables](/features/env-variables#referencing-variables).
 - **Listening on `localhost`.** Other services and the balancer can't reach the application then. See [listen on all interfaces](/references/networking/internal-access#listen-on-all-interfaces).
@@ -5987,8 +5987,8 @@ _REQUIRED._ Sets the base technology for the build environment.
 
 Following options are available for Deno builds:
 
-- `deno@2.0`, `deno@2`, `deno@latest`
-- `deno@1.45`, `deno@1`
+- `deno@2.9 (Ubuntu only)`, `deno@2`, `deno@latest`
+- `deno@2.7 (Alpine only)`
 
 ```yaml
 zerops:
@@ -6036,17 +6036,21 @@ Modifying the base technology will invalidate your build cache. See our [Build C
 
 ### os
 
-Deno runs on Ubuntu only. Leave out `os`, and Zerops uses Ubuntu.
+Deno 2.9 runs on Ubuntu, and Deno 2.7 on Alpine. Write the OS in the base, for example `ubuntu/deno@2.9` or `alpine/deno@2.7`.
 
 We are currently using following os version:
 
 <ul>
-
+  <li>Alpine Linux</li>
   <li>Ubuntu</li>
 </ul>
 
 :::caution
 The os version is fixed and cannot be customized.
+:::
+
+:::note
+Changing the OS setting will invalidate your build cache. See our [Build Cache Documentation](/features/build-cache) for details about cache behavior.
 :::
 
 ### prepareCommands
@@ -6312,8 +6316,8 @@ If you don't specify the `run.base` attribute, Zerops keeps the current Deno ver
 
 Following options are available for Deno builds:
 
-- `2.0`
-- `1.45`
+- `2.9`
+- `2.7`
 
 ```yaml
 zerops:
@@ -6369,12 +6373,12 @@ To customize your build environment use the `prepareCommands` attribute.
 
 ### os
 
-Deno runs on Ubuntu only. Leave out `os`, and Zerops uses Ubuntu.
+Deno 2.9 runs on Ubuntu, and Deno 2.7 on Alpine. Write the OS in the base, for example `ubuntu/deno@2.9` or `alpine/deno@2.7`.
 
 We are currently using following os version:
 
 <ul>
-
+  <li>Alpine Linux</li>
   <li>Ubuntu</li>
 </ul>
 
@@ -7052,8 +7056,8 @@ First, set up a project in the Zerops GUI. Then go to the project dashboard page
 
 Zerops supports the following Deno versions:
 
-- 2.0
-- 1.45
+- 2.9
+- 2.7
 
 :::info
 You can easily [upgrade](/deno/how-to/upgrade) the major version at any time later.
@@ -7464,7 +7468,7 @@ Here are Deno-specific examples of configuring custom runtime images in your `ze
 
 ```yaml
 run:
-  base: deno@2.0
+  base: deno@2.9 (Ubuntu only)
   prepareCommands:
     - sudo apt-get update
     - sudo apt-get install -y imagemagick
@@ -36903,7 +36907,7 @@ _REQUIRED._ Sets the base technology for the build environment.
 
 Following options are available for Python builds:
 
-- `python@3.14 (Ubuntu only)`, `python@latest`
+- `python@3.14`, `python@latest`
 - `python@3.12`
 - `python@3.11`
 
@@ -37193,7 +37197,7 @@ If you don't specify the `run.base` attribute, Zerops keeps the current Python v
 
 Following options are available for Python builds:
 
-- `python@3.14 (Ubuntu only)`, `python@latest`
+- `python@3.14`, `python@latest`
 - `python@3.12`
 - `python@3.11`
 
@@ -38354,7 +38358,7 @@ Here are Python-specific examples of configuring custom runtime images in your `
 ```yaml
 run:
   os: ubuntu
-  base: python@3.14 (Ubuntu only)
+  base: python@3.14
   prepareCommands:
     - sudo apt-get update
     - sudo apt-get install -y some-package
@@ -42202,8 +42206,8 @@ Versions listed on the same line are aliases of the same underlying version.
     <tr>
       <td className="w-fit">Deno</td>
       <td className="w-fit">
-- `deno@2.0`, `deno@2`, `deno@latest`
-- `deno@1.45`, `deno@1`
+- `deno@2.9 (Ubuntu only)`, `deno@2`, `deno@latest`
+- `deno@2.7 (Alpine only)`
 </td>
     </tr>
     <tr>
@@ -42271,7 +42275,7 @@ Versions listed on the same line are aliases of the same underlying version.
     <tr>
       <td className="w-fit">Python</td>
       <td className="w-fit">
-- `python@3.14 (Ubuntu only)`
+- `python@3.14`
 - `python@3.12`
 - `python@3.11`
 </td>
@@ -62054,10 +62058,10 @@ Versions listed on the same line are aliases of the same underlying version.
     </tr>
     <tr>
      <td className="w-fit">Deno</td>
-     <td className="w-fit">`ubuntu`</td>
+     <td className="w-fit">`ubuntu` / `alpine`</td>
      <td colspan="2" className="w-fit">
-- `deno@2.0`, `deno@2`, `deno@latest`
-- `deno@1.45`, `deno@1`
+- `deno@2.9 (Ubuntu only)`, `deno@2`, `deno@latest`
+- `deno@2.7 (Alpine only)`
 </td>
     </tr>
     <tr>
@@ -62114,7 +62118,7 @@ Versions listed on the same line are aliases of the same underlying version.
       <td className="w-fit">Python</td>
       <td className="w-fit">`ubuntu` / `alpine`</td>
       <td colspan="2" className="w-fit">
-- `python@3.14 (Ubuntu only)`, `python@latest`
+- `python@3.14`, `python@latest`
 - `python@3.12`
 - `python@3.11`
 </td>
