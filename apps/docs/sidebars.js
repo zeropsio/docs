@@ -14,11 +14,6 @@
  * - To add a coming soon link (with a badge), add in customProps sidebar_is_soon: true
  */
 
-const betaBadge = {
-  variant: 'orange',
-  children: 'BETA',
-};
-
 /** @type {import('@docusaurus/plugin-content-docs').SidebarsConfig} */
 module.exports = {
   homepage: [
@@ -463,7 +458,6 @@ module.exports = {
           label: 'Box Workspace',
           customProps: {
             sidebar_icon: 'zerops-box',
-            sidebar_badge: betaBadge,
           },
           className: 'homepage-sidebar-item  service-sidebar-item',
         },
@@ -2512,7 +2506,6 @@ module.exports = {
       customProps: {
         sidebar_is_title: true,
         sidebar_icon: 'zerops-box',
-        sidebar_badge: betaBadge,
       },
     },
     {
