@@ -71,7 +71,7 @@ export const runBase = `zerops:
     # ==== how to run your application ====
     run:
       # OPTIONAL. Sets the base technology for the runtime environment:
-      base: {{baseImage}}
+      base: {{runBaseImage}}
       ...`;
 
 export const runInstall = `zerops:
@@ -86,7 +86,7 @@ export const runInstall = `zerops:
     # ==== how to run your application ====
     run:
       # OPTIONAL. Sets the base technology for the runtime environment:
-      base: {{baseImage}}
+      base: {{runBaseImage}}
       prepareCommands:
         - sudo zsc install {{zscInstallExample}}
       ...`;
@@ -112,7 +112,7 @@ export const copyFromBuild = `zerops:
     # ==== how to build your application ====
     build:
       ...
-      addToRunPrepare: ./runtime-config.yaml
+      addToRunPrepare: {{runPrepareFile}}
 
     # ==== how to run your application ====
     run:
@@ -153,7 +153,6 @@ export const start = `zerops:
 
     # ==== how to run your application ====
     run:
-      # REQUIRED. Your {{serviceDisplay}} application start command
       start: {{startCommand}}`;
 
 export const healthCheckHttpGet = `zerops:
@@ -164,8 +163,7 @@ export const healthCheckHttpGet = `zerops:
 
     # ==== how to run your application ====
     run:
-      # REQUIRED. Your {{serviceDisplay}} application start command
-      start: {{startCommand}}
+      ...
 
       # OPTIONAL. Define a health check with a HTTP GET request option.
       # Configures the check on http://127.0.0.1:80/status
@@ -182,8 +180,7 @@ export const healthCheckExec = `zerops:
 
     # ==== how to run your application ====
     run:
-      # REQUIRED. Your {{serviceDisplay}} application start command
-      start: {{startCommand}}
+      ...
 
       # OPTIONAL. Define a health check with a shell command.
       healthCheck:
