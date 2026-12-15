@@ -3,16 +3,26 @@ title: Understanding Zerops Build Cache
 description: Speed up your CI/CD pipeline with Zerops build cache - learn configuration, invalidation triggers, and optimization techniques for faster builds.
 ---
 
-> Zerops implements a sophisticated two-layer caching strategy that optimizes build times while maintaining complete control over the build environment. This documentation explores the architecture, configuration patterns, and practical implementation of the build cache system.
+The build cache keeps parts of a build for the next one, so that your build commands don't download or compile everything again.
 
 ## Architecture Overview
 
-The build cache operates through two distinct layers:
+Two things can survive a build:
 
-1. **Base Layer**: Comprises the OS, installed dependencies, and prepare commands
-2. **Build Layer**: Contains the state after executing build commands
+1. **The build container**: the OS, the result of `build.prepareCommands`, and everything that your build commands wrote outside `/build/source`, such as global package caches.
+2. **Files from `/build/source`**: only the paths that you list in `build.cache`. Zerops removes the rest of `/build/source` after every build.
 
-The layers work together to create an efficient and predictable build environment, though they are currently coupled in their cache invalidation behavior (invalidating one layer affects the other).
+What Zerops keeps depends on `build.cache` and on whether the build has `prepareCommands`:
+
+| `build.cache` | Build container | Files in `/build/source` |
+|---|---|---|
+| A path or a list of paths | Kept | Only the listed paths are kept |
+| `true` | Kept | Removed |
+| `false` or not set, with `build.prepareCommands` | Kept | Removed |
+| `false` or not set, without `build.prepareCommands` | Deleted | Removed |
+
+While Zerops keeps the build container, it doesn't run `build.prepareCommands` again.
+When the cache is [invalidated](#cache-invalidation-reference), both the container and the cached paths are lost.
 
 ### Cache Implementation
 
@@ -46,25 +56,17 @@ These parameters trigger cache invalidation when modified:
 
 ## Cache Configuration Patterns
 
-### Pattern 1: System-Wide Cache Control
+### Pattern 1: Keep the build container
+
 ```yaml
 build:
-  cache: true   # Cache everything
-  # OR
-  cache: false  # Intended to disable all caching
+  cache: true
 ```
 
-The boolean values provide system-wide cache control:
+`cache: true` keeps everything outside `/build/source`. Use it for tools that store their packages globally, such as the module cache of Go.
+It doesn't keep anything inside `/build/source`, so it doesn't cache `node_modules` or `vendor`. List those [as paths](#pattern-2-path-specific-caching).
 
-`cache: true`:
-- Preserves the entire build container state
-- Maintains system-level package installations
-- Ideal for globally installed packages (Python/PHP packages, Go modules)
-
-`cache: false`:
-- Intended to disable all caching
-- Currently, due to layer coupling, only files within `/build/source` are not cached
-- Everything outside `/build/source` remains cached (see [Common Pitfalls: Layer Coupling](#current-pitfalls))
+`cache: false` is the same as leaving `cache` out. It doesn't turn the cache off when the build has `prepareCommands`, see [current pitfalls](#current-pitfalls).
 
 ### Pattern 2: Path-Specific Caching
 ```yaml
@@ -80,11 +82,13 @@ build:
     - .build
 ```
 
+Listed paths are kept in addition to the build container, so everything outside `/build/source` is cached as well.
+
 Execution flow:
 1. Source code extraction to `/build/source`
-2. Build command execution
-3. Specified path preservation in `/build/cache`
-4. Cached content restoration (no-clobber mode - source files take precedence)
+2. Cached content restoration from the previous build (no-clobber mode - source files take precedence)
+3. Build command execution
+4. Specified path preservation in `/build/cache`
 
 :::tip
 Ideal for non-versioned dependencies in your working directory (e.g., `node_modules`, `vendor`, `.venv`).
@@ -137,7 +141,7 @@ All patterns resolve relative to `/build/source`. Path variations like `./node_m
 4. **Cache Preservation Phase**
    - Specific cache files movement outside `/build/source`
    - `/build/source` directory cleanup
-   - Container termination
+   - Build container is stopped and kept, or deleted when [nothing is cached](#architecture-overview)
 
 ## Cache Invalidation Reference
 
@@ -170,7 +174,7 @@ To clear the runtime prepare cache, follow the steps in [manual cache invalidati
 
 The current implementation has some important characteristics:
 
-1. **Layer Coupling**
+1. **`cache: false` with `prepareCommands`**
    ```yaml
    build:
      base: alpine/go@1
@@ -181,7 +185,8 @@ The current implementation has some important characteristics:
        - go build -o app main.go
      cache: false
    ```
-   Even with `cache: false`, Go modules outside `/build/source` remain cached.
+   Zerops keeps the build container because of the `prepareCommands`, so the Go modules outside `/build/source` stay cached even with `cache: false`.
+   For a build without any cache, [clear the build cache](#cache-invalidation-reference) first.
 
 2. **Cascade Invalidation**
    ```yaml
@@ -196,7 +201,7 @@ The current implementation has some important characteristics:
      cache:
        - node_modules
    ```
-   Modifying `prepareCommands` invalidates both layers, including cached `node_modules`.
+   Modifying `prepareCommands` invalidates the whole cache, including the cached `node_modules`.
 
 ## Real-World Implementation Examples
 
@@ -223,7 +228,7 @@ build:
   buildCommands:
     - go mod download
     - go build -o bin/app cmd/main.go
-  cache: true  # Caches entire Go modules directory
+  cache: true  # Go stores its modules outside /build/source
 ```
 
 ### PHP/Laravel Project
@@ -249,24 +254,15 @@ build:
 
 ### Cache Strategy Optimization
 
-1. **Layer Management**
+1. **Stable Prepare Commands**
    - Maintain stable `prepareCommands` to prevent cache invalidation
    - Group related prepare commands logically
 
 2. **Performance Optimization**:
    - Cache package manager lock files alongside dependency directories
-   - Use system-wide caching (`cache: true`) for languages with global package managers
+   - Use `cache: true` for languages with global package managers, and paths for dependencies in your working directory
 
 3. **Performance Tuning**
-   - Leverage system-wide caching for complex builds
    - Monitor build logs for cache operations and potential conflicts
    - Use explicit patterns for precise control
    - Don't over-optimize – the system handles large caches efficiently
-
-## Future Development
-
-Planned system enhancements include:
-- Layer independence implementation
-- Granular cache control mechanisms
-- Enhanced layer management capabilities
-- Improved cache invalidation patterns

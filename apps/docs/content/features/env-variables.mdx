@@ -343,7 +343,8 @@ ${db_password}  # Accesses the 'password' variable from the 'db' service
 
 ## Referencing Variables
 
-You can reference other variables using the `${variable_name}` syntax. This is used to reference **service-level variables**, not project variables (which runtime services already inherit automatically).
+You can reference other variables using the `${variable_name}` syntax. A service already has its own variables and the [project variables](#project-variables) without a reference.
+Use a reference to read a variable of another service, to give a value another name, or to build one value out of several.
 
 ### Within Same Service
 
@@ -382,9 +383,7 @@ Variables from other services are automatically injected into the container and 
 
 Build and runtime are two distinct environments in Zerops. Each environment can have its own set of variables, and you can use the same variable names in both environments since they are separate. Due to this separation, variables defined in one are not automatically accessible in the other.
 
-To share variables between environments, you need to use specific prefixes:
-- Use `RUNTIME_` prefix to access runtime variables during build
-- Use `BUILD_` prefix to access build variables during runtime
+In the build container, every variable of the service is available with `RUNTIME_` in front of its name. That includes the variables from `run.envVariables` and the custom and secret variables:
 
 ```yaml title="zerops.yaml"
 build:
@@ -394,6 +393,36 @@ run:
   envVariables:
     API_KEY: "12345-abcde"       # Referenced in build with RUNTIME_ prefix
 ```
+
+The name without the prefix, such as `${API_KEY}`, doesn't resolve in the build.
+A reference with the hostname of the service, such as `${app_API_KEY}`, resolves as well, but for variables from `run.envVariables` it returns the value of the version that is currently deployed, not of the one that is being built.
+
+The runtime can't read variables from `build.envVariables`. If both environments need a value, define it in `run.envVariables` and reference it in the build.
+
+### Default Values and Modifiers {#default-values-and-modifiers}
+
+A reference to a variable that doesn't exist stays in the value as literal text, for example `${LOG_LEVEL}`. To avoid that, write a default value after `:-`:
+
+```yaml
+envVariables:
+  APP_LOG_LEVEL: ${LOG_LEVEL:-info}
+```
+
+To change the referenced value, add one or more modifiers after `|`. With a default value, the modifiers come last:
+
+```yaml
+envVariables:
+  APP_REGION: ${REGION|upper}
+  APP_STAGE: ${STAGE:-development|upper}
+```
+
+| Modifier | Result |
+|---|---|
+| `upper`, `lower`, `title` | Changes the case of the value |
+| `stringify` | Escapes the value for use inside a JSON string |
+| `pipe_to_comma` | Replaces every `\|` with a comma |
+
+Zerops ignores a modifier that it doesn't know.
 
 ### Project Variables — No Reference Needed
 
