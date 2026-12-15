@@ -10,16 +10,15 @@ export const buildBase = `zerops:
       base: {{baseImage}}
       ...`;
 
-export const buildBaseArray = `zerops:
+export const buildInstall = `zerops:
   # hostname of your service
   - setup: app
     # ==== how to build your application ====
     build:
       # REQUIRED. Sets the base technology for the build environment:
-      base:
-        - {{baseImage}}
+      base: {{baseImage}}
       prepareCommands:
-        - zsc add {{zscAddExample}}
+        - sudo zsc install {{zscInstallExample}}
       ...`;
 
 export const buildPrepare = `zerops:
@@ -75,7 +74,7 @@ export const runBase = `zerops:
       base: {{baseImage}}
       ...`;
 
-export const runBaseArray = `zerops:
+export const runInstall = `zerops:
   # hostname of your service
   - setup: app
     # ==== how to build your application ====
@@ -87,10 +86,9 @@ export const runBaseArray = `zerops:
     # ==== how to run your application ====
     run:
       # OPTIONAL. Sets the base technology for the runtime environment:
-      base:
-        - {{baseImage}}
+      base: {{baseImage}}
       prepareCommands:
-        - zsc add {{zscAddExample}}
+        - sudo zsc install {{zscInstallExample}}
       ...`;
 
 export const runPrepare = `zerops:
