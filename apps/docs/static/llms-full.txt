@@ -727,21 +727,22 @@ zerops:
 
       # OPTIONAL. Customize the build environment by installing additional packages
       # or tools to the base build environment.
-      prepareCommands:
-        - sudo apk add --no-cache something
-        - curl something else
+      # prepareCommands:
+      #   - sudo apk add something
+      #   - curl something else
 
       # OPTIONAL. Build your application
       buildCommands:
-        - <your build commands>
+        - ./build.sh
 
       # REQUIRED. Select which files / folders to deploy after
       # the build has successfully finished
-      deployFiles: app
+      deployFiles:
+        - app
 
       # OPTIONAL. Which files / folders you want to cache for the next build.
       # Next builds will be faster when the cache is used.
-      cache: some_file
+      # cache: some_file
 
     # ==== how to run your application ====
     run:
@@ -752,18 +753,19 @@ zerops:
       ports:
         # port number
         - port: 8080
+          httpSupport: true
 
-      # OPTIONAL. Customize the runtime Alpine environment by installing additional
-      # dependencies to the base Alpine runtime environment.
-      prepareCommands:
-        - sudo apk add --no-cache something
-        - curl something else
+      # OPTIONAL. Customize the runtime environment by installing additional
+      # dependencies to the base runtime environment.
+      # prepareCommands:
+      #   - sudo apk add something
+      #   - curl something else
 
       # OPTIONAL. Run one or more commands each time a new runtime container
       # is started or restarted. These commands are triggered before
       # your Alpine application is started.
-      initCommands:
-       - rm -rf ./cache
+      # initCommands:
+      #  - rm -rf ./cache
 
       # OPTIONAL. Your Alpine application start command
       start: ./app
@@ -854,6 +856,10 @@ To customize your build environment use the [prepareCommands](#preparecommands) 
 Modifying the base technology will invalidate your build cache. See our [Build Cache Documentation](/features/build-cache) for more details about cache invalidation.
 :::
 
+### os
+
+_DEPRECATED._ The operating system is part of the `base` value, for example <code>alpine@3.24</code>. Do not set `os` separately.
+
 ### prepareCommands
 
 _OPTIONAL._ Customizes the build environment by installing additional dependencies or tools to the base build environment.
@@ -878,7 +884,7 @@ zerops:
       # OPTIONAL. Customize the build environment by installing additional packages
       # or tools to the base build environment.
       prepareCommands:
-        - sudo apk add --no-cache something
+        - sudo apk add something
         - curl something else
       ...
 ```
@@ -918,19 +924,19 @@ zerops:
 
       # OPTIONAL. Build your application
       buildCommands:
-        - <your build commands>
+        - ./build.sh
       ...
 ```
 
 Build commands are optional. Zerops triggers each command in the defined order in a dedicated build container, running from the `/build/source` directory.
 
+The commands depend on the technology that you build with. See the page of your technology, for example [Node.js](/nodejs/how-to/build-pipeline), [Go](/go/how-to/build-pipeline) or [Python](/python/how-to/build-pipeline).
+
 Before the build commands are triggered the build container contains:
 
 1. base environment defined by the [base](#base) attribute
-2. optional customisation of the base environment defined in the [prepareCommands](#preparecommands) attribute
+2. optional customization of the base environment defined in the [prepareCommands](#preparecommands) attribute
 3. your application code
-
-For detailed information about build commands, refer to the documentation for your specific technology (e.g., [Node.js](/nodejs/how-to/build-pipeline), [Go](/go/how-to/build-pipeline), [Python](/python/how-to/build-pipeline), etc.).
 
 #### Run build commands as a single shell instance
 
@@ -943,7 +949,7 @@ buildCommands:
     ./build.sh
 ```
 
-#### Run build commands as separate shell instances
+#### Run build commands as a separate shell instances
 
 When the following syntax is used, each command is triggered in a separate environment context. For example, each shell instance starts in the home directory again. When one command creates an environment variable, it won't be available for the next command.
 
@@ -1025,7 +1031,6 @@ deployFiles: ./path/~/to/
 :::note Example
 By default, `./src/assets/fonts` deploys to `/var/www/src/assets/fonts`, keeping the full path. Adding `~`, like `./src/assets/~fonts`, shortens it to `/var/www/fonts`
 :::
-
 #### .deployignore
 
 Add a `.deployignore` file to the root of your project to specify which files and folders Zerops should ignore during deploy. The syntax follows the same pattern format as [`.gitignore`](https://git-scm.com/docs/gitignore#_pattern_format).
@@ -1068,7 +1073,7 @@ _OPTIONAL._ Defines which files or folders will be cached for the next build.
 ```yaml
 # OPTIONAL. Which files / folders you want to cache for the next build.
 # Next builds will be faster when the cache is used.
-cache: file.txt
+cache: some_file
 ```
 
 The cache attribute helps optimize build times by preserving specified files between builds.
@@ -1110,7 +1115,7 @@ Read more about [environment variables](/alpine/how-to/env-variables) in Zerops.
 _OPTIONAL._ Sets the base technology for the runtime environment.
 If you don't specify the `run.base` attribute, Zerops keeps the current Alpine version for your runtime.
 
-Following options are available for Alpine builds:
+Following options are available for Alpine runtimes:
 
 - `alpine@3.24`, `alpine@latest`
 - `alpine@3.23`
@@ -1130,7 +1135,7 @@ zerops:
     # ==== how to run your application ====
     run:
       # OPTIONAL. Sets the base technology for the runtime environment:
-        base: alpine@3.24
+      base: alpine@3.24
       ...
 ```
 
@@ -1165,7 +1170,11 @@ zerops:
 
 See the full list of supported [run base environments](/zerops-yaml/base-list).
 
-To customise your build environment use the `prepareCommands` attribute.
+To customize your build environment use the `prepareCommands` attribute.
+
+### os
+
+_DEPRECATED._ The operating system is part of the `base` value, for example <code>alpine@3.24</code>. Do not set `os` separately.
 
 ### ports
 
@@ -1173,7 +1182,7 @@ _OPTIONAL._ Specifies one or more internal ports on which your application will 
 
 Projects in Zerops represent a group of one or more services. Services can be of different types (runtime services, databases, message brokers, object storage, etc.). All services of the same project share a **dedicated private network**. To connect to a service within the same project, just use the service hostname and its internal port.
 
-For example, to connect to an Alpine service with hostname = "app" and port = 8080 from another service of the same project, simply use `app:8080`. Read more about [how to access an Alpine service](/references/networking/internal-access#basic-service-communication).
+For example, to connect to a service with hostname = "app" and port = 8080 from another service of the same project, simply use <code>app:8080</code>. Read more about [how to access a service](/references/networking/internal-access#basic-service-communication).
 
 Each port has following attributes:
 
@@ -1202,10 +1211,11 @@ Each port has following attributes:
 
 ### prepareCommands
 
-_OPTIONAL._ Customises the Alpine runtime environment by installing additional dependencies or tools to the runtime base environment.
+_OPTIONAL._ Customizes the Alpine runtime environment by installing additional dependencies or tools to the runtime base environment.
 
 <p>
-  The base Alpine environment contains Alpine Linux, [Zerops command line tool](/references/cli) and `git` and `wget`. To install additional packages or tools add one or more prepare commands:
+  The base Alpine environment contains Alpine Linux, [Zerops command line tool](/references/cli) and `git` and `wget`. To install
+  additional packages or tools add one or more prepare commands:
 </p>
 
 ```yaml
@@ -1221,7 +1231,7 @@ zerops:
       # OPTIONAL. Customise the runtime environment by installing additional packages
       # or tools to the base Alpine runtime environment.
       prepareCommands:
-        - sudo apk add --no-cache something
+        - sudo apk add something
         - curl something else
       ...
 ```
@@ -1249,7 +1259,7 @@ Some packages or tools can take a long time to install. Therefore, Zerops caches
 
 To invalidate the custom runtime cache, follow the steps in [manual cache invalidation](/features/pipeline#manual-cache-invalidation).
 
-When the prepare cache is used, Zerops doesn't create a prepare runtime container and executes the deployment of your application directly.
+When the custom runtime cache is used, Zerops doesn't create a prepare runtime container and executes the deployment of your application directly.
 
 #### Single or separated shell instances
 
@@ -1270,19 +1280,19 @@ zerops:
     # ==== how to build your application ====
     build:
       ...
-      addToRunPrepare: ./runtime-config.yaml
+      addToRunPrepare: runtime-config.yaml
 
     # ==== how to run your application ====
     run:
       # OPTIONAL. Customise the runtime environment by installing additional packages
       # or tools to the base Alpine runtime environment.
       prepareCommands:
-        - sudo apk add --no-cache something
+        - sudo apk add something
         - curl something else
       ...
 ```
 
-In the example above Zerops will copy the `runtime-config.yaml` file from your build container **after the build has finished** into the new **prepare runtime** container. The copied files and folders will be available in the `/home/zerops` folder in the new prepare runtime container before the prepare commands are triggered.
+In the example above Zerops will copy the file listed in `addToRunPrepare` from your build container **after the build has finished** into the new **prepare runtime** container. The copied files and folders will be available in the `/home/zerops` folder in the new prepare runtime container before the prepare commands are triggered.
 
 ### initCommands
 
@@ -1310,12 +1320,12 @@ These commands are triggered in the runtime container before your Alpine applica
 `run.initCommands` run in the `/var/www` directory.
 :::
 
-Use init commands to clean or initialise your application cache or similar operations.
+Use init commands to clean or initialize your application cache or similar operations.
 
 :::caution
 The init commands will delay the start of your application each time a new runtime container is started (including the horizontal [scaling](/alpine/how-to/scaling) or when a runtime container is restarted).
 
-Do not use the init commands for customising your runtime environment. Use the [run:prepareCommands](#preparecommands-1) attribute instead.
+Do not use the init commands for customizing your runtime environment. Use the [run:prepareCommands](#preparecommands-1) attribute instead.
 :::
 
 #### Command exit code
@@ -1362,7 +1372,6 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # OPTIONAL. Your Alpine application start command
       start: ./app
 ```
 
@@ -1419,8 +1428,7 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # OPTIONAL. Your Alpine application start command
-      start: ./app
+      ...
 
       # OPTIONAL. Define a health check with a HTTP GET request option.
       # Configures the check on http://127.0.0.1:80/status
@@ -1467,8 +1475,7 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # REQUIRED. Your Alpine application start command
-      start: ./app
+      ...
 
       # OPTIONAL. Define a health check with a shell command.
       healthCheck:
@@ -1617,6 +1624,7 @@ zerops:
 ```
 
 Read more about how the [readiness check works](/alpine/how-to/deploy-process#readiness-checks) in Zerops.
+
 
 ----------------------------------------
 
@@ -3537,8 +3545,7 @@ zerops:
 ```
 
 <p>
-  The base build environment contains Alpine Linux, the selected
-  major version of Bun, [Zerops command line tool](/references/cli), `npm`, `yarn`, `git` and `npx` tools.
+  The base build environment contains Alpine Linux, the selected major version of Bun, [Zerops command line tool](/references/cli), `npm`, `yarn`, `git` and `npx` tools.
 </p>
 
 :::info
@@ -3593,8 +3600,7 @@ _OPTIONAL._ Customizes the build environment by installing additional dependenci
 
 The base build environment contains:
 
-- <span>Alpine Linux</span>
-- selected version of Bun defined in the [base](#base) attribute
+- <span>Alpine Linux</span> and the version of Bun from the [base](#base) attribute
 - [Zerops command line tool](/references/cli)
 - `npm`, `yarn`, `git` and `npx` tools
 
@@ -3879,8 +3885,7 @@ zerops:
 ```
 
 <p>
-  The base runtime environment contains Alpine Linux, the
-  selected major version of Bun, Zerops command line tool, `npm`, `yarn`, `git` and `npx` tools.
+  The base runtime environment contains Alpine Linux, the selected major version of Bun, Zerops command line tool, `npm`, `yarn`, `git` and `npx` tools.
 </p>
 
 :::info
@@ -3933,7 +3938,7 @@ _OPTIONAL._ Specifies one or more internal ports on which your application will 
 
 Projects in Zerops represent a group of one or more services. Services can be of different types (runtime services, databases, message brokers, object storage, etc.). All services of the same project share a **dedicated private network**. To connect to a service within the same project, just use the service hostname and its internal port.
 
-For example, to connect to a Bun service with hostname = "app" and port = 3000 from another service of the same project, simply use <code>app:3000</code>. Read more about [how to access a Bun service](/references/networking/internal-access#basic-service-communication).
+For example, to connect to a service with hostname = "app" and port = 3000 from another service of the same project, simply use <code>app:3000</code>. Read more about [how to access a service](/references/networking/internal-access#basic-service-communication).
 
 Each port has following attributes:
 
@@ -3965,8 +3970,7 @@ Each port has following attributes:
 _OPTIONAL._ Customizes the Bun runtime environment by installing additional dependencies or tools to the runtime base environment.
 
 <p>
-  The base Bun environment contains Alpine Linux, the selected
-  major version of Bun, [Zerops command line tool](/references/cli) and `npm`, `yarn`, `git` and `npx` tools. To install
+  The base Bun environment contains Alpine Linux, the selected major version of Bun, [Zerops command line tool](/references/cli) and `npm`, `yarn`, `git` and `npx` tools. To install
   additional packages or tools add one or more prepare commands:
 </p>
 
@@ -4020,8 +4024,7 @@ You can configure your prepare commands to be run in a single shell instance or 
 ### Copy folders or files from your build container
 
 <p>
-  The prepare runtime container contains Alpine Linux, the
-  selected major version of Bun, [Zerops command line tool](/references/cli) and `npm`, `yarn`, `git` and `npx` tools.
+  The prepare runtime container contains Alpine Linux, the selected major version of Bun, [Zerops command line tool](/references/cli) and `npm`, `yarn`, `git` and `npx` tools.
 </p>
 
 The prepare runtime container does not contain your application code nor the built application. If you need to copy some folders or files from the build container to the runtime container (e.g. a configuration file) use the `addToRunPrepare` attribute in the [build section](#build-pipeline-configuration).
@@ -4033,7 +4036,7 @@ zerops:
     # ==== how to build your application ====
     build:
       ...
-      addToRunPrepare: ./runtime-config.yaml
+      addToRunPrepare: runtime-config.yaml
 
     # ==== how to run your application ====
     run:
@@ -4045,7 +4048,7 @@ zerops:
       ...
 ```
 
-In the example above Zerops will copy the `runtime-config.yaml` file from your build container **after the build has finished** into the new **prepare runtime** container. The copied files and folders will be available in the `/home/zerops` folder in the new prepare runtime container before the prepare commands are triggered.
+In the example above Zerops will copy the file listed in `addToRunPrepare` from your build container **after the build has finished** into the new **prepare runtime** container. The copied files and folders will be available in the `/home/zerops` folder in the new prepare runtime container before the prepare commands are triggered.
 
 ### initCommands
 
@@ -4125,7 +4128,6 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # REQUIRED. Your Bun application start command
       start: bun start
 ```
 
@@ -4184,8 +4186,7 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # REQUIRED. Your Bun application start command
-      start: bun start
+      ...
 
       # OPTIONAL. Define a health check with a HTTP GET request option.
       # Configures the check on http://127.0.0.1:80/status
@@ -4232,8 +4233,7 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # REQUIRED. Your Bun application start command
-      start: bun start
+      ...
 
       # OPTIONAL. Define a health check with a shell command.
       healthCheck:
@@ -6321,8 +6321,7 @@ zerops:
 ```
 
 <p>
-  The base build environment contains Ubuntu, the selected
-  major version of Deno, [Zerops command line tool](/references/cli), `npm`, `yarn`, `git` and `npx` tools.
+  The base build environment contains Ubuntu, the selected major version of Deno, [Zerops command line tool](/references/cli), `npm`, `yarn`, `git` and `npx` tools.
 </p>
 
 :::info
@@ -6377,8 +6376,7 @@ _OPTIONAL._ Customizes the build environment by installing additional dependenci
 
 The base build environment contains:
 
-- <span>Ubuntu</span>
-- selected version of Deno defined in the [base](#base) attribute
+- <span>Ubuntu</span> and the version of Deno from the [base](#base) attribute
 - [Zerops command line tool](/references/cli)
 - `npm`, `yarn`, `git` and `npx` tools
 
@@ -6655,8 +6653,7 @@ zerops:
 ```
 
 <p>
-  The base runtime environment contains Ubuntu, the
-  selected major version of Deno, Zerops command line tool, `npm`, `yarn`, `git` and `npx` tools.
+  The base runtime environment contains Ubuntu, the selected major version of Deno, Zerops command line tool, `npm`, `yarn`, `git` and `npx` tools.
 </p>
 
 :::info
@@ -6709,7 +6706,7 @@ _OPTIONAL._ Specifies one or more internal ports on which your application will 
 
 Projects in Zerops represent a group of one or more services. Services can be of different types (runtime services, databases, message brokers, object storage, etc.). All services of the same project share a **dedicated private network**. To connect to a service within the same project, just use the service hostname and its internal port.
 
-For example, to connect to a Deno service with hostname = "app" and port = 3000 from another service of the same project, simply use <code>app:3000</code>. Read more about [how to access a Deno service](/references/networking/internal-access#basic-service-communication).
+For example, to connect to a service with hostname = "app" and port = 3000 from another service of the same project, simply use <code>app:3000</code>. Read more about [how to access a service](/references/networking/internal-access#basic-service-communication).
 
 Each port has following attributes:
 
@@ -6741,8 +6738,7 @@ Each port has following attributes:
 _OPTIONAL._ Customizes the Deno runtime environment by installing additional dependencies or tools to the runtime base environment.
 
 <p>
-  The base Deno environment contains Ubuntu, the selected
-  major version of Deno, [Zerops command line tool](/references/cli) and `npm`, `yarn`, `git` and `npx` tools. To install
+  The base Deno environment contains Ubuntu, the selected major version of Deno, [Zerops command line tool](/references/cli) and `npm`, `yarn`, `git` and `npx` tools. To install
   additional packages or tools add one or more prepare commands:
 </p>
 
@@ -6796,8 +6792,7 @@ You can configure your prepare commands to be run in a single shell instance or 
 ### Copy folders or files from your build container
 
 <p>
-  The prepare runtime container contains Ubuntu, the
-  selected major version of Deno, [Zerops command line tool](/references/cli) and `npm`, `yarn`, `git` and `npx` tools.
+  The prepare runtime container contains Ubuntu, the selected major version of Deno, [Zerops command line tool](/references/cli) and `npm`, `yarn`, `git` and `npx` tools.
 </p>
 
 The prepare runtime container does not contain your application code nor the built application. If you need to copy some folders or files from the build container to the runtime container (e.g. a configuration file) use the `addToRunPrepare` attribute in the [build section](#build-pipeline-configuration).
@@ -6809,7 +6804,7 @@ zerops:
     # ==== how to build your application ====
     build:
       ...
-      addToRunPrepare: ./runtime-config.yaml
+      addToRunPrepare: runtime-config.yaml
 
     # ==== how to run your application ====
     run:
@@ -6821,7 +6816,7 @@ zerops:
       ...
 ```
 
-In the example above Zerops will copy the `runtime-config.yaml` file from your build container **after the build has finished** into the new **prepare runtime** container. The copied files and folders will be available in the `/home/zerops` folder in the new prepare runtime container before the prepare commands are triggered.
+In the example above Zerops will copy the file listed in `addToRunPrepare` from your build container **after the build has finished** into the new **prepare runtime** container. The copied files and folders will be available in the `/home/zerops` folder in the new prepare runtime container before the prepare commands are triggered.
 
 ### initCommands
 
@@ -6901,7 +6896,6 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # REQUIRED. Your Deno application start command
       start: deno task start
 ```
 
@@ -6960,8 +6954,7 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # REQUIRED. Your Deno application start command
-      start: deno task start
+      ...
 
       # OPTIONAL. Define a health check with a HTTP GET request option.
       # Configures the check on http://127.0.0.1:80/status
@@ -7008,8 +7001,7 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # REQUIRED. Your Deno application start command
-      start: deno task start
+      ...
 
       # OPTIONAL. Define a health check with a shell command.
       healthCheck:
@@ -9015,8 +9007,7 @@ zerops:
 ```
 
 <p>
-  The base build environment contains Alpine Linux, the selected
-  major version of .NET, [Zerops command line tool](/references/cli), `ASP .NET` and `git`.
+  The base build environment contains Alpine Linux, the selected major version of .NET, [Zerops command line tool](/references/cli), `ASP .NET` and `git`.
 </p>
 
 :::info
@@ -9071,8 +9062,7 @@ _OPTIONAL._ Customizes the build environment by installing additional dependenci
 
 The base build environment contains:
 
-- <span>Alpine Linux</span>
-- selected version of .NET defined in the [base](#base) attribute
+- <span>Alpine Linux</span> and the version of .NET from the [base](#base) attribute
 - [Zerops command line tool](/references/cli)
 - `ASP .NET` and `git`
 
@@ -9351,8 +9341,7 @@ zerops:
 ```
 
 <p>
-  The base runtime environment contains Alpine Linux, the
-  selected major version of .NET, Zerops command line tool, `ASP .NET` and `git`.
+  The base runtime environment contains Alpine Linux, the selected major version of .NET, Zerops command line tool, `ASP .NET` and `git`.
 </p>
 
 :::info
@@ -9405,7 +9394,7 @@ _OPTIONAL._ Specifies one or more internal ports on which your application will 
 
 Projects in Zerops represent a group of one or more services. Services can be of different types (runtime services, databases, message brokers, object storage, etc.). All services of the same project share a **dedicated private network**. To connect to a service within the same project, just use the service hostname and its internal port.
 
-For example, to connect to a .NET service with hostname = "app" and port = 5000 from another service of the same project, simply use <code>app:5000</code>. Read more about [how to access a .NET service](/references/networking/internal-access#basic-service-communication).
+For example, to connect to a service with hostname = "app" and port = 5000 from another service of the same project, simply use <code>app:5000</code>. Read more about [how to access a service](/references/networking/internal-access#basic-service-communication).
 
 Each port has following attributes:
 
@@ -9437,8 +9426,7 @@ Each port has following attributes:
 _OPTIONAL._ Customizes the .NET runtime environment by installing additional dependencies or tools to the runtime base environment.
 
 <p>
-  The base .NET environment contains Alpine Linux, the selected
-  major version of .NET, [Zerops command line tool](/references/cli) and `ASP .NET` and `git`. To install
+  The base .NET environment contains Alpine Linux, the selected major version of .NET, [Zerops command line tool](/references/cli) and `ASP .NET` and `git`. To install
   additional packages or tools add one or more prepare commands:
 </p>
 
@@ -9492,8 +9480,7 @@ You can configure your prepare commands to be run in a single shell instance or 
 ### Copy folders or files from your build container
 
 <p>
-  The prepare runtime container contains Alpine Linux, the
-  selected major version of .NET, [Zerops command line tool](/references/cli) and `ASP .NET` and `git`.
+  The prepare runtime container contains Alpine Linux, the selected major version of .NET, [Zerops command line tool](/references/cli) and `ASP .NET` and `git`.
 </p>
 
 The prepare runtime container does not contain your application code nor the built application. If you need to copy some folders or files from the build container to the runtime container (e.g. a configuration file) use the `addToRunPrepare` attribute in the [build section](#build-pipeline-configuration).
@@ -9505,7 +9492,7 @@ zerops:
     # ==== how to build your application ====
     build:
       ...
-      addToRunPrepare: ./runtime-config.yaml
+      addToRunPrepare: runtime-config.yaml
 
     # ==== how to run your application ====
     run:
@@ -9517,7 +9504,7 @@ zerops:
       ...
 ```
 
-In the example above Zerops will copy the `runtime-config.yaml` file from your build container **after the build has finished** into the new **prepare runtime** container. The copied files and folders will be available in the `/home/zerops` folder in the new prepare runtime container before the prepare commands are triggered.
+In the example above Zerops will copy the file listed in `addToRunPrepare` from your build container **after the build has finished** into the new **prepare runtime** container. The copied files and folders will be available in the `/home/zerops` folder in the new prepare runtime container before the prepare commands are triggered.
 
 ### initCommands
 
@@ -9597,7 +9584,6 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # REQUIRED. Your .NET application start command
       start: cd app && dotnet dnet.dll
 ```
 
@@ -9654,8 +9640,7 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # REQUIRED. Your .NET application start command
-      start: cd app && dotnet dnet.dll
+      ...
 
       # OPTIONAL. Define a health check with a HTTP GET request option.
       # Configures the check on http://127.0.0.1:80/status
@@ -9702,8 +9687,7 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # REQUIRED. Your .NET application start command
-      start: cd app && dotnet dnet.dll
+      ...
 
       # OPTIONAL. Define a health check with a shell command.
       healthCheck:
@@ -11579,8 +11563,7 @@ zerops:
 ```
 
 <p>
-  The base build environment contains Alpine Linux, the selected
-  major version of Elixir, [Zerops command line tool](/references/cli), `npm`, `yarn`, `git` and `npx` tools.
+  The base build environment contains Alpine Linux, the selected major version of Elixir, [Zerops command line tool](/references/cli), `npm`, `yarn`, `git` and `npx` tools.
 </p>
 
 :::info
@@ -11635,8 +11618,7 @@ _OPTIONAL._ Customizes the build environment by installing additional dependenci
 
 The base build environment contains:
 
-- <span>Alpine Linux</span>
-- selected version of Elixir defined in the [base](#base) attribute
+- <span>Alpine Linux</span> and the version of Elixir from the [base](#base) attribute
 - [Zerops command line tool](/references/cli)
 - `npm`, `yarn`, `git` and `npx` tools
 
@@ -11915,8 +11897,7 @@ zerops:
 ```
 
 <p>
-  The base runtime environment contains Alpine Linux, the
-  selected major version of Elixir, Zerops command line tool, `npm`, `yarn`, `git` and `npx` tools.
+  The base runtime environment contains Alpine Linux, the selected major version of Elixir, Zerops command line tool, `npm`, `yarn`, `git` and `npx` tools.
 </p>
 
 :::info
@@ -11969,7 +11950,7 @@ _OPTIONAL._ Specifies one or more internal ports on which your application will 
 
 Projects in Zerops represent a group of one or more services. Services can be of different types (runtime services, databases, message brokers, object storage, etc.). All services of the same project share a **dedicated private network**. To connect to a service within the same project, just use the service hostname and its internal port.
 
-For example, to connect to a Elixir service with hostname = "app" and port = 3000 from another service of the same project, simply use <code>app:3000</code>. Read more about [how to access a Elixir service](/references/networking/internal-access#basic-service-communication).
+For example, to connect to a service with hostname = "app" and port = 3000 from another service of the same project, simply use <code>app:3000</code>. Read more about [how to access a service](/references/networking/internal-access#basic-service-communication).
 
 Each port has following attributes:
 
@@ -12001,8 +11982,7 @@ Each port has following attributes:
 _OPTIONAL._ Customizes the Elixir runtime environment by installing additional dependencies or tools to the runtime base environment.
 
 <p>
-  The base Elixir environment contains Alpine Linux, the selected
-  major version of Elixir, [Zerops command line tool](/references/cli) and `npm`, `yarn`, `git` and `npx` tools. To install
+  The base Elixir environment contains Alpine Linux, the selected major version of Elixir, [Zerops command line tool](/references/cli) and `npm`, `yarn`, `git` and `npx` tools. To install
   additional packages or tools add one or more prepare commands:
 </p>
 
@@ -12056,8 +12036,7 @@ You can configure your prepare commands to be run in a single shell instance or 
 ### Copy folders or files from your build container
 
 <p>
-  The prepare runtime container contains Alpine Linux, the
-  selected major version of Elixir, [Zerops command line tool](/references/cli) and `npm`, `yarn`, `git` and `npx` tools.
+  The prepare runtime container contains Alpine Linux, the selected major version of Elixir, [Zerops command line tool](/references/cli) and `npm`, `yarn`, `git` and `npx` tools.
 </p>
 
 The prepare runtime container does not contain your application code nor the built application. If you need to copy some folders or files from the build container to the runtime container (e.g. a configuration file) use the `addToRunPrepare` attribute in the [build section](#build-pipeline-configuration).
@@ -12069,7 +12048,7 @@ zerops:
     # ==== how to build your application ====
     build:
       ...
-      addToRunPrepare: ./runtime-config.yaml
+      addToRunPrepare: runtime-config.yaml
 
     # ==== how to run your application ====
     run:
@@ -12081,7 +12060,7 @@ zerops:
       ...
 ```
 
-In the example above Zerops will copy the `runtime-config.yaml` file from your build container **after the build has finished** into the new **prepare runtime** container. The copied files and folders will be available in the `/home/zerops` folder in the new prepare runtime container before the prepare commands are triggered.
+In the example above Zerops will copy the file listed in `addToRunPrepare` from your build container **after the build has finished** into the new **prepare runtime** container. The copied files and folders will be available in the `/home/zerops` folder in the new prepare runtime container before the prepare commands are triggered.
 
 ### initCommands
 
@@ -12161,7 +12140,6 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # REQUIRED. Your Elixir application start command
       start: npm start
 ```
 
@@ -12220,8 +12198,7 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # REQUIRED. Your Elixir application start command
-      start: npm start
+      ...
 
       # OPTIONAL. Define a health check with a HTTP GET request option.
       # Configures the check on http://127.0.0.1:80/status
@@ -12268,8 +12245,7 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # REQUIRED. Your Elixir application start command
-      start: npm start
+      ...
 
       # OPTIONAL. Define a health check with a shell command.
       healthCheck:
@@ -17921,8 +17897,7 @@ zerops:
 ```
 
 <p>
-  The base build environment contains Alpine Linux, the selected
-  major version of Gleam, [Zerops command line tool](/references/cli), `npm`, `yarn`, `git` and `npx` tools.
+  The base build environment contains Alpine Linux, the selected major version of Gleam, [Zerops command line tool](/references/cli), `npm`, `yarn`, `git` and `npx` tools.
 </p>
 
 :::info
@@ -17977,8 +17952,7 @@ _OPTIONAL._ Customizes the build environment by installing additional dependenci
 
 The base build environment contains:
 
-- <span>Alpine Linux</span>
-- selected version of Gleam defined in the [base](#base) attribute
+- <span>Alpine Linux</span> and the version of Gleam from the [base](#base) attribute
 - [Zerops command line tool](/references/cli)
 - `npm`, `yarn`, `git` and `npx` tools
 
@@ -18257,8 +18231,7 @@ zerops:
 ```
 
 <p>
-  The base runtime environment contains Alpine Linux, the
-  selected major version of Gleam, Zerops command line tool, `npm`, `yarn`, `git` and `npx` tools.
+  The base runtime environment contains Alpine Linux, the selected major version of Gleam, Zerops command line tool, `npm`, `yarn`, `git` and `npx` tools.
 </p>
 
 :::info
@@ -18311,7 +18284,7 @@ _OPTIONAL._ Specifies one or more internal ports on which your application will 
 
 Projects in Zerops represent a group of one or more services. Services can be of different types (runtime services, databases, message brokers, object storage, etc.). All services of the same project share a **dedicated private network**. To connect to a service within the same project, just use the service hostname and its internal port.
 
-For example, to connect to a Gleam service with hostname = "app" and port = 3000 from another service of the same project, simply use <code>app:3000</code>. Read more about [how to access a Gleam service](/references/networking/internal-access#basic-service-communication).
+For example, to connect to a service with hostname = "app" and port = 3000 from another service of the same project, simply use <code>app:3000</code>. Read more about [how to access a service](/references/networking/internal-access#basic-service-communication).
 
 Each port has following attributes:
 
@@ -18343,8 +18316,7 @@ Each port has following attributes:
 _OPTIONAL._ Customizes the Gleam runtime environment by installing additional dependencies or tools to the runtime base environment.
 
 <p>
-  The base Gleam environment contains Alpine Linux, the selected
-  major version of Gleam, [Zerops command line tool](/references/cli) and `npm`, `yarn`, `git` and `npx` tools. To install
+  The base Gleam environment contains Alpine Linux, the selected major version of Gleam, [Zerops command line tool](/references/cli) and `npm`, `yarn`, `git` and `npx` tools. To install
   additional packages or tools add one or more prepare commands:
 </p>
 
@@ -18398,8 +18370,7 @@ You can configure your prepare commands to be run in a single shell instance or 
 ### Copy folders or files from your build container
 
 <p>
-  The prepare runtime container contains Alpine Linux, the
-  selected major version of Gleam, [Zerops command line tool](/references/cli) and `npm`, `yarn`, `git` and `npx` tools.
+  The prepare runtime container contains Alpine Linux, the selected major version of Gleam, [Zerops command line tool](/references/cli) and `npm`, `yarn`, `git` and `npx` tools.
 </p>
 
 The prepare runtime container does not contain your application code nor the built application. If you need to copy some folders or files from the build container to the runtime container (e.g. a configuration file) use the `addToRunPrepare` attribute in the [build section](#build-pipeline-configuration).
@@ -18411,7 +18382,7 @@ zerops:
     # ==== how to build your application ====
     build:
       ...
-      addToRunPrepare: ./runtime-config.yaml
+      addToRunPrepare: runtime-config.yaml
 
     # ==== how to run your application ====
     run:
@@ -18423,7 +18394,7 @@ zerops:
       ...
 ```
 
-In the example above Zerops will copy the `runtime-config.yaml` file from your build container **after the build has finished** into the new **prepare runtime** container. The copied files and folders will be available in the `/home/zerops` folder in the new prepare runtime container before the prepare commands are triggered.
+In the example above Zerops will copy the file listed in `addToRunPrepare` from your build container **after the build has finished** into the new **prepare runtime** container. The copied files and folders will be available in the `/home/zerops` folder in the new prepare runtime container before the prepare commands are triggered.
 
 ### initCommands
 
@@ -18503,7 +18474,6 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # REQUIRED. Your Gleam application start command
       start: npm start
 ```
 
@@ -18562,8 +18532,7 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # REQUIRED. Your Gleam application start command
-      start: npm start
+      ...
 
       # OPTIONAL. Define a health check with a HTTP GET request option.
       # Configures the check on http://127.0.0.1:80/status
@@ -18610,8 +18579,7 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # REQUIRED. Your Gleam application start command
-      start: npm start
+      ...
 
       # OPTIONAL. Define a health check with a shell command.
       healthCheck:
@@ -20353,8 +20321,7 @@ zerops:
 ```
 
 <p>
-  The base build environment contains Alpine Linux, the selected
-  major version of Go, [Zerops command line tool](/references/cli), `git` and `wget`.
+  The base build environment contains Alpine Linux, the selected major version of Go, [Zerops command line tool](/references/cli), `git` and `wget`.
 </p>
 
 :::info
@@ -20409,8 +20376,7 @@ _OPTIONAL._ Customizes the build environment by installing additional dependenci
 
 The base build environment contains:
 
-- <span>Alpine Linux</span>
-- selected version of Go defined in the [base](#base) attribute
+- <span>Alpine Linux</span> and the version of Go from the [base](#base) attribute
 - [Zerops command line tool](/references/cli)
 - `git` and `wget`
 
@@ -20685,8 +20651,7 @@ zerops:
 ```
 
 <p>
-  The base runtime environment contains Alpine Linux, the
-  selected major version of Go, Zerops command line tool, `git` and `wget`.
+  The base runtime environment contains Alpine Linux, the selected major version of Go, Zerops command line tool, `git` and `wget`.
 </p>
 
 :::info
@@ -20739,7 +20704,7 @@ _OPTIONAL._ Specifies one or more internal ports on which your application will 
 
 Projects in Zerops represent a group of one or more services. Services can be of different types (runtime services, databases, message brokers, object storage, etc.). All services of the same project share a **dedicated private network**. To connect to a service within the same project, just use the service hostname and its internal port.
 
-For example, to connect to a Go service with hostname = "app" and port = 8080 from another service of the same project, simply use <code>app:8080</code>. Read more about [how to access a Go service](/references/networking/internal-access#basic-service-communication).
+For example, to connect to a service with hostname = "app" and port = 8080 from another service of the same project, simply use <code>app:8080</code>. Read more about [how to access a service](/references/networking/internal-access#basic-service-communication).
 
 Each port has following attributes:
 
@@ -20771,8 +20736,7 @@ Each port has following attributes:
 _OPTIONAL._ Customizes the Go runtime environment by installing additional dependencies or tools to the runtime base environment.
 
 <p>
-  The base Go environment contains Alpine Linux, the selected
-  major version of Go, [Zerops command line tool](/references/cli) and `git` and `wget`. To install
+  The base Go environment contains Alpine Linux, the selected major version of Go, [Zerops command line tool](/references/cli) and `git` and `wget`. To install
   additional packages or tools add one or more prepare commands:
 </p>
 
@@ -20826,8 +20790,7 @@ You can configure your prepare commands to be run in a single shell instance or 
 ### Copy folders or files from your build container
 
 <p>
-  The prepare runtime container contains Alpine Linux, the
-  selected major version of Go, [Zerops command line tool](/references/cli) and `git` and `wget`.
+  The prepare runtime container contains Alpine Linux, the selected major version of Go, [Zerops command line tool](/references/cli) and `git` and `wget`.
 </p>
 
 The prepare runtime container does not contain your application code nor the built application. If you need to copy some folders or files from the build container to the runtime container (e.g. a configuration file) use the `addToRunPrepare` attribute in the [build section](#build-pipeline-configuration).
@@ -20839,7 +20802,7 @@ zerops:
     # ==== how to build your application ====
     build:
       ...
-      addToRunPrepare: ./runtime-config.yaml
+      addToRunPrepare: runtime-config.yaml
 
     # ==== how to run your application ====
     run:
@@ -20851,7 +20814,7 @@ zerops:
       ...
 ```
 
-In the example above Zerops will copy the `runtime-config.yaml` file from your build container **after the build has finished** into the new **prepare runtime** container. The copied files and folders will be available in the `/home/zerops` folder in the new prepare runtime container before the prepare commands are triggered.
+In the example above Zerops will copy the file listed in `addToRunPrepare` from your build container **after the build has finished** into the new **prepare runtime** container. The copied files and folders will be available in the `/home/zerops` folder in the new prepare runtime container before the prepare commands are triggered.
 
 ### initCommands
 
@@ -20931,7 +20894,6 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # REQUIRED. Your Go application start command
       start: ./app
 ```
 
@@ -20990,8 +20952,7 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # REQUIRED. Your Go application start command
-      start: ./app
+      ...
 
       # OPTIONAL. Define a health check with a HTTP GET request option.
       # Configures the check on http://127.0.0.1:80/status
@@ -21038,8 +20999,7 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # REQUIRED. Your Go application start command
-      start: ./app
+      ...
 
       # OPTIONAL. Define a health check with a shell command.
       healthCheck:
@@ -23186,8 +23146,7 @@ zerops:
 ```
 
 <p>
-  The base build environment contains Alpine Linux, the selected
-  major version of Java, [Zerops command line tool](/references/cli), `git` and `wget`.
+  The base build environment contains Alpine Linux, the selected major version of Java, [Zerops command line tool](/references/cli), `git` and `wget`.
 </p>
 
 :::info
@@ -23242,8 +23201,7 @@ _OPTIONAL._ Customizes the build environment by installing additional dependenci
 
 The base build environment contains:
 
-- <span>Alpine Linux</span>
-- selected version of Java defined in the [base](#base) attribute
+- <span>Alpine Linux</span> and the version of Java from the [base](#base) attribute
 - [Zerops command line tool](/references/cli)
 - `git` and `wget`
 
@@ -23519,8 +23477,7 @@ zerops:
 ```
 
 <p>
-  The base runtime environment contains Alpine Linux, the
-  selected major version of Java, Zerops command line tool, `git` and `wget`.
+  The base runtime environment contains Alpine Linux, the selected major version of Java, Zerops command line tool, `git` and `wget`.
 </p>
 
 :::info
@@ -23573,7 +23530,7 @@ _OPTIONAL._ Specifies one or more internal ports on which your application will 
 
 Projects in Zerops represent a group of one or more services. Services can be of different types (runtime services, databases, message brokers, object storage, etc.). All services of the same project share a **dedicated private network**. To connect to a service within the same project, just use the service hostname and its internal port.
 
-For example, to connect to a Java service with hostname = "app" and port = 8080 from another service of the same project, simply use <code>app:8080</code>. Read more about [how to access a Java service](/references/networking/internal-access#basic-service-communication).
+For example, to connect to a service with hostname = "app" and port = 8080 from another service of the same project, simply use <code>app:8080</code>. Read more about [how to access a service](/references/networking/internal-access#basic-service-communication).
 
 Each port has following attributes:
 
@@ -23605,8 +23562,7 @@ Each port has following attributes:
 _OPTIONAL._ Customizes the Java runtime environment by installing additional dependencies or tools to the runtime base environment.
 
 <p>
-  The base Java environment contains Alpine Linux, the selected
-  major version of Java, [Zerops command line tool](/references/cli) and `git` and `wget`. To install
+  The base Java environment contains Alpine Linux, the selected major version of Java, [Zerops command line tool](/references/cli) and `git` and `wget`. To install
   additional packages or tools add one or more prepare commands:
 </p>
 
@@ -23660,8 +23616,7 @@ You can configure your prepare commands to be run in a single shell instance or 
 ### Copy folders or files from your build container
 
 <p>
-  The prepare runtime container contains Alpine Linux, the
-  selected major version of Java, [Zerops command line tool](/references/cli) and `git` and `wget`.
+  The prepare runtime container contains Alpine Linux, the selected major version of Java, [Zerops command line tool](/references/cli) and `git` and `wget`.
 </p>
 
 The prepare runtime container does not contain your application code nor the built application. If you need to copy some folders or files from the build container to the runtime container (e.g. a configuration file) use the `addToRunPrepare` attribute in the [build section](#build-pipeline-configuration).
@@ -23673,7 +23628,7 @@ zerops:
     # ==== how to build your application ====
     build:
       ...
-      addToRunPrepare: ./runtime-config.yaml
+      addToRunPrepare: runtime-config.yaml
 
     # ==== how to run your application ====
     run:
@@ -23685,7 +23640,7 @@ zerops:
       ...
 ```
 
-In the example above Zerops will copy the `runtime-config.yaml` file from your build container **after the build has finished** into the new **prepare runtime** container. The copied files and folders will be available in the `/home/zerops` folder in the new prepare runtime container before the prepare commands are triggered.
+In the example above Zerops will copy the file listed in `addToRunPrepare` from your build container **after the build has finished** into the new **prepare runtime** container. The copied files and folders will be available in the `/home/zerops` folder in the new prepare runtime container before the prepare commands are triggered.
 
 ### initCommands
 
@@ -23764,7 +23719,6 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # REQUIRED. Your Java application start command
       start: java -jar target/app.jar
 ```
 
@@ -23823,8 +23777,7 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # REQUIRED. Your Java application start command
-      start: java -jar target/app.jar
+      ...
 
       # OPTIONAL. Define a health check with a HTTP GET request option.
       # Configures the check on http://127.0.0.1:80/status
@@ -23871,8 +23824,7 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # REQUIRED. Your Java application start command
-      start: java -jar target/app.jar
+      ...
 
       # OPTIONAL. Define a health check with a shell command.
       healthCheck:
@@ -29936,8 +29888,7 @@ zerops:
 ```
 
 <p>
-  The base build environment contains Alpine Linux, the selected
-  major version of Node.js, [Zerops command line tool](/references/cli), `npm`, `yarn`, `git` and `npx` tools.
+  The base build environment contains Alpine Linux, the selected major version of Node.js, [Zerops command line tool](/references/cli), `npm`, `yarn`, `git` and `npx` tools.
 </p>
 
 :::info
@@ -29992,8 +29943,7 @@ _OPTIONAL._ Customizes the build environment by installing additional dependenci
 
 The base build environment contains:
 
-- <span>Alpine Linux</span>
-- selected version of Node.js defined in the [base](#base) attribute
+- <span>Alpine Linux</span> and the version of Node.js from the [base](#base) attribute
 - [Zerops command line tool](/references/cli)
 - `npm`, `yarn`, `git` and `npx` tools
 
@@ -30276,8 +30226,7 @@ zerops:
 ```
 
 <p>
-  The base runtime environment contains Alpine Linux, the
-  selected major version of Node.js, Zerops command line tool, `npm`, `yarn`, `git` and `npx` tools.
+  The base runtime environment contains Alpine Linux, the selected major version of Node.js, Zerops command line tool, `npm`, `yarn`, `git` and `npx` tools.
 </p>
 
 :::info
@@ -30330,7 +30279,7 @@ _OPTIONAL._ Specifies one or more internal ports on which your application will 
 
 Projects in Zerops represent a group of one or more services. Services can be of different types (runtime services, databases, message brokers, object storage, etc.). All services of the same project share a **dedicated private network**. To connect to a service within the same project, just use the service hostname and its internal port.
 
-For example, to connect to a Node.js service with hostname = "app" and port = 3000 from another service of the same project, simply use <code>app:3000</code>. Read more about [how to access a Node.js service](/references/networking/internal-access#basic-service-communication).
+For example, to connect to a service with hostname = "app" and port = 3000 from another service of the same project, simply use <code>app:3000</code>. Read more about [how to access a service](/references/networking/internal-access#basic-service-communication).
 
 Each port has following attributes:
 
@@ -30362,8 +30311,7 @@ Each port has following attributes:
 _OPTIONAL._ Customizes the Node.js runtime environment by installing additional dependencies or tools to the runtime base environment.
 
 <p>
-  The base Node.js environment contains Alpine Linux, the selected
-  major version of Node.js, [Zerops command line tool](/references/cli) and `npm`, `yarn`, `git` and `npx` tools. To install
+  The base Node.js environment contains Alpine Linux, the selected major version of Node.js, [Zerops command line tool](/references/cli) and `npm`, `yarn`, `git` and `npx` tools. To install
   additional packages or tools add one or more prepare commands:
 </p>
 
@@ -30417,8 +30365,7 @@ You can configure your prepare commands to be run in a single shell instance or 
 ### Copy folders or files from your build container
 
 <p>
-  The prepare runtime container contains Alpine Linux, the
-  selected major version of Node.js, [Zerops command line tool](/references/cli) and `npm`, `yarn`, `git` and `npx` tools.
+  The prepare runtime container contains Alpine Linux, the selected major version of Node.js, [Zerops command line tool](/references/cli) and `npm`, `yarn`, `git` and `npx` tools.
 </p>
 
 The prepare runtime container does not contain your application code nor the built application. If you need to copy some folders or files from the build container to the runtime container (e.g. a configuration file) use the `addToRunPrepare` attribute in the [build section](#build-pipeline-configuration).
@@ -30430,7 +30377,7 @@ zerops:
     # ==== how to build your application ====
     build:
       ...
-      addToRunPrepare: ./runtime-config.yaml
+      addToRunPrepare: runtime-config.yaml
 
     # ==== how to run your application ====
     run:
@@ -30442,7 +30389,7 @@ zerops:
       ...
 ```
 
-In the example above Zerops will copy the `runtime-config.yaml` file from your build container **after the build has finished** into the new **prepare runtime** container. The copied files and folders will be available in the `/home/zerops` folder in the new prepare runtime container before the prepare commands are triggered.
+In the example above Zerops will copy the file listed in `addToRunPrepare` from your build container **after the build has finished** into the new **prepare runtime** container. The copied files and folders will be available in the `/home/zerops` folder in the new prepare runtime container before the prepare commands are triggered.
 
 ### initCommands
 
@@ -30522,7 +30469,6 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # REQUIRED. Your Node.js application start command
       start: npm start
 ```
 
@@ -30581,8 +30527,7 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # REQUIRED. Your Node.js application start command
-      start: npm start
+      ...
 
       # OPTIONAL. Define a health check with a HTTP GET request option.
       # Configures the check on http://127.0.0.1:80/status
@@ -30629,8 +30574,7 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # REQUIRED. Your Node.js application start command
-      start: npm start
+      ...
 
       # OPTIONAL. Define a health check with a shell command.
       healthCheck:
@@ -33056,8 +33000,8 @@ zerops:
       # OPTIONAL. Sets the base technology for the runtime environment:
       base: alpine/php-apache@latest
 
-      # OPTIONAL. Customize the runtime PHP environment by installing additional
-      # dependencies to the base PHP runtime environment.
+      # OPTIONAL. Customize the runtime environment by installing additional
+      # dependencies to the base runtime environment.
       # prepareCommands:
       #   - sudo apk add something
       #   - curl something else
@@ -33074,7 +33018,7 @@ zerops:
 
       # OPTIONAL. Sets the custom Nginx or Apache configuration. The file must be deployed in
       # the runtime container. Enter the path to the file relative to the /var/www folder
-      siteConfigPath: site_config.tmpl
+      # siteConfigPath: site_config.tmpl
 ```
 
 The top-level element is always `zerops`.
@@ -33134,8 +33078,7 @@ zerops:
 ```
 
 <p>
-  The base build environment contains Alpine Linux, the selected
-  major version of PHP, [Zerops command line tool](/references/cli), `composer`, `git` and `wget`.
+  The base build environment contains Alpine Linux, the selected major version of PHP, [Zerops command line tool](/references/cli), `composer`, `git` and `wget`.
 </p>
 
 :::info
@@ -33159,7 +33102,7 @@ zerops:
 
 See the full list of supported [build base environments](/zerops-yaml/base-list#runtime-services).
 
-To customise your build environment use the [prepareCommands](#preparecommands) attribute.
+To customize your build environment use the [prepareCommands](#preparecommands) attribute.
 
 :::note
 Modifying the base technology will invalidate your build cache. See our [Build Cache Documentation](/features/build-cache) for more details about cache invalidation.
@@ -33167,15 +33110,17 @@ Modifying the base technology will invalidate your build cache. See our [Build C
 
 ### os
 
-_DEPRECATED._ The operating system is part of the `base` value: `alpine/php@latest` or `ubuntu/php@latest`. Do not set `os` separately.
+_DEPRECATED._ The operating system is part of the `base` value, for example <code>alpine/php@latest</code>. Do not set `os` separately.
 
 We are currently using following os version:
 
-- <span>Alpine Linux</span>
-- <span>Ubuntu</span>
+<ul>
+  <li>Alpine Linux</li>
+  <li>Ubuntu</li>
+</ul>
 
 :::caution
-The os version is fixed and cannot be customised.
+The os version is fixed and cannot be customized.
 :::
 
 :::note
@@ -33184,12 +33129,11 @@ Changing the OS setting will invalidate your build cache. See our [Build Cache D
 
 ### prepareCommands
 
-_OPTIONAL._ Customises the build environment by installing additional dependencies or tools to the base build environment.
+_OPTIONAL._ Customizes the build environment by installing additional dependencies or tools to the base build environment.
 
 The base build environment contains:
 
-- <span>Alpine Linux</span>
-- selected version of PHP defined in the [base](#base) attribute
+- <span>Alpine Linux</span> and the version of PHP from the [base](#base) attribute
 - [Zerops command line tool](/references/cli)
 - `composer`, `git` and `wget`
 
@@ -33204,7 +33148,7 @@ zerops:
       # REQUIRED. Set the base technology for the build environment:
       base: alpine/php@latest
 
-      # OPTIONAL. Customise the build environment by installing additional packages
+      # OPTIONAL. Customize the build environment by installing additional packages
       # or tools to the base build environment.
       prepareCommands:
         - sudo apk add something
@@ -33256,7 +33200,7 @@ Build commands are optional. Zerops triggers each command in the defined order i
 Before the build commands are triggered the build container contains:
 
 1. base environment defined by the [base](#base) attribute
-2. optional customisation of the base environment defined in the [prepareCommands](#preparecommands) attribute
+2. optional customization of the base environment defined in the [prepareCommands](#preparecommands) attribute
 3. your application code
 
 #### Run build commands as a single shell instance
@@ -33400,7 +33344,7 @@ _OPTIONAL._ Defines which files or folders will be cached for the next build.
 ```yaml
 # OPTIONAL. Which files / folders you want to cache for the next build.
 # Next builds will be faster when the cache is used.
-cache: file.txt
+cache: vendor
 ```
 
 The cache attribute helps optimize build times by preserving specified files between builds.
@@ -33442,7 +33386,7 @@ Read more about [environment variables](/php/how-to/env-variables) in Zerops.
 _OPTIONAL._ Sets the base technology for the runtime environment.
 If you don't specify the `run.base` attribute, Zerops keeps the current PHP version for your runtime.
 
-Following options are available for PHP builds:
+Following options are available for PHP runtimes:
 
 - `alpine/php-apache@8.5`, `alpine/php-apache@latest`
 - `ubuntu/php-apache@8.5`, `ubuntu/php-apache@latest`
@@ -33471,13 +33415,12 @@ zerops:
     # ==== how to run your application ====
     run:
       # OPTIONAL. Sets the base technology for the runtime environment:
-        base: alpine/php-apache@latest
+      base: alpine/php-apache@latest
       ...
 ```
 
 <p>
-  The base runtime environment contains Alpine Linux, the
-  selected major version of PHP, [Zerops command line tool](/references/cli) and `composer`, `git` and `wget`.
+  The base runtime environment contains Alpine Linux, the selected major version of PHP, Zerops command line tool, `composer`, `git` and `wget`.
 </p>
 
 :::info
@@ -33507,19 +33450,21 @@ zerops:
 
 See the full list of supported [run base environments](/zerops-yaml/base-list).
 
-To customise your build environment use the `prepareCommands` attribute.
+To customize your build environment use the `prepareCommands` attribute.
 
 ### os
 
-_DEPRECATED._ The operating system is part of the `base` value: `alpine/php-apache@latest` or `ubuntu/php-apache@latest`. Do not set `os` separately.
+_DEPRECATED._ The operating system is part of the `base` value, for example <code>alpine/php-apache@latest</code>. Do not set `os` separately.
 
 We are currently using following os version:
 
-- <span>Alpine Linux</span>
-- <span>Ubuntu</span>
+<ul>
+  <li>Alpine Linux</li>
+  <li>Ubuntu</li>
+</ul>
 
 :::caution
-The os version is fixed and cannot be customised.
+The os version is fixed and cannot be customized.
 :::
 
 ### ports
@@ -33534,13 +33479,13 @@ If no ports are specified, Zerops adds the port TCP 80 automatically.
 If you want the web server to listen on other port(s) than `:80`, you must [customize](/php/how-to/customize-web-server) your web server configuration as well.
 :::
 
-Projects in Zerops represent a group of one or more services. Services can be of different types (runtime services, databases, message brokers, object storage, etc.). All services of the same project share a **dedicated private network**. To connect to a service within the same project, just use the service hostname and its internal port.
-
-For example, to connect to a PHP service with hostname = "app" and port = 80 from another service of the same project, simply use `app:80`. Read more about [how to access a PHP service](/references/networking/internal-access#basic-service-communication).
-
 :::info
 Do not use the port **:443**. All the incoming traffic is terminated on the Zerops internal balancer where the SSL certificate is installed and the request is forwarded to your PHP+Nginx / PHP+Apache service as a **http://** on the port **:80**.
 :::
+
+Projects in Zerops represent a group of one or more services. Services can be of different types (runtime services, databases, message brokers, object storage, etc.). All services of the same project share a **dedicated private network**. To connect to a service within the same project, just use the service hostname and its internal port.
+
+For example, to connect to a service with hostname = "app" and port = 80 from another service of the same project, simply use <code>app:80</code>. Read more about [how to access a service](/references/networking/internal-access#basic-service-communication).
 
 Each port has following attributes:
 
@@ -33569,11 +33514,10 @@ Each port has following attributes:
 
 ### prepareCommands
 
-_OPTIONAL._ Customises the PHP runtime environment by installing additional dependencies or tools to the runtime base environment.
+_OPTIONAL._ Customizes the PHP runtime environment by installing additional dependencies or tools to the runtime base environment.
 
 <p>
-  The base PHP environment contains Alpine Linux, the selected
-  major version of PHP, [Zerops command line tool](/references/cli) and `composer`, `git` and `wget`. To install
+  The base PHP environment contains Alpine Linux, the selected major version of PHP, [Zerops command line tool](/references/cli) and `composer`, `git` and `wget`. To install
   additional packages or tools add one or more prepare commands:
 </p>
 
@@ -33618,7 +33562,7 @@ Some packages or tools can take a long time to install. Therefore, Zerops caches
 
 To invalidate the custom runtime cache, follow the steps in [manual cache invalidation](/features/pipeline#manual-cache-invalidation).
 
-When the prepare cache is used, Zerops doesn't create a prepare runtime container and executes the deployment of your application directly.
+When the custom runtime cache is used, Zerops doesn't create a prepare runtime container and executes the deployment of your application directly.
 
 #### Single or separated shell instances
 
@@ -33627,8 +33571,7 @@ You can configure your prepare commands to be run in a single shell instance or 
 ### Copy folders or files from your build container
 
 <p>
-  The prepare runtime container contains Alpine Linux, the
-  selected major version of PHP, [Zerops command line tool](/references/cli) and `composer`, `git` and `wget`.
+  The prepare runtime container contains Alpine Linux, the selected major version of PHP, [Zerops command line tool](/references/cli) and `composer`, `git` and `wget`.
 </p>
 
 The prepare runtime container does not contain your application code nor the built application. If you need to copy some folders or files from the build container to the runtime container (e.g. a configuration file) use the `addToRunPrepare` attribute in the [build section](#build-pipeline-configuration).
@@ -33640,7 +33583,7 @@ zerops:
     # ==== how to build your application ====
     build:
       ...
-      addToRunPrepare: ./runtime-config.yaml
+      addToRunPrepare: runtime-config.yaml
 
     # ==== how to run your application ====
     run:
@@ -33652,7 +33595,7 @@ zerops:
       ...
 ```
 
-In the example above Zerops will copy the `runtime-config.yaml` file from your build container **after the build has finished** into the new **prepare runtime** container. The copied files and folders will be available in the `/home/zerops` folder in the new prepare runtime container before the prepare commands are triggered.
+In the example above Zerops will copy the file listed in `addToRunPrepare` from your build container **after the build has finished** into the new **prepare runtime** container. The copied files and folders will be available in the `/home/zerops` folder in the new prepare runtime container before the prepare commands are triggered.
 
 ### initCommands
 
@@ -33680,12 +33623,12 @@ These commands are triggered in the runtime container before your PHP applicatio
 `run.initCommands` run in the `/var/www` directory.
 :::
 
-Use init commands to clean or initialise your application cache or similar operations.
+Use init commands to clean or initialize your application cache or similar operations.
 
 :::caution
 The init commands will delay the start of your application each time a new runtime container is started (including the horizontal [scaling](/php/how-to/scaling) or when a runtime container is restarted).
 
-Do not use the init commands for customising your runtime environment. Use the [run:prepareCommands](#preparecommands-1) attribute instead.
+Do not use the init commands for customizing your runtime environment. Use the [run:prepareCommands](#preparecommands-1) attribute instead.
 :::
 
 #### Command exit code
@@ -33695,42 +33638,6 @@ If any of the `initCommands` fails, it returns an exit code other than 0 and the
 #### Single or separated shell instances
 
 You can configure your `initCommands` to be run in a single shell instance or multiple shell instances. The format is identical to [build commands](#buildcommands).
-
-### documentRoot
-
-_OPTIONAL._ Customizes the folder that will be used as the root of the publicly accessible web server content.
-
-:::info
-By default, the document root is configured to `/var/www`.
-:::
-
-Customize the folder that will be used as the root of the publicly accessible web server content. Enter the path relative to the `/var/www` folder.
-E.g. `documentRoot: public` will set the web server document root to `/var/www/public`.
-
-```yaml
-zerops:
-  # hostname of your service
-  - setup: app
-    # ==== how to build your application ====
-    build: ...
-
-    # ==== how to run your application ====
-    run:
-      # OPTIONAL. Customise the folder that will be used as the root of the publicly
-      # accessible web server content. Enter the path relative to the /var/www folder.
-      documentRoot: public
-```
-
-### siteConfigPath
-
-_OPTIONAL._ Sets the custom Nginx or Apache configuration.
-
-:::info
-By default, the default [nginx](/php/how-to/customize-web-server#default-nginx-configuration) or [Apache](/php/how-to/customize-web-server#default-apache-configuration) web server configuration is set.
-:::
-
-The file must be deployed in the runtime container. Enter the path to the file relative to the `/var/www` folder.
-Read more about the [web server customization](/php/how-to/customize-web-server).
 
 ### envVariables
 
@@ -33754,6 +33661,26 @@ zerops:
 ```
 
 Read more about [environment variables](/php/how-to/env-variables) in Zerops.
+
+### start
+
+A PHP service doesn't need `start`. Zerops starts the web server and PHP-FPM for you.
+
+To run another process next to the web server, such as a queue worker, use [startCommands](/zerops-yaml/specification#startcommands-):
+
+```yaml
+zerops:
+  # hostname of your service
+  - setup: app
+    # ==== how to build your application ====
+    build: ...
+
+    # ==== how to run your application ====
+    run:
+      startCommands:
+        - command: php worker.php
+          name: worker
+```
 
 ### health check
 
@@ -33808,9 +33735,7 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # OPTIONAL. Customise the folder that will be used as the root of the publicly
-      # accessible web server content. Enter the path relative to the /var/www folder.
-      documentRoot: public
+      ...
 
       # OPTIONAL. Define a health check with a HTTP GET request option.
       # Configures the check on http://127.0.0.1:80/status
@@ -33857,9 +33782,7 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # OPTIONAL. Customise the folder that will be used as the root of the publicly
-      # accessible web server content. Enter the path relative to the /var/www folder.
-      documentRoot: public
+      ...
 
       # OPTIONAL. Define a health check with a shell command.
       healthCheck:
@@ -34008,6 +33931,44 @@ zerops:
 ```
 
 Read more about how the [readiness check works](/php/how-to/deploy-process#readiness-checks) in Zerops.
+
+## Web server configuration
+
+Set these attributes in the `run` section of your `zerops.yaml`.
+
+### documentRoot
+
+_OPTIONAL._ Customizes the folder that will be used as the root of the publicly accessible web server content.
+
+:::info
+By default, the document root is configured to `/var/www`.
+:::
+
+Enter the path relative to the `/var/www` folder.
+E.g. `documentRoot: public` will set the web server document root to `/var/www/public`.
+
+```yaml
+zerops:
+  # hostname of your service
+  - setup: app
+    # ==== how to build your application ====
+    build: ...
+
+    # ==== how to run your application ====
+    run:
+      documentRoot: public
+```
+
+### siteConfigPath
+
+_OPTIONAL._ Sets the custom Nginx or Apache configuration.
+
+:::info
+By default, the default [nginx](/php/how-to/customize-web-server#default-nginx-configuration) or [Apache](/php/how-to/customize-web-server#default-apache-configuration) web server configuration is set.
+:::
+
+The file must be deployed in the runtime container. Enter the path to the file relative to the `/var/www` folder.
+Read more about the [web server customization](/php/how-to/customize-web-server).
 
 
 ----------------------------------------
@@ -36980,12 +36941,18 @@ zerops:
       #   - sudo apk add something
       #   - curl something else
 
+      # OPTIONAL. Build your application
+      buildCommands:
+        - python3 -m pip install -r requirements.txt
+        - python3 build.py
+
       # REQUIRED. Select which files / folders to deploy after
       # the build has successfully finished
       deployFiles:
         - app.py
+        - static
 
-      # OPTIONAL. Copy files from build container to runtime container.
+      # OPTIONAL. Copy files from the build container to the runtime prepare container.
       addToRunPrepare:
         - requirements.txt
 
@@ -37002,11 +36969,12 @@ zerops:
       ports:
         # port number
         - port: 8000
+          httpSupport: true
 
-      # OPTIONAL. Customize the runtime Python environment by installing additional
-      # dependencies to the base Python runtime environment.
-      # prepareCommands:
-      #   - python3 -m pip install --ignore-installed -r requirements.txt
+      # OPTIONAL. Customize the runtime environment by installing additional
+      # dependencies to the base runtime environment.
+      prepareCommands:
+        - python3 -m pip install --ignore-installed -r requirements.txt
 
       # OPTIONAL. Run one or more commands each time a new runtime container
       # is started or restarted. These commands are triggered before
@@ -37075,8 +37043,7 @@ zerops:
 ```
 
 <p>
-  The base build environment contains Alpine Linux, the selected
-  major version of Python, [Zerops command line tool](/references/cli), `pip` and `git`.
+  The base build environment contains Alpine Linux, the selected major version of Python, [Zerops command line tool](/references/cli), `pip` and `git`.
 </p>
 
 :::info
@@ -37108,12 +37075,14 @@ Modifying the base technology will invalidate your build cache. See our [Build C
 
 ### os
 
-_DEPRECATED._ The operating system is part of the `base` value: `alpine/python@latest` or `ubuntu/python@latest`. Do not set `os` separately.
+_DEPRECATED._ The operating system is part of the `base` value, for example <code>alpine/python@latest</code>. Do not set `os` separately.
 
 We are currently using following os version:
 
-- <span>Alpine Linux</span>
-- <span>Ubuntu</span>
+<ul>
+  <li>Alpine Linux</li>
+  <li>Ubuntu</li>
+</ul>
 
 :::caution
 The os version is fixed and cannot be customized.
@@ -37129,8 +37098,7 @@ _OPTIONAL._ Customizes the build environment by installing additional dependenci
 
 The base build environment contains:
 
-- <span>Alpine Linux</span>
-- selected version of Python defined in the [base](#base) attribute
+- <span>Alpine Linux</span> and the version of Python from the [base](#base) attribute
 - [Zerops command line tool](/references/cli)
 - `pip` and `git`
 
@@ -37148,7 +37116,8 @@ zerops:
       # OPTIONAL. Customize the build environment by installing additional packages
       # or tools to the base build environment.
       prepareCommands:
-        - sudo apk add py3-pip # already installed for Python services
+        - sudo apk add something
+        - curl something else
       ...
 ```
 
@@ -37168,26 +37137,73 @@ These commands are skipped when using cached environment. Modifying `prepareComm
 
 If any command fails, it returns an exit code other than 0 and the build is canceled. Read the [build log](/python/how-to/logs#build-log) to troubleshoot the error. If the command ends successfully, it returns the exit code 0 and Zerops triggers the following command. When all prepare commands are finished, your custom build environment is ready for the build phase.
 
-#### Run prepare commands as a single shell instance
+#### Single or separated shell instances
+
+You can configure your prepare commands to be run in a single shell instance or multiple shell instances. The format is identical to [build commands](#buildcommands).
+
+### buildCommands
+
+_OPTIONAL._ Defines build commands.
+
+```yaml
+zerops:
+  # hostname of your service
+  - setup: app
+    # ==== how to build your application ====
+    build:
+      # REQUIRED. Set the base technology for the build environment:
+      base: alpine/python@latest
+
+      # OPTIONAL. Build your application
+      buildCommands:
+        - python3 -m pip install -r requirements.txt
+        - python3 build.py
+      ...
+```
+
+Build commands are optional. Zerops triggers each command in the defined order in a dedicated build container, running from the `/build/source` directory.
+
+Many Python applications need no build commands. Use them when the application has something to generate before the deploy, such as static files. In the example, `build.py` creates the `static` folder.
+
+Packages that you install in the build container aren't available in the runtime. Install the packages that your application needs in [run.prepareCommands](#preparecommands-1).
+
+Before the build commands are triggered the build container contains:
+
+1. base environment defined by the [base](#base) attribute
+2. optional customization of the base environment defined in the [prepareCommands](#preparecommands) attribute
+3. your application code
+
+#### Run build commands as a single shell instance
 
 Use following syntax to run all commands in the same environment context. For example, if one command changes the current directory, the next command continues in that directory. When one command creates an environment variable, the next command can access it.
 
 ```yaml
-prepareCommands:
+buildCommands:
   - |
-    sudo apk update
-    sudo apk add py3-pip # already installed for Python services
+    python3 -m pip install -r requirements.txt
+    python3 build.py
 ```
 
-#### Run prepare commands as a separate shell instances
+#### Run build commands as a separate shell instances
 
 When the following syntax is used, each command is triggered in a separate environment context. For example, each shell instance starts in the home directory again. When one command creates an environment variable, it won't be available for the next command.
 
 ```yaml
-prepareCommands:
-  - sudo apk update
-  - sudo apk add py3-pip # already installed for Python services
+buildCommands:
+  - python3 -m pip install -r requirements.txt
+  - python3 build.py
 ```
+
+#### Command exit code
+
+If any command fails, it returns an exit code other than 0 and the build is canceled. Read the [build log](/python/how-to/logs#build-log) to troubleshoot the error. If the error log doesn't contain any specific error message, try to run your build with the --verbose option.
+
+```yaml
+buildCommands:
+  - python3 -m pip install --verbose -r requirements.txt
+```
+
+If the command ends successfully, it returns the exit code 0 and Zerops triggers the following command. When all `buildCommands` are finished, the application build is completed and ready for the deploy phase.
 
 ### deployFiles
 
@@ -37198,6 +37214,7 @@ _REQUIRED._ Selects which files or folders will be deployed after the build has 
 # the build has successfully finished
 deployFiles:
   - app.py
+  - static
 ```
 
 Determines files or folders produced by your build, which should be deployed to your runtime service containers.
@@ -37213,6 +37230,7 @@ Deploys a folder, and a file from the project root directory:
 ```yaml
 deployFiles:
   - app.py
+  - static
 ```
 
 Deploys the whole content of the build container:
@@ -37254,7 +37272,6 @@ deployFiles: ./path/~/to/
 :::note Example
 By default, `./src/assets/fonts` deploys to `/var/www/src/assets/fonts`, keeping the full path. Adding `~`, like `./src/assets/~fonts`, shortens it to `/var/www/fonts`
 :::
-
 #### .deployignore
 
 Add a `.deployignore` file to the root of your project to specify which files and folders Zerops should ignore during deploy. The syntax follows the same pattern format as [`.gitignore`](https://git-scm.com/docs/gitignore#_pattern_format).
@@ -37339,7 +37356,7 @@ Read more about [environment variables](/python/how-to/env-variables) in Zerops.
 _OPTIONAL._ Sets the base technology for the runtime environment.
 If you don't specify the `run.base` attribute, Zerops keeps the current Python version for your runtime.
 
-Following options are available for Python builds:
+Following options are available for Python runtimes:
 
 - `alpine/python@3.14`, `alpine/python@latest`
 - `ubuntu/python@3.14`, `ubuntu/python@latest`
@@ -37361,13 +37378,12 @@ zerops:
     # ==== how to run your application ====
     run:
       # OPTIONAL. Sets the base technology for the runtime environment:
-        base: alpine/python@latest
+      base: alpine/python@latest
       ...
 ```
 
 <p>
-  The base runtime environment contains Alpine Linux, the
-  selected major version of Python, [Zerops command line tool](/references/cli), `pip` and `git`.
+  The base runtime environment contains Alpine Linux, the selected major version of Python, Zerops command line tool, `pip` and `git`.
 </p>
 
 :::info
@@ -37401,15 +37417,17 @@ To customize your build environment use the `prepareCommands` attribute.
 
 ### os
 
-_DEPRECATED._ The operating system is part of the `base` value: `alpine/python@latest` or `ubuntu/python@latest`. Do not set `os` separately.
+_DEPRECATED._ The operating system is part of the `base` value, for example <code>alpine/python@latest</code>. Do not set `os` separately.
 
 We are currently using following os version:
 
-- <span>Alpine Linux</span>
-- <span>Ubuntu</span>
+<ul>
+  <li>Alpine Linux</li>
+  <li>Ubuntu</li>
+</ul>
 
 :::caution
-The os version is fixed and cannot be customised.
+The os version is fixed and cannot be customized.
 :::
 
 ### ports
@@ -37418,7 +37436,7 @@ _OPTIONAL._ Specifies one or more internal ports on which your application will 
 
 Projects in Zerops represent a group of one or more services. Services can be of different types (runtime services, databases, message brokers, object storage, etc.). All services of the same project share a **dedicated private network**. To connect to a service within the same project, just use the service hostname and its internal port.
 
-For example, to connect to a Python service with hostname = "app" and port = 8000 from another service of the same project, simply use `app:8000`. Read more about [how to access a Python service](/references/networking/internal-access#basic-service-communication).
+For example, to connect to a service with hostname = "app" and port = 8000 from another service of the same project, simply use <code>app:8000</code>. Read more about [how to access a service](/references/networking/internal-access#basic-service-communication).
 
 Each port has following attributes:
 
@@ -37447,12 +37465,11 @@ Each port has following attributes:
 
 ### prepareCommands
 
-_OPTIONAL._ Customises the Python runtime environment by installing additional dependencies or tools to the runtime base environment.
+_OPTIONAL._ Customizes the Python runtime environment by installing additional dependencies or tools to the runtime base environment.
 
 <p>
-  The base Python environment contains Alpine Linux, the selected
-  major version of Python, [Zerops command line tool](/references/cli), `pip` and `git`. To install additional packages or tools add one or more
-  prepare commands:
+  The base Python environment contains Alpine Linux, the selected major version of Python, [Zerops command line tool](/references/cli) and `pip` and `git`. To install
+  additional packages or tools add one or more prepare commands:
 </p>
 
 ```yaml
@@ -37495,17 +37512,16 @@ Some packages or tools can take a long time to install. Therefore, Zerops caches
 
 To invalidate the custom runtime cache, follow the steps in [manual cache invalidation](/features/pipeline#manual-cache-invalidation).
 
-When the prepare cache is used, Zerops doesn't create a prepare runtime container and executes the deployment of your application directly.
+When the custom runtime cache is used, Zerops doesn't create a prepare runtime container and executes the deployment of your application directly.
 
 #### Single or separated shell instances
 
-You can configure your prepare commands to be run in a single shell instance or multiple shell instances. The format is identical to [build:prepareCommands](#preparecommands).
+You can configure your prepare commands to be run in a single shell instance or multiple shell instances. The format is identical to [build commands](#buildcommands).
 
 ### Copy folders or files from your build container
 
 <p>
-  The prepare runtime container contains Alpine Linux the
-  selected major version of Python, [Zerops command line tool](/references/cli), `pip` and `git`.
+  The prepare runtime container contains Alpine Linux, the selected major version of Python, [Zerops command line tool](/references/cli) and `pip` and `git`.
 </p>
 
 The prepare runtime container does not contain your application code nor the built application. If you need to copy some folders or files from the build container to the runtime container (e.g. a configuration file) use the `addToRunPrepare` attribute in the [build section](#build-pipeline-configuration).
@@ -37517,8 +37533,7 @@ zerops:
     # ==== how to build your application ====
     build:
       ...
-      addToRunPrepare:
-        - requirements.txt
+      addToRunPrepare: requirements.txt
 
     # ==== how to run your application ====
     run:
@@ -37529,7 +37544,7 @@ zerops:
       ...
 ```
 
-In the example above Zerops will copy the `runtime-config.yaml` file from your build container **after the build has finished** into the new **prepare runtime** container. The copied files and folders will be available in the `/home/zerops` folder in the new prepare runtime container before the prepare commands are triggered.
+In the example above Zerops will copy the file listed in `addToRunPrepare` from your build container **after the build has finished** into the new **prepare runtime** container. The copied files and folders will be available in the `/home/zerops` folder in the new prepare runtime container before the prepare commands are triggered.
 
 ### initCommands
 
@@ -37557,12 +37572,12 @@ These commands are triggered in the runtime container before your Python applica
 `run.initCommands` run in the `/var/www` directory.
 :::
 
-Use init commands to clean or initialise your application cache or similar operations.
+Use init commands to clean or initialize your application cache or similar operations.
 
 :::caution
 The init commands will delay the start of your application each time a new runtime container is started (including the horizontal [scaling](/python/how-to/scaling) or when a runtime container is restarted).
 
-Do not use the init commands for customising your runtime environment. Use the [run:prepareCommands](#preparecommands-1) attribute instead.
+Do not use the init commands for customizing your runtime environment. Use the [run:prepareCommands](#preparecommands-1) attribute instead.
 :::
 
 #### Command exit code
@@ -37571,7 +37586,7 @@ If any of the `initCommands` fails, it returns an exit code other than 0 and the
 
 #### Single or separated shell instances
 
-You can configure your `initCommands` to be run in a single shell instance or multiple shell instances. The format is identical to [build:prepareCommands](#preparecommands).
+You can configure your `initCommands` to be run in a single shell instance or multiple shell instances. The format is identical to [build commands](#buildcommands).
 
 ### envVariables
 
@@ -37609,8 +37624,7 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # REQUIRED. Your Python application start command
-      start: app.py
+      start: python3 app.py
 ```
 
 ### health check
@@ -37666,8 +37680,7 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # REQUIRED. Your Python application start command
-      start: app.py
+      ...
 
       # OPTIONAL. Define a health check with a HTTP GET request option.
       # Configures the check on http://127.0.0.1:80/status
@@ -37714,8 +37727,7 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # REQUIRED. Your Python application start command
-      start: app.py
+      ...
 
       # OPTIONAL. Define a health check with a shell command.
       healthCheck:
@@ -47965,8 +47977,7 @@ zerops:
 ```
 
 <p>
-  The base build environment contains Ubuntu or Alpine Linux (depending on the chosen base prefix), the selected
-  major version of Ruby, [Zerops command line tool](/references/cli), `gem`, `bundler` and `git` tools. A full native-extension toolchain (gcc, make, libpq-dev, libyaml-dev, libffi-dev, etc.) is included, so gems with C extensions build out of the box.
+  The base build environment contains Ubuntu or Alpine Linux (depending on the chosen base prefix), the selected major version of Ruby, [Zerops command line tool](/references/cli), `gem`, `bundler` and `git` tools. A full native-extension toolchain (gcc, make, libpq-dev, libyaml-dev, libffi-dev, etc.) is included, so gems with C extensions build out of the box.
 </p>
 
 :::info
@@ -48024,8 +48035,7 @@ _OPTIONAL._ Customizes the build environment by installing additional dependenci
 
 The base build environment contains:
 
-- <span>Ubuntu or Alpine Linux (depending on the chosen base prefix)</span>
-- selected version of Ruby defined in the [base](#base) attribute
+- <span>Ubuntu or Alpine Linux (depending on the chosen base prefix)</span> and the version of Ruby from the [base](#base) attribute
 - [Zerops command line tool](/references/cli)
 - `gem`, `bundler` and `git` tools
 
@@ -48313,8 +48323,7 @@ zerops:
 ```
 
 <p>
-  The base runtime environment contains Ubuntu or Alpine Linux (depending on the chosen base prefix), the
-  selected major version of Ruby, Zerops command line tool, `gem`, `bundler` and `git` tools. A full native-extension toolchain (gcc, make, libpq-dev, libyaml-dev, libffi-dev, etc.) is included, so gems with C extensions work out of the box.
+  The base runtime environment contains Ubuntu or Alpine Linux (depending on the chosen base prefix), the selected major version of Ruby, Zerops command line tool, `gem`, `bundler` and `git` tools. A full native-extension toolchain (gcc, make, libpq-dev, libyaml-dev, libffi-dev, etc.) is included, so gems with C extensions work out of the box.
 </p>
 
 :::info
@@ -48370,7 +48379,7 @@ _OPTIONAL._ Specifies one or more internal ports on which your application will 
 
 Projects in Zerops represent a group of one or more services. Services can be of different types (runtime services, databases, message brokers, object storage, etc.). All services of the same project share a **dedicated private network**. To connect to a service within the same project, just use the service hostname and its internal port.
 
-For example, to connect to a Ruby service with hostname = "app" and port = 8080 from another service of the same project, simply use <code>app:8080</code>. Read more about [how to access a Ruby service](/references/networking/internal-access#basic-service-communication).
+For example, to connect to a service with hostname = "app" and port = 8080 from another service of the same project, simply use <code>app:8080</code>. Read more about [how to access a service](/references/networking/internal-access#basic-service-communication).
 
 Each port has following attributes:
 
@@ -48402,8 +48411,7 @@ Each port has following attributes:
 _OPTIONAL._ Customizes the Ruby runtime environment by installing additional dependencies or tools to the runtime base environment.
 
 <p>
-  The base Ruby environment contains Ubuntu or Alpine Linux (depending on the chosen base prefix), the selected
-  major version of Ruby, [Zerops command line tool](/references/cli) and `gem`, `bundler` and `git` tools. To install
+  The base Ruby environment contains Ubuntu or Alpine Linux (depending on the chosen base prefix), the selected major version of Ruby, [Zerops command line tool](/references/cli) and `gem`, `bundler` and `git` tools. To install
   additional packages or tools add one or more prepare commands:
 </p>
 
@@ -48459,8 +48467,7 @@ You can configure your prepare commands to be run in a single shell instance or 
 ### Copy folders or files from your build container
 
 <p>
-  The prepare runtime container contains Ubuntu or Alpine Linux (depending on the chosen base prefix), the
-  selected major version of Ruby, [Zerops command line tool](/references/cli) and `gem`, `bundler` and `git` tools.
+  The prepare runtime container contains Ubuntu or Alpine Linux (depending on the chosen base prefix), the selected major version of Ruby, [Zerops command line tool](/references/cli) and `gem`, `bundler` and `git` tools.
 </p>
 
 The prepare runtime container does not contain your application code nor the built application. If you need to copy some folders or files from the build container to the runtime container (e.g. a configuration file) use the `addToRunPrepare` attribute in the [build section](#build-pipeline-configuration).
@@ -48472,7 +48479,7 @@ zerops:
     # ==== how to build your application ====
     build:
       ...
-      addToRunPrepare: ./runtime-config.yaml
+      addToRunPrepare: runtime-config.yaml
 
     # ==== how to run your application ====
     run:
@@ -48484,7 +48491,7 @@ zerops:
       ...
 ```
 
-In the example above Zerops will copy the `runtime-config.yaml` file from your build container **after the build has finished** into the new **prepare runtime** container. The copied files and folders will be available in the `/home/zerops` folder in the new prepare runtime container before the prepare commands are triggered.
+In the example above Zerops will copy the file listed in `addToRunPrepare` from your build container **after the build has finished** into the new **prepare runtime** container. The copied files and folders will be available in the `/home/zerops` folder in the new prepare runtime container before the prepare commands are triggered.
 
 ### initCommands
 
@@ -48565,7 +48572,6 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # REQUIRED. Your Ruby application start command
       start: bundle exec puma -b tcp://0.0.0.0:8080
 ```
 
@@ -48624,8 +48630,7 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # REQUIRED. Your Ruby application start command
-      start: bundle exec puma -b tcp://0.0.0.0:8080
+      ...
 
       # OPTIONAL. Define a health check with a HTTP GET request option.
       # Configures the check on http://127.0.0.1:80/status
@@ -48672,8 +48677,7 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # REQUIRED. Your Ruby application start command
-      start: bundle exec puma -b tcp://0.0.0.0:8080
+      ...
 
       # OPTIONAL. Define a health check with a shell command.
       healthCheck:
@@ -50413,8 +50417,7 @@ zerops:
 ```
 
 <p>
-  The base build environment contains Alpine Linux, the selected
-  major version of Rust, [Zerops command line tool](/references/cli), `npm`, `yarn`, `git` and `npx` tools.
+  The base build environment contains Alpine Linux, the selected major version of Rust, [Zerops command line tool](/references/cli), `npm`, `yarn`, `git` and `npx` tools.
 </p>
 
 :::info
@@ -50469,8 +50472,7 @@ _OPTIONAL._ Customizes the build environment by installing additional dependenci
 
 The base build environment contains:
 
-- <span>Alpine Linux</span>
-- selected version of Rust defined in the [base](#base) attribute
+- <span>Alpine Linux</span> and the version of Rust from the [base](#base) attribute
 - [Zerops command line tool](/references/cli)
 - `npm`, `yarn`, `git` and `npx` tools
 
@@ -50743,8 +50745,7 @@ zerops:
 ```
 
 <p>
-  The base runtime environment contains Alpine Linux, the
-  selected major version of Rust, Zerops command line tool, `npm`, `yarn`, `git` and `npx` tools.
+  The base runtime environment contains Alpine Linux, the selected major version of Rust, Zerops command line tool, `npm`, `yarn`, `git` and `npx` tools.
 </p>
 
 :::info
@@ -50797,7 +50798,7 @@ _OPTIONAL._ Specifies one or more internal ports on which your application will 
 
 Projects in Zerops represent a group of one or more services. Services can be of different types (runtime services, databases, message brokers, object storage, etc.). All services of the same project share a **dedicated private network**. To connect to a service within the same project, just use the service hostname and its internal port.
 
-For example, to connect to a Rust service with hostname = "app" and port = 8080 from another service of the same project, simply use <code>app:8080</code>. Read more about [how to access a Rust service](/references/networking/internal-access#basic-service-communication).
+For example, to connect to a service with hostname = "app" and port = 8080 from another service of the same project, simply use <code>app:8080</code>. Read more about [how to access a service](/references/networking/internal-access#basic-service-communication).
 
 Each port has following attributes:
 
@@ -50829,8 +50830,7 @@ Each port has following attributes:
 _OPTIONAL._ Customizes the Rust runtime environment by installing additional dependencies or tools to the runtime base environment.
 
 <p>
-  The base Rust environment contains Alpine Linux, the selected
-  major version of Rust, [Zerops command line tool](/references/cli) and `npm`, `yarn`, `git` and `npx` tools. To install
+  The base Rust environment contains Alpine Linux, the selected major version of Rust, [Zerops command line tool](/references/cli) and `npm`, `yarn`, `git` and `npx` tools. To install
   additional packages or tools add one or more prepare commands:
 </p>
 
@@ -50884,8 +50884,7 @@ You can configure your prepare commands to be run in a single shell instance or 
 ### Copy folders or files from your build container
 
 <p>
-  The prepare runtime container contains Alpine Linux, the
-  selected major version of Rust, [Zerops command line tool](/references/cli) and `npm`, `yarn`, `git` and `npx` tools.
+  The prepare runtime container contains Alpine Linux, the selected major version of Rust, [Zerops command line tool](/references/cli) and `npm`, `yarn`, `git` and `npx` tools.
 </p>
 
 The prepare runtime container does not contain your application code nor the built application. If you need to copy some folders or files from the build container to the runtime container (e.g. a configuration file) use the `addToRunPrepare` attribute in the [build section](#build-pipeline-configuration).
@@ -50897,7 +50896,7 @@ zerops:
     # ==== how to build your application ====
     build:
       ...
-      addToRunPrepare: ./runtime-config.yaml
+      addToRunPrepare: runtime-config.yaml
 
     # ==== how to run your application ====
     run:
@@ -50909,7 +50908,7 @@ zerops:
       ...
 ```
 
-In the example above Zerops will copy the `runtime-config.yaml` file from your build container **after the build has finished** into the new **prepare runtime** container. The copied files and folders will be available in the `/home/zerops` folder in the new prepare runtime container before the prepare commands are triggered.
+In the example above Zerops will copy the file listed in `addToRunPrepare` from your build container **after the build has finished** into the new **prepare runtime** container. The copied files and folders will be available in the `/home/zerops` folder in the new prepare runtime container before the prepare commands are triggered.
 
 ### initCommands
 
@@ -50989,7 +50988,6 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # REQUIRED. Your Rust application start command
       start: ./app
 ```
 
@@ -51046,8 +51044,7 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # REQUIRED. Your Rust application start command
-      start: ./app
+      ...
 
       # OPTIONAL. Define a health check with a HTTP GET request option.
       # Configures the check on http://127.0.0.1:80/status
@@ -51094,8 +51091,7 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # REQUIRED. Your Rust application start command
-      start: ./app
+      ...
 
       # OPTIONAL. Define a health check with a shell command.
       healthCheck:
@@ -54908,20 +54904,22 @@ zerops:
 
       # OPTIONAL. Customize the build environment by installing additional packages
       # or tools to the base build environment.
-      prepareCommands:
-        - sudo apt-get something
-        - curl something else
+      # prepareCommands:
+      #   - sudo apt-get update
+      #   - sudo apt-get install -y some-package
 
-      # OPTIONAL. Build your application, e.g. with not officially supported version of your favourite technology
+      # OPTIONAL. Build your application
       buildCommands:
-        - go build -o app main.go
+        - ./build.sh
+
       # REQUIRED. Select which files / folders to deploy after
       # the build has successfully finished
-      deployFiles: app
+      deployFiles:
+        - app
 
       # OPTIONAL. Which files / folders you want to cache for the next build.
       # Next builds will be faster when the cache is used.
-      cache: some_file
+      # cache: some_file
 
     # ==== how to run your application ====
     run:
@@ -54932,20 +54930,21 @@ zerops:
       ports:
         # port number
         - port: 8080
+          httpSupport: true
 
-      # OPTIONAL. Customize the runtime Ubuntu environment by installing additional
-      # dependencies to the base Ubuntu runtime environment.
-      prepareCommands:
-        - sudo apt-get something
-        - curl something else
+      # OPTIONAL. Customize the runtime environment by installing additional
+      # dependencies to the base runtime environment.
+      # prepareCommands:
+      #   - sudo apt-get update
+      #   - sudo apt-get install -y some-package
 
       # OPTIONAL. Run one or more commands each time a new runtime container
       # is started or restarted. These commands are triggered before
       # your Ubuntu application is started.
-      initCommands:
-       - rm -rf ./cache
+      # initCommands:
+      #  - rm -rf ./cache
 
-      # REQUIRED. Your Ubuntu application start command
+      # OPTIONAL. Your Ubuntu application start command
       start: ./app
 ```
 
@@ -55033,6 +55032,10 @@ To customize your build environment use the [prepareCommands](#preparecommands) 
 Modifying the base technology will invalidate your build cache. See our [Build Cache Documentation](/features/build-cache) for more details about cache invalidation.
 :::
 
+### os
+
+_DEPRECATED._ The operating system is part of the `base` value, for example <code>ubuntu@26.04</code>. Do not set `os` separately.
+
 ### prepareCommands
 
 _OPTIONAL._ Customizes the build environment by installing additional dependencies or tools to the base build environment.
@@ -55057,8 +55060,8 @@ zerops:
       # OPTIONAL. Customize the build environment by installing additional packages
       # or tools to the base build environment.
       prepareCommands:
-        - sudo apt-get something
-        - curl something else
+        - sudo apt-get update
+        - sudo apt-get install -y some-package
       ...
 ```
 
@@ -55097,19 +55100,46 @@ zerops:
 
       # OPTIONAL. Build your application
       buildCommands:
-        - <your build commands>
+        - ./build.sh
       ...
 ```
 
 Build commands are optional. Zerops triggers each command in the defined order in a dedicated build container, running from the `/build/source` directory.
 
+The commands depend on the technology that you build with. See the page of your technology, for example [Node.js](/nodejs/how-to/build-pipeline), [Go](/go/how-to/build-pipeline) or [Python](/python/how-to/build-pipeline).
+
 Before the build commands are triggered the build container contains:
 
 1. base environment defined by the [base](#base) attribute
-2. optional customisation of the base environment defined in the [prepareCommands](#preparecommands) attribute
+2. optional customization of the base environment defined in the [prepareCommands](#preparecommands) attribute
 3. your application code
 
-For detailed information about build commands, including how to run commands in single or separate shell instances and command exit code handling, refer to the documentation for your specific technology (e.g., [Node.js](/nodejs/how-to/build-pipeline), [Go](/ubuntu/how-to/build-pipeline), [Python](/python/how-to/build-pipeline), etc.).
+#### Run build commands as a single shell instance
+
+Use following syntax to run all commands in the same environment context. For example, if one command changes the current directory, the next command continues in that directory. When one command creates an environment variable, the next command can access it.
+
+```yaml
+buildCommands:
+  - |
+    cd src
+    ./build.sh
+```
+
+#### Run build commands as a separate shell instances
+
+When the following syntax is used, each command is triggered in a separate environment context. For example, each shell instance starts in the home directory again. When one command creates an environment variable, it won't be available for the next command.
+
+```yaml
+buildCommands:
+  - cd src
+  - ./build.sh
+```
+
+#### Command exit code
+
+If any command fails, it returns an exit code other than 0 and the build is canceled. Read the [build log](/ubuntu/how-to/logs#build-log) to troubleshoot the error.
+
+If the command ends successfully, it returns the exit code 0 and Zerops triggers the following command. When all `buildCommands` are finished, the application build is completed and ready for the deploy phase.
 
 ### deployFiles
 
@@ -55177,7 +55207,6 @@ deployFiles: ./path/~/to/
 :::note Example
 By default, `./src/assets/fonts` deploys to `/var/www/src/assets/fonts`, keeping the full path. Adding `~`, like `./src/assets/~fonts`, shortens it to `/var/www/fonts`
 :::
-
 #### .deployignore
 
 Add a `.deployignore` file to the root of your project to specify which files and folders Zerops should ignore during deploy. The syntax follows the same pattern format as [`.gitignore`](https://git-scm.com/docs/gitignore#_pattern_format).
@@ -55220,7 +55249,7 @@ _OPTIONAL._ Defines which files or folders will be cached for the next build.
 ```yaml
 # OPTIONAL. Which files / folders you want to cache for the next build.
 # Next builds will be faster when the cache is used.
-cache: file.txt
+cache: some_file
 ```
 
 The cache attribute helps optimize build times by preserving specified files between builds.
@@ -55262,7 +55291,7 @@ Read more about [environment variables](/ubuntu/how-to/env-variables) in Zerops.
 _OPTIONAL._ Sets the base technology for the runtime environment.
 If you don't specify the `run.base` attribute, Zerops keeps the current Ubuntu version for your runtime.
 
-Following options are available for Ubuntu builds:
+Following options are available for Ubuntu runtimes:
 
 - `ubuntu@26.04`, `ubuntu@latest`
 - `ubuntu@24.04`
@@ -55281,7 +55310,7 @@ zerops:
     # ==== how to run your application ====
     run:
       # OPTIONAL. Sets the base technology for the runtime environment:
-        base: ubuntu@26.04
+      base: ubuntu@26.04
       ...
 ```
 
@@ -55316,7 +55345,11 @@ zerops:
 
 See the full list of supported [run base environments](/zerops-yaml/base-list).
 
-To customise your build environment use the `prepareCommands` attribute.
+To customize your build environment use the `prepareCommands` attribute.
+
+### os
+
+_DEPRECATED._ The operating system is part of the `base` value, for example <code>ubuntu@26.04</code>. Do not set `os` separately.
 
 ### ports
 
@@ -55324,7 +55357,7 @@ _OPTIONAL._ Specifies one or more internal ports on which your application will 
 
 Projects in Zerops represent a group of one or more services. Services can be of different types (runtime services, databases, message brokers, object storage, etc.). All services of the same project share a **dedicated private network**. To connect to a service within the same project, just use the service hostname and its internal port.
 
-For example, to connect to a Ubuntu service with hostname = "app" and port = 8080 from another service of the same project, simply use `app:8080`. Read more about [how to access a Ubuntu service](/references/networking/internal-access#basic-service-communication).
+For example, to connect to a service with hostname = "app" and port = 8080 from another service of the same project, simply use <code>app:8080</code>. Read more about [how to access a service](/references/networking/internal-access#basic-service-communication).
 
 Each port has following attributes:
 
@@ -55353,10 +55386,11 @@ Each port has following attributes:
 
 ### prepareCommands
 
-_OPTIONAL._ Customises the Ubuntu runtime environment by installing additional dependencies or tools to the runtime base environment.
+_OPTIONAL._ Customizes the Ubuntu runtime environment by installing additional dependencies or tools to the runtime base environment.
 
 <p>
-  The base Ubuntu environment contains Ubuntu, [Zerops command line tool](/references/cli) and `git` and `wget`. To install additional packages or tools add one or more prepare commands:
+  The base Ubuntu environment contains Ubuntu, [Zerops command line tool](/references/cli) and `git` and `wget`. To install
+  additional packages or tools add one or more prepare commands:
 </p>
 
 ```yaml
@@ -55372,8 +55406,8 @@ zerops:
       # OPTIONAL. Customise the runtime environment by installing additional packages
       # or tools to the base Ubuntu runtime environment.
       prepareCommands:
-        - sudo apt-get something
-        - curl something else
+        - sudo apt-get update
+        - sudo apt-get install -y some-package
       ...
 ```
 
@@ -55400,7 +55434,7 @@ Some packages or tools can take a long time to install. Therefore, Zerops caches
 
 To invalidate the custom runtime cache, follow the steps in [manual cache invalidation](/features/pipeline#manual-cache-invalidation).
 
-When the prepare cache is used, Zerops doesn't create a prepare runtime container and executes the deployment of your application directly.
+When the custom runtime cache is used, Zerops doesn't create a prepare runtime container and executes the deployment of your application directly.
 
 #### Single or separated shell instances
 
@@ -55421,19 +55455,19 @@ zerops:
     # ==== how to build your application ====
     build:
       ...
-      addToRunPrepare: ./runtime-config.yaml
+      addToRunPrepare: runtime-config.yaml
 
     # ==== how to run your application ====
     run:
       # OPTIONAL. Customise the runtime environment by installing additional packages
       # or tools to the base Ubuntu runtime environment.
       prepareCommands:
-        - sudo apt-get something
-        - curl something else
+        - sudo apt-get update
+        - sudo apt-get install -y some-package
       ...
 ```
 
-In the example above Zerops will copy the `runtime-config.yaml` file from your build container **after the build has finished** into the new **prepare runtime** container. The copied files and folders will be available in the `/home/zerops` folder in the new prepare runtime container before the prepare commands are triggered.
+In the example above Zerops will copy the file listed in `addToRunPrepare` from your build container **after the build has finished** into the new **prepare runtime** container. The copied files and folders will be available in the `/home/zerops` folder in the new prepare runtime container before the prepare commands are triggered.
 
 ### initCommands
 
@@ -55461,12 +55495,12 @@ These commands are triggered in the runtime container before your Ubuntu applica
 `run.initCommands` run in the `/var/www` directory.
 :::
 
-Use init commands to clean or initialise your application cache or similar operations.
+Use init commands to clean or initialize your application cache or similar operations.
 
 :::caution
 The init commands will delay the start of your application each time a new runtime container is started (including the horizontal [scaling](/ubuntu/how-to/scaling) or when a runtime container is restarted).
 
-Do not use the init commands for customising your runtime environment. Use the [run:prepareCommands](#preparecommands-1) attribute instead.
+Do not use the init commands for customizing your runtime environment. Use the [run:prepareCommands](#preparecommands-1) attribute instead.
 :::
 
 #### Command exit code
@@ -55513,7 +55547,6 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # OPTIONAL. Your Ubuntu application start command
       start: ./app
 ```
 
@@ -55570,8 +55603,7 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # OPTIONAL. Your Ubuntu application start command
-      start: ./app
+      ...
 
       # OPTIONAL. Define a health check with a HTTP GET request option.
       # Configures the check on http://127.0.0.1:80/status
@@ -55618,8 +55650,7 @@ zerops:
 
     # ==== how to run your application ====
     run:
-      # REQUIRED. Your Ubuntu application start command
-      start: ./app
+      ...
 
       # OPTIONAL. Define a health check with a shell command.
       healthCheck:
