@@ -1,0 +1,223 @@
+---
+title: Managed Services Reference for AI Agents
+description: Type, ports, generated variables and a connection example for every managed service on Zerops, on one page.
+---
+
+Every section lists what you need to create a service and connect to it, and links to the page with the details.
+To pick a service, start with the [decision pages](/agents/overview#choose-services).
+
+## How to connect
+
+- Services in a project reach each other by hostname, for example `db:5432` or `http://search:7700`. Use `http://`, not `https://`, inside the project.
+- Read the credentials through [references](/features/env-variables#across-services) in `run.envVariables` of your `zerops.yaml`. In the examples, replace the first part of a reference, such as `db` in `${db_password}`, with the hostname of your service.
+- Every service also has the variable `hostname`.
+- Write the variant in the type: `:single` is one container and `:ha` is a highly available setup with a fixed number of containers. You can't change it later.
+- The [import schema](/agents/overview#check-types-versions-and-profiles) lists the current versions.
+
+## PostgreSQL
+
+- **Type:** `postgresql:single@18` or `postgresql:ha@18`, with a [`profile`](/agents/choose-database#decide-before-you-create-the-service)
+- **Ports:** 5432, 6432 (pgBouncer, TLS only), 5433 (read replicas, HA only)
+- **Variables:** `connectionString`, `user`, `password`, `port`, `dbName`, `superUser`, `superUserPassword`, `connectionTlsString`, `portTls`. HA also has `connectionStringReplicas` and `portReplicas`.
+
+```yaml
+DATABASE_URL: ${db_connectionString}/${db_dbName}
+```
+
+- The connection strings don't name a database, so append it.
+- Creating an [extension](/postgresql/how-to/manage#extensions) needs the `superUser`.
+
+Details: [connect to PostgreSQL](/postgresql/how-to/connect)
+
+## MariaDB
+
+- **Type:** `mariadb:single@10.6` or `mariadb:ha@10.6`
+- **Ports:** 3306
+- **Variables:** `connectionString`, `user`, `password`, `port`, `dbName`
+
+```yaml
+DATABASE_URL: ${db_connectionString}/${db_dbName}
+```
+
+- The connection string starts with `mysql://` and doesn't name a database, so append it.
+
+Details: [connect to MariaDB](/mariadb/how-to/connect)
+
+## Valkey
+
+- **Type:** `valkey:single@8.1` or `valkey:ha@8.1`, with a [`profile`](/agents/choose-cache#set-up-valkey)
+- **Ports:** 6379, 6380 (TLS), 7000 and 7001 (TLS) for the read replicas, HA only
+- **Variables:** `connectionString`, `password`, `port`, `connectionTlsString`, `portTls`. HA also has `connectionStringReplicas`, `portReplicas`, `connectionTlsStringReplicas` and `portTlsReplicas`.
+
+```yaml
+REDIS_URL: ${cache_connectionString}
+```
+
+- The password is required. The username is `default`, and no variable holds it.
+
+Details: [connecting to Valkey](/valkey/overview#connecting)
+
+## Elasticsearch
+
+- **Type:** `elasticsearch:single@9.2` or `elasticsearch:ha@9.2`
+- **Ports:** 9200 (HTTP)
+- **Variables:** `connectionString`, `user`, `password`, `port`
+
+```yaml
+ELASTICSEARCH_URL: ${search_connectionString}
+ELASTICSEARCH_USER: ${search_user}
+ELASTICSEARCH_PASSWORD: ${search_password}
+```
+
+- The connection string doesn't contain the credentials. Pass them with HTTP basic authentication.
+- The variables `PLUGINS` and `HEAP_PERCENT` configure the service.
+
+Details: [Elasticsearch](/elasticsearch/overview)
+
+## Meilisearch
+
+- **Type:** `meilisearch:single@1.44`. It has no HA variant.
+- **Ports:** 7700 (HTTP)
+- **Variables:** `connectionString`, `port`, `masterKey`, `defaultAdminKey`, `defaultSearchKey`. Newer versions also have `defaultReadOnlyKey` and `defaultChatKey`.
+
+```yaml
+MEILI_HOST: ${search_connectionString}
+MEILI_ADMIN_KEY: ${search_defaultAdminKey}
+MEILI_SEARCH_KEY: ${search_defaultSearchKey}
+```
+
+- Only the `defaultSearchKey` is safe in a frontend.
+
+Details: [Meilisearch](/meilisearch/overview)
+
+## Typesense
+
+- **Type:** `typesense:single@30.2` or `typesense:ha@30.2`
+- **Ports:** 8108 (HTTP)
+- **Variables:** `connectionString`, `port`, `apiKey`
+
+```yaml
+TYPESENSE_URL: ${search_connectionString}
+TYPESENSE_API_KEY: ${search_apiKey}
+```
+
+- Send the key in the `X-Typesense-Api-Key` header.
+
+Details: [Typesense](/typesense/overview)
+
+## Qdrant
+
+- **Type:** `qdrant:single@1.12` or `qdrant:ha@1.12`
+- **Ports:** 6333 (HTTP), 6334 (gRPC)
+- **Variables:** `connectionString`, `port`, `grpcConnectionString`, `grpcPort`, `apiKey`, `readOnlyApiKey`
+
+```yaml
+QDRANT_URL: ${vectors_connectionString}
+QDRANT_API_KEY: ${vectors_apiKey}
+```
+
+- It has no public access.
+
+Details: [Qdrant](/qdrant/overview)
+
+## ClickHouse
+
+- **Type:** `clickhouse:single@25.3` or `clickhouse:ha@25.3`
+- **Ports:** 9000 (native), 8123 (HTTP), 9004 (MySQL protocol), 9005 (PostgreSQL protocol)
+- **Variables:** `connectionString`, `user`, `password`, `dbName`, `port`, `portNative`, `portHttp`, `portMysql`, `portPostgresql`, `superUser`, `superUserPassword`, `clusterName`
+
+```yaml
+CLICKHOUSE_URL: ${analytics_connectionString}/${analytics_dbName}
+```
+
+- The connection string is for the native protocol and doesn't name a database, so append it.
+- A client that uses HTTP needs `http://${analytics_hostname}:${analytics_portHttp}`, the `user` and the `password`.
+- The HA variant replicates only tables with a `Replicated*MergeTree` engine. See [replication](/clickhouse/overview#replication-configuration).
+
+Details: [ClickHouse](/clickhouse/overview)
+
+## NATS
+
+- **Type:** `nats:single@2.12` or `nats:ha@2.12`
+- **Ports:** 4222, 8222 (HTTP monitoring)
+- **Variables:** `connectionString`, `user`, `password`, `port`, `portManagement`
+
+```yaml
+NATS_URL: ${queue_connectionString}
+```
+
+- The connection string contains the credentials.
+- The variables `JET_STREAM_ENABLED` and `MAX_PAYLOAD` configure the service.
+
+Details: [NATS](/nats/overview)
+
+## Kafka
+
+- **Type:** `kafka:single@3.9` or `kafka:ha@3.9`
+- **Ports:** 9092
+- **Variables:** `user`, `password`, `port`
+
+```yaml
+KAFKA_BROKERS: ${events_hostname}:${events_port}
+KAFKA_USER: ${events_user}
+KAFKA_PASSWORD: ${events_password}
+```
+
+- Connect with the security protocol `SASL_PLAINTEXT` and the mechanism `PLAIN`.
+
+Details: [Kafka](/kafka/overview)
+
+## Object Storage
+
+- **Type:** `object-storage`, without a version and a variant. `objectStorageSize` sets its size in GB and `objectStoragePolicy` the access to the bucket.
+- **Variables:** `apiUrl`, `apiHost`, `accessKeyId`, `secretAccessKey`, `bucketName`, `location`, `quotaGBytes`
+
+```yaml
+S3_ENDPOINT: ${storage_apiUrl}
+S3_BUCKET: ${storage_bucketName}
+S3_ACCESS_KEY_ID: ${storage_accessKeyId}
+S3_SECRET_ACCESS_KEY: ${storage_secretAccessKey}
+S3_REGION: us-east-1
+```
+
+- Each service has one bucket. Its name is generated.
+- Turn on path-style addressing in the client. See [configure an S3 client](/object-storage/how-to/access#configure-an-s3-client).
+
+Details: [access Object Storage](/object-storage/how-to/access)
+
+## Local Storage
+
+- **Type:** `local-storage:single@1`. It has no HA variant.
+- **Connection:** a volume that Zerops mounts into the containers of a runtime service.
+
+```yaml
+run:
+  volume:
+    hostname: data
+    mountPath: /srv/data
+```
+
+- It's the storage to use for SQLite and other databases that keep their data in files.
+- All services that mount it run on one physical machine.
+
+Details: [connect Local Storage](/local-storage/how-to/connect)
+
+## SeaweedFS
+
+- **Type:** `seaweedfs:single@3.85` or `seaweedfs:ha@3.85`
+- **Ports:** 8888 (filer, HTTP)
+- **Variables:** `port`
+
+```yaml
+run:
+  startCommands:
+    - name: app
+      command: npm start
+    - name: storage
+      command: sudo zsc shared-storage mount files
+```
+
+- The example mounts the service `files` to `/mnt/files`. The mount exists only while the container runs.
+- Don't use it for SQLite or other databases that keep their data in files. Use Local Storage.
+
+Details: [SeaweedFS](/seaweedfs/overview#connecting)

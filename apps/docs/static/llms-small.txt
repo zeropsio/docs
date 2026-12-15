@@ -205,6 +205,363 @@ Search over data in PostgreSQL may need no extra service. Otherwise use Meilisea
 
 ----------------------------------------
 
+# Agents > Configuration
+
+Source: https://docs.zerops.io/agents/configuration.md
+
+
+This page condenses what an agent needs to write both YAML files. Each section links to the page with the details.
+
+Two files configure an application:
+
+- The **import YAML** (`zerops-import.yaml`) creates services: their names, types, resources and secrets. You apply it once. See the [import reference](/references/import).
+- **`zerops.yaml`** in the root of the repository says how each service is built, deployed and started. Zerops reads it on every deploy. See the [specification](/zerops-yaml/specification).
+
+Validate both against their [JSON schemas](/agents/overview#check-types-versions-and-profiles).
+
+## Import YAML
+
+```yaml title="zerops-import.yaml"
+#yamlPreprocessor=on
+services:
+  - hostname: db
+    type: postgresql:single@18
+    profile: oltp-hobby
+    priority: 10
+
+  - hostname: app
+    type: alpine/nodejs@22
+    minContainers: 1
+    maxContainers: 3
+    vault:
+      LOG_LEVEL: info
+      SESSION_SECRET:
+        value: <@generateRandomString(<32>)>
+        sensitive: true
+```
+
+- **`hostname`** is the internal DNS name of the service. It has at most 40 lowercase letters and digits and starts with a letter.
+- **`type`** includes the OS of a runtime and the variant of a managed service. See [Choose a runtime base](/agents/choose-runtime-base) and [Managed services](/agents/managed-services).
+- **`minContainers` and `maxContainers`** are for runtime services only. The import of a managed service with either of them fails. Its container count is fixed by the type and the variant.
+- **`verticalAutoscaling`** sets the limits of CPU, RAM and disk. Object Storage doesn't accept it. See [scaling](/features/scaling).
+- **`priority`** orders the creation. Give databases a higher number than the services that need them.
+- **`vault`** holds the variables that don't belong in the repository. See [vault entries](/references/import#vault-entries).
+- **`startWithoutCode: true`** starts a runtime service before its first deploy. Without it, the service waits for a deploy in the status `READY_TO_DEPLOY`.
+- **`override: true`** applies the import to an existing runtime service with the same hostname. Without it, the import fails. Together with `startWithoutCode: true`, it starts a service that waits for its first deploy.
+- **`enableSubdomainAccess: true`** works on a runtime service only together with `buildFromGit` or `zeropsYaml`. In any other case, enable the subdomain after the first deploy, for example with `zcli service enable-subdomain`.
+
+Functions such as `<@generateRandomString(<32>)>` need `#yamlPreprocessor=on` on the first line. They run once, during the import. See [YAML preprocessing](/references/import-yaml/pre-processor).
+
+## zerops.yaml
+
+```yaml title="zerops.yaml"
+zerops:
+  - setup: app
+    build:
+      base: alpine/nodejs@22
+      buildCommands:
+        - npm ci
+        - npm run build
+      deployFiles:
+        - dist
+        - node_modules
+        - package.json
+      cache: node_modules
+    deploy:
+      readinessCheck:
+        httpGet:
+          port: 3000
+          path: /health
+    run:
+      base: alpine/nodejs@22
+      ports:
+        - port: 3000
+          httpSupport: true
+      envVariables:
+        NODE_ENV: production
+        DATABASE_URL: ${db_connectionString}/${db_dbName}
+      initCommands:
+        - zsc exec-once ${ZEROPS_appVersionId}-migrate -- npm run db:migrate
+      start: npm start
+```
+
+- **`setup`** is the hostname of the service, or any name that you pass to the deploy, for example `zcli push --setup app`.
+- **`deployFiles`** is the only way for files to get from the build to the runtime. List everything that the application needs, including `node_modules` or `vendor`. The build fails if a listed path doesn't exist. `dist` ends up in `/var/www/dist`, and `dist/~` puts the content of `dist` directly into `/var/www`. The paths in `start` must match. See [deployFiles](/zerops-yaml/specification#deployfiles-).
+- **`cache`** keeps the listed paths for the next build. `cache: true` keeps only files outside `/build/source`, so it doesn't cache `node_modules`. See [build cache](/features/build-cache#architecture-overview).
+- **`ports`** with `httpSupport: true` can get a subdomain or a domain. The application must [listen on all interfaces](/references/networking/internal-access#listen-on-all-interfaces).
+- **`readinessCheck`** holds back the traffic until a new container answers, and **[`healthCheck`](/zerops-yaml/specification#healthcheck-)** restarts a container that stopped answering.
+
+## Where a command runs
+
+| Commands | When they run | Working directory | What they can use |
+|---|---|---|---|
+| `build.prepareCommands` | Before the build, and only when the [build cache](/features/build-cache#cache-invalidation-reference) doesn't have their result | `/home/zerops` | The tools of `build.base`, and `sudo` |
+| `build.buildCommands` | In every build | `/build/source` | The source code |
+| `run.prepareCommands` | On the first deploy, and when `run.base`, `run.prepareCommands` or the files from `build.addToRunPrepare` [change](/features/pipeline#custom-runtime-image-caching) | `/home/zerops` | Files from `build.addToRunPrepare`. The deployed files aren't there yet. |
+| `run.initCommands` | On every start of a container | `/var/www` | The deployed files, the variables and the other services |
+| `run.start` | After `initCommands` | `/var/www` | The same as `initCommands` |
+
+- Install packages in `prepareCommands`, with `sudo`. The build and the runtime are separate containers, so install a package in both if both need it.
+- Install another technology with [`zsc install`](/references/zsc#install), for example `sudo zsc install alpine/python@3.12`. Write a single technology in each `base`.
+- Run migrations in `initCommands`, with [`zsc exec-once`](/references/zsc#exec-once) so that only one container runs them.
+- Create caches that contain absolute paths in `initCommands`, for example `php artisan config:cache`. The build runs in `/build/source` and the application in `/var/www`.
+
+## Variables
+
+| Value | Where you set it | How the application reads it |
+|---|---|---|
+| Configuration that belongs in the repository | `run.envVariables` | By its name |
+| A secret or a setting of one service | `vault` of the service, or the GUI | By its name. It needs no line in `zerops.yaml`. |
+| A value that all runtime services share | `vault` of the project, or the GUI | By its name. It needs no line in `zerops.yaml`. |
+| A value of another service, such as a database password | The other service generates it | Through a reference, for example `DB_PASSWORD: ${db_password}` in `run.envVariables` |
+
+- Don't repeat a variable from the `vault` in `run.envVariables`. The line [replaces it permanently](/features/env-variables#variable-precedence).
+- A variable can't reference itself, and a reference to a variable that doesn't exist stays in the value as literal text. Write a default with `${NAME:-default}`. See [default values and modifiers](/features/env-variables#default-values-and-modifiers).
+- The build has the variables of the service with the `RUNTIME_` prefix. See [build and runtime environments](/features/env-variables#between-build-and-runtime-environments).
+- A changed variable reaches the application after a restart of the service. A change in `zerops.yaml` needs a deploy.
+
+## What you can't change later
+
+Create a new service to change any of these:
+
+- the hostname
+- the variant of a managed service, `:single` or `:ha`
+- the name of an Object Storage bucket
+
+The [Serious core](/features/infrastructure#project-core-upgrade) of a project can't be changed back to the Lightweight core.
+
+A deploy replaces the containers, so files that the application wrote to its disk are lost. See [container filesystem is volatile](/storage/overview#container-filesystem-is-volatile).
+
+
+----------------------------------------
+
+# Agents > Managed Services
+
+Source: https://docs.zerops.io/agents/managed-services.md
+
+
+Every section lists what you need to create a service and connect to it, and links to the page with the details.
+To pick a service, start with the [decision pages](/agents/overview#choose-services).
+
+## How to connect
+
+- Services in a project reach each other by hostname, for example `db:5432` or `http://search:7700`. Use `http://`, not `https://`, inside the project.
+- Read the credentials through [references](/features/env-variables#across-services) in `run.envVariables` of your `zerops.yaml`. In the examples, replace the first part of a reference, such as `db` in `${db_password}`, with the hostname of your service.
+- Every service also has the variable `hostname`.
+- Write the variant in the type: `:single` is one container and `:ha` is a highly available setup with a fixed number of containers. You can't change it later.
+- The [import schema](/agents/overview#check-types-versions-and-profiles) lists the current versions.
+
+## PostgreSQL
+
+- **Type:** `postgresql:single@18` or `postgresql:ha@18`, with a [`profile`](/agents/choose-database#decide-before-you-create-the-service)
+- **Ports:** 5432, 6432 (pgBouncer, TLS only), 5433 (read replicas, HA only)
+- **Variables:** `connectionString`, `user`, `password`, `port`, `dbName`, `superUser`, `superUserPassword`, `connectionTlsString`, `portTls`. HA also has `connectionStringReplicas` and `portReplicas`.
+
+```yaml
+DATABASE_URL: ${db_connectionString}/${db_dbName}
+```
+
+- The connection strings don't name a database, so append it.
+- Creating an [extension](/postgresql/how-to/manage#extensions) needs the `superUser`.
+
+Details: [connect to PostgreSQL](/postgresql/how-to/connect)
+
+## MariaDB
+
+- **Type:** `mariadb:single@10.6` or `mariadb:ha@10.6`
+- **Ports:** 3306
+- **Variables:** `connectionString`, `user`, `password`, `port`, `dbName`
+
+```yaml
+DATABASE_URL: ${db_connectionString}/${db_dbName}
+```
+
+- The connection string starts with `mysql://` and doesn't name a database, so append it.
+
+Details: [connect to MariaDB](/mariadb/how-to/connect)
+
+## Valkey
+
+- **Type:** `valkey:single@8.1` or `valkey:ha@8.1`, with a [`profile`](/agents/choose-cache#set-up-valkey)
+- **Ports:** 6379, 6380 (TLS), 7000 and 7001 (TLS) for the read replicas, HA only
+- **Variables:** `connectionString`, `password`, `port`, `connectionTlsString`, `portTls`. HA also has `connectionStringReplicas`, `portReplicas`, `connectionTlsStringReplicas` and `portTlsReplicas`.
+
+```yaml
+REDIS_URL: ${cache_connectionString}
+```
+
+- The password is required. The username is `default`, and no variable holds it.
+
+Details: [connecting to Valkey](/valkey/overview#connecting)
+
+## Elasticsearch
+
+- **Type:** `elasticsearch:single@9.2` or `elasticsearch:ha@9.2`
+- **Ports:** 9200 (HTTP)
+- **Variables:** `connectionString`, `user`, `password`, `port`
+
+```yaml
+ELASTICSEARCH_URL: ${search_connectionString}
+ELASTICSEARCH_USER: ${search_user}
+ELASTICSEARCH_PASSWORD: ${search_password}
+```
+
+- The connection string doesn't contain the credentials. Pass them with HTTP basic authentication.
+- The variables `PLUGINS` and `HEAP_PERCENT` configure the service.
+
+Details: [Elasticsearch](/elasticsearch/overview)
+
+## Meilisearch
+
+- **Type:** `meilisearch:single@1.44`. It has no HA variant.
+- **Ports:** 7700 (HTTP)
+- **Variables:** `connectionString`, `port`, `masterKey`, `defaultAdminKey`, `defaultSearchKey`. Newer versions also have `defaultReadOnlyKey` and `defaultChatKey`.
+
+```yaml
+MEILI_HOST: ${search_connectionString}
+MEILI_ADMIN_KEY: ${search_defaultAdminKey}
+MEILI_SEARCH_KEY: ${search_defaultSearchKey}
+```
+
+- Only the `defaultSearchKey` is safe in a frontend.
+
+Details: [Meilisearch](/meilisearch/overview)
+
+## Typesense
+
+- **Type:** `typesense:single@30.2` or `typesense:ha@30.2`
+- **Ports:** 8108 (HTTP)
+- **Variables:** `connectionString`, `port`, `apiKey`
+
+```yaml
+TYPESENSE_URL: ${search_connectionString}
+TYPESENSE_API_KEY: ${search_apiKey}
+```
+
+- Send the key in the `X-Typesense-Api-Key` header.
+
+Details: [Typesense](/typesense/overview)
+
+## Qdrant
+
+- **Type:** `qdrant:single@1.12` or `qdrant:ha@1.12`
+- **Ports:** 6333 (HTTP), 6334 (gRPC)
+- **Variables:** `connectionString`, `port`, `grpcConnectionString`, `grpcPort`, `apiKey`, `readOnlyApiKey`
+
+```yaml
+QDRANT_URL: ${vectors_connectionString}
+QDRANT_API_KEY: ${vectors_apiKey}
+```
+
+- It has no public access.
+
+Details: [Qdrant](/qdrant/overview)
+
+## ClickHouse
+
+- **Type:** `clickhouse:single@25.3` or `clickhouse:ha@25.3`
+- **Ports:** 9000 (native), 8123 (HTTP), 9004 (MySQL protocol), 9005 (PostgreSQL protocol)
+- **Variables:** `connectionString`, `user`, `password`, `dbName`, `port`, `portNative`, `portHttp`, `portMysql`, `portPostgresql`, `superUser`, `superUserPassword`, `clusterName`
+
+```yaml
+CLICKHOUSE_URL: ${analytics_connectionString}/${analytics_dbName}
+```
+
+- The connection string is for the native protocol and doesn't name a database, so append it.
+- A client that uses HTTP needs `http://${analytics_hostname}:${analytics_portHttp}`, the `user` and the `password`.
+- The HA variant replicates only tables with a `Replicated*MergeTree` engine. See [replication](/clickhouse/overview#replication-configuration).
+
+Details: [ClickHouse](/clickhouse/overview)
+
+## NATS
+
+- **Type:** `nats:single@2.12` or `nats:ha@2.12`
+- **Ports:** 4222, 8222 (HTTP monitoring)
+- **Variables:** `connectionString`, `user`, `password`, `port`, `portManagement`
+
+```yaml
+NATS_URL: ${queue_connectionString}
+```
+
+- The connection string contains the credentials.
+- The variables `JET_STREAM_ENABLED` and `MAX_PAYLOAD` configure the service.
+
+Details: [NATS](/nats/overview)
+
+## Kafka
+
+- **Type:** `kafka:single@3.9` or `kafka:ha@3.9`
+- **Ports:** 9092
+- **Variables:** `user`, `password`, `port`
+
+```yaml
+KAFKA_BROKERS: ${events_hostname}:${events_port}
+KAFKA_USER: ${events_user}
+KAFKA_PASSWORD: ${events_password}
+```
+
+- Connect with the security protocol `SASL_PLAINTEXT` and the mechanism `PLAIN`.
+
+Details: [Kafka](/kafka/overview)
+
+## Object Storage
+
+- **Type:** `object-storage`, without a version and a variant. `objectStorageSize` sets its size in GB and `objectStoragePolicy` the access to the bucket.
+- **Variables:** `apiUrl`, `apiHost`, `accessKeyId`, `secretAccessKey`, `bucketName`, `location`, `quotaGBytes`
+
+```yaml
+S3_ENDPOINT: ${storage_apiUrl}
+S3_BUCKET: ${storage_bucketName}
+S3_ACCESS_KEY_ID: ${storage_accessKeyId}
+S3_SECRET_ACCESS_KEY: ${storage_secretAccessKey}
+S3_REGION: us-east-1
+```
+
+- Each service has one bucket. Its name is generated.
+- Turn on path-style addressing in the client. See [configure an S3 client](/object-storage/how-to/access#configure-an-s3-client).
+
+Details: [access Object Storage](/object-storage/how-to/access)
+
+## Local Storage
+
+- **Type:** `local-storage:single@1`. It has no HA variant.
+- **Connection:** a volume that Zerops mounts into the containers of a runtime service.
+
+```yaml
+run:
+  volume:
+    hostname: data
+    mountPath: /srv/data
+```
+
+- It's the storage to use for SQLite and other databases that keep their data in files.
+- All services that mount it run on one physical machine.
+
+Details: [connect Local Storage](/local-storage/how-to/connect)
+
+## SeaweedFS
+
+- **Type:** `seaweedfs:single@3.85` or `seaweedfs:ha@3.85`
+- **Ports:** 8888 (filer, HTTP)
+- **Variables:** `port`
+
+```yaml
+run:
+  startCommands:
+    - name: app
+      command: npm start
+    - name: storage
+      command: sudo zsc shared-storage mount files
+```
+
+- The example mounts the service `files` to `/mnt/files`. The mount exists only while the container runs.
+- Don't use it for SQLite or other databases that keep their data in files. Use Local Storage.
+
+Details: [SeaweedFS](/seaweedfs/overview#connecting)
+
+
+----------------------------------------
+
 # Agents > Overview
 
 Source: https://docs.zerops.io/agents/overview.md
@@ -225,6 +582,7 @@ This section is for AI agents that create, deploy and run applications on Zerops
 - [ZCP](/zcp/overview) gives an agent the tools to set up services, deploy, read logs and verify an application, through MCP.
 - [zCLI](/references/cli) and the [API](/references/api) cover everything else.
 - The [import YAML](/references/import) creates projects and services. The [`zerops.yaml`](/zerops-yaml/specification) of a repository says how Zerops builds, deploys and runs it.
+  The [configuration reference](/agents/configuration) has the rules of both files on one page, and the [managed services reference](/agents/managed-services) has the ports, variables and a connection example of every service.
 
 ## Check types, versions and profiles {#check-types-versions-and-profiles}
 
@@ -261,7 +619,7 @@ The response can be large. For PostgreSQL, it is about 90 kB.
 - **Leaving out the variant of a managed service.** A type without the variant creates an HA cluster. Write `postgresql:single@18` or `postgresql:ha@18`. You can't change it after the service is created.
 - **Leaving out the OS of a runtime.** In an import, a base without the OS means Alpine, or Ubuntu when Alpine doesn't have that version, as with Deno 2.9. In `zerops.yaml`, it keeps the OS of the existing service. Write the OS, such as `alpine/nodejs@22`, so that the YAML says which one you get. See [Choose a runtime base](/agents/choose-runtime-base#write-the-os-in-the-base).
 - **Shortening a version.** Write the version as the [import schema](#check-types-versions-and-profiles) lists it, for example `valkey:single@8.1`, not `valkey:single@8`.
-- **Referencing a variable with its own name.** `APP_KEY: ${APP_KEY}` gives the literal text `${APP_KEY}`. Project variables are available in every service without a reference. See [environment variables](/features/env-variables#referencing-variables).
+- **Referencing a variable with its own name.** `APP_KEY: ${APP_KEY}` gives the literal text `${APP_KEY}`. The variables of the service and of the project are available in a runtime service without a reference. See [environment variables](/features/env-variables#referencing-variables).
 - **Listening on `localhost`.** Other services and the balancer can't reach the application then. See [listen on all interfaces](/references/networking/internal-access#listen-on-all-interfaces).
 - **Keeping files on the container disk.** Every deploy replaces the containers. See [container filesystem is volatile](/storage/overview#container-filesystem-is-volatile).
 - **Expecting a database name in the connection string.** The connection strings of PostgreSQL and MariaDB end with the port. Append `/${db_dbName}` if the client needs a database.
