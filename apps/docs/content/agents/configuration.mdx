@@ -1,0 +1,126 @@
+---
+title: Configuration Reference for AI Agents
+description: The rules of the import YAML and zerops.yaml on one page - complete examples, where each command runs, how variables reach the application, and what you can't change later.
+---
+
+This page condenses what an agent needs to write both YAML files. Each section links to the page with the details.
+
+Two files configure an application:
+
+- The **import YAML** (`zerops-import.yaml`) creates services: their names, types, resources and secrets. You apply it once. See the [import reference](/references/import).
+- **`zerops.yaml`** in the root of the repository says how each service is built, deployed and started. Zerops reads it on every deploy. See the [specification](/zerops-yaml/specification).
+
+Validate both against their [JSON schemas](/agents/overview#check-types-versions-and-profiles).
+
+## Import YAML
+
+```yaml title="zerops-import.yaml"
+#yamlPreprocessor=on
+services:
+  - hostname: db
+    type: postgresql:single@18
+    profile: oltp-hobby
+    priority: 10
+
+  - hostname: app
+    type: alpine/nodejs@22
+    minContainers: 1
+    maxContainers: 3
+    vault:
+      LOG_LEVEL: info
+      SESSION_SECRET:
+        value: <@generateRandomString(<32>)>
+        sensitive: true
+```
+
+- **`hostname`** is the internal DNS name of the service. It has at most 40 lowercase letters and digits and starts with a letter.
+- **`type`** includes the OS of a runtime and the variant of a managed service. See [Choose a runtime base](/agents/choose-runtime-base) and [Managed services](/agents/managed-services).
+- **`minContainers` and `maxContainers`** are for runtime services only. The import of a managed service with either of them fails. Its container count is fixed by the type and the variant.
+- **`verticalAutoscaling`** sets the limits of CPU, RAM and disk. Object Storage doesn't accept it. See [scaling](/features/scaling).
+- **`priority`** orders the creation. Give databases a higher number than the services that need them.
+- **`vault`** holds the variables that don't belong in the repository. See [vault entries](/references/import#vault-entries).
+- **`startWithoutCode: true`** starts a runtime service before its first deploy. Without it, the service waits for a deploy in the status `READY_TO_DEPLOY`.
+- **`override: true`** applies the import to an existing runtime service with the same hostname. Without it, the import fails. Together with `startWithoutCode: true`, it starts a service that waits for its first deploy.
+- **`enableSubdomainAccess: true`** works on a runtime service only together with `buildFromGit` or `zeropsYaml`. In any other case, enable the subdomain after the first deploy, for example with `zcli service enable-subdomain`.
+
+Functions such as `<@generateRandomString(<32>)>` need `#yamlPreprocessor=on` on the first line. They run once, during the import. See [YAML preprocessing](/references/import-yaml/pre-processor).
+
+## zerops.yaml
+
+```yaml title="zerops.yaml"
+zerops:
+  - setup: app
+    build:
+      base: alpine/nodejs@22
+      buildCommands:
+        - npm ci
+        - npm run build
+      deployFiles:
+        - dist
+        - node_modules
+        - package.json
+      cache: node_modules
+    deploy:
+      readinessCheck:
+        httpGet:
+          port: 3000
+          path: /health
+    run:
+      base: alpine/nodejs@22
+      ports:
+        - port: 3000
+          httpSupport: true
+      envVariables:
+        NODE_ENV: production
+        DATABASE_URL: ${db_connectionString}/${db_dbName}
+      initCommands:
+        - zsc exec-once ${ZEROPS_appVersionId}-migrate -- npm run db:migrate
+      start: npm start
+```
+
+- **`setup`** is the hostname of the service, or any name that you pass to the deploy, for example `zcli push --setup app`.
+- **`deployFiles`** is the only way for files to get from the build to the runtime. List everything that the application needs, including `node_modules` or `vendor`. The build fails if a listed path doesn't exist. `dist` ends up in `/var/www/dist`, and `dist/~` puts the content of `dist` directly into `/var/www`. The paths in `start` must match. See [deployFiles](/zerops-yaml/specification#deployfiles-).
+- **`cache`** keeps the listed paths for the next build. `cache: true` keeps only files outside `/build/source`, so it doesn't cache `node_modules`. See [build cache](/features/build-cache#architecture-overview).
+- **`ports`** with `httpSupport: true` can get a subdomain or a domain. The application must [listen on all interfaces](/references/networking/internal-access#listen-on-all-interfaces).
+- **`readinessCheck`** holds back the traffic until a new container answers, and **[`healthCheck`](/zerops-yaml/specification#healthcheck-)** restarts a container that stopped answering.
+
+## Where a command runs
+
+| Commands | When they run | Working directory | What they can use |
+|---|---|---|---|
+| `build.prepareCommands` | Before the build, and only when the [build cache](/features/build-cache#cache-invalidation-reference) doesn't have their result | `/home/zerops` | The tools of `build.base`, and `sudo` |
+| `build.buildCommands` | In every build | `/build/source` | The source code |
+| `run.prepareCommands` | On the first deploy, and when `run.base`, `run.prepareCommands` or the files from `build.addToRunPrepare` [change](/features/pipeline#custom-runtime-image-caching) | `/home/zerops` | Files from `build.addToRunPrepare`. The deployed files aren't there yet. |
+| `run.initCommands` | On every start of a container | `/var/www` | The deployed files, the variables and the other services |
+| `run.start` | After `initCommands` | `/var/www` | The same as `initCommands` |
+
+- Install packages in `prepareCommands`, with `sudo`. The build and the runtime are separate containers, so install a package in both if both need it.
+- Install another technology with [`zsc install`](/references/zsc#install), for example `sudo zsc install alpine/python@3.12`. Write a single technology in each `base`.
+- Run migrations in `initCommands`, with [`zsc exec-once`](/references/zsc#exec-once) so that only one container runs them.
+- Create caches that contain absolute paths in `initCommands`, for example `php artisan config:cache`. The build runs in `/build/source` and the application in `/var/www`.
+
+## Variables
+
+| Value | Where you set it | How the application reads it |
+|---|---|---|
+| Configuration that belongs in the repository | `run.envVariables` | By its name |
+| A secret or a setting of one service | `vault` of the service, or the GUI | By its name. It needs no line in `zerops.yaml`. |
+| A value that all runtime services share | `vault` of the project, or the GUI | By its name. It needs no line in `zerops.yaml`. |
+| A value of another service, such as a database password | The other service generates it | Through a reference, for example `DB_PASSWORD: ${db_password}` in `run.envVariables` |
+
+- Don't repeat a variable from the `vault` in `run.envVariables`. The line [replaces it permanently](/features/env-variables#variable-precedence).
+- A variable can't reference itself, and a reference to a variable that doesn't exist stays in the value as literal text. Write a default with `${NAME:-default}`. See [default values and modifiers](/features/env-variables#default-values-and-modifiers).
+- The build has the variables of the service with the `RUNTIME_` prefix. See [build and runtime environments](/features/env-variables#between-build-and-runtime-environments).
+- A changed variable reaches the application after a restart of the service. A change in `zerops.yaml` needs a deploy.
+
+## What you can't change later
+
+Create a new service to change any of these:
+
+- the hostname
+- the variant of a managed service, `:single` or `:ha`
+- the name of an Object Storage bucket
+
+The [Serious core](/features/infrastructure#project-core-upgrade) of a project can't be changed back to the Lightweight core.
+
+A deploy replaces the containers, so files that the application wrote to its disk are lost. See [container filesystem is volatile](/storage/overview#container-filesystem-is-volatile).

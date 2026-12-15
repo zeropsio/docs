@@ -97,6 +97,22 @@ module.exports = {
         },
         {
           type: 'doc',
+          id: 'agents/configuration',
+          label: 'Configuration Reference',
+          customProps: {
+            exclude_from_doc_list: false,
+          },
+        },
+        {
+          type: 'doc',
+          id: 'agents/managed-services',
+          label: 'Managed Services Reference',
+          customProps: {
+            exclude_from_doc_list: false,
+          },
+        },
+        {
+          type: 'doc',
           id: 'agents/choose-database',
           label: 'Choose a Database',
           customProps: {
