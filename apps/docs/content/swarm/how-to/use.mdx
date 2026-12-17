@@ -143,6 +143,8 @@ The response carries a `lease`. It is the proof that the container is yours: **e
 
 With `leaseTtlSeconds` the reservation expires when you do not use it for that long. Every call that sends the lease extends it by the same amount, and a reservation never expires while a command is running under it. If you hold a container without calling it, extend the reservation with `POST /container/{id}/renew`. Without `leaseTtlSeconds` the reservation lasts until you release or remove the container.
 
+When a reservation expires, the container goes back to the pool as it is, without a reset. The next consumer finds the files of the previous one and the background processes it left running, unless it acquires with [`clean`](#clean-and-dirty-containers).
+
 :::tip
 Set `leaseTtlSeconds` unless the consumer lives as long as the container. A consumer that crashes, or never receives the acquire response, would otherwise keep its container reserved until somebody takes it back with the admin token.
 :::
@@ -380,6 +382,11 @@ The message is for people. In code, read `meta[].metadata.reason` and `retryable
       <td className="w-fit">No such container in the pool, or no such snapshot of the container.</td>
     </tr>
     <tr>
+      <td className="w-fit"><code>no-primary-snapshot</code></td>
+      <td className="w-fit">no</td>
+      <td className="w-fit">Zerops created the container to fill the <a href="/swarm/how-to/create#size-the-pool">minimum</a> of the pool, so it can't be reset. Use it without a reset, or lower the minimum and delete it.</td>
+    </tr>
+    <tr>
       <td className="w-fit"><code>unknown-lease</code></td>
       <td className="w-fit">no</td>
       <td className="w-fit">The lease does not hold this container, usually because the reservation expired.</td>
@@ -414,4 +421,5 @@ An unreachable container still counts against the pool maximum. If every free co
 
 - The orchestrator runs up to 10 container operations (create, remove, start, stop, snapshot, restore, fork) at the same time, and operations on a single existing container one at a time. Further requests wait in a queue.
 - Reservations are stored on the orchestrator's disk and survive its restart. A command that was running during the restart is lost, and the container goes back to its holder, or to the pool if nobody held it.
+- A restart of the whole Swarm service keeps the containers, their files and their reservations. The processes in them end.
 - Batch delete and rollout continue when the client disconnects.
