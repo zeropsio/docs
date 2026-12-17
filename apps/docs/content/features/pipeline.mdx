@@ -400,7 +400,21 @@ For applications with existing running versions, Zerops starts new containers ma
 
 Zerops executes the same steps as the first deployment for each new container. Your service briefly contains both new and old versions during this process.
 
-Old containers are then removed from the project balancer to stop receiving new requests. The processes inside old containers terminate and Zerops gradually deletes all old containers.
+Old containers are then removed from the project balancer to stop receiving new requests. Zerops [stops their processes](#how-a-container-stops) and deletes the old containers.
+
+### How a container stops {#how-a-container-stops}
+
+The processes of a runtime container get time to finish before Zerops ends them.
+This applies to a deploy, a scale-down, and when you stop, restart, reload or delete the service.
+
+1. On a deploy and on a scale-down, the container first stops receiving new requests.
+2. Every process of [`start`](/zerops-yaml/specification#start-) and [`startCommands`](/zerops-yaml/specification#startcommands-) gets the `SIGTERM` signal, all commands at the same time.
+3. Zerops kills the processes that still run after 5 seconds.
+
+Handle `SIGTERM` in your application: stop taking new work, finish what is running and exit.
+Work that can take longer than 5 seconds, such as a long job of a queue worker, must be safe to run again.
+
+In the Nginx, Static and PHP services, the web server finishes the running requests by itself, also for up to 5 seconds.
 
 ### Readiness checks
 
