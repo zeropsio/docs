@@ -6,6 +6,7 @@ Source: https://docs.zerops.io/agents/choose-cache.md
 
 
 Use Valkey for caching and sessions. It works with Redis clients and libraries.
+Zerops no longer offers KeyDB. Valkey replaces it, and the application keeps its Redis client.
 
 ## Set up Valkey
 
@@ -103,11 +104,13 @@ Use NATS for most messaging and background jobs. Use Kafka when you need an even
 | Lightweight publish and subscribe | NATS without JetStream | Low overhead, messages aren't stored |
 | Event streaming, event sourcing, audit logs | [Kafka](/kafka/overview) | Topics keep messages forever by default, ordered within a partition |
 
+RabbitMQ isn't available on Zerops. Use NATS instead. NATS doesn't speak AMQP, so replace the AMQP client with a NATS client.
+
 Valkey isn't a good queue. See [Choose a Cache](/agents/choose-cache#dont-use-valkey-as-a-job-queue).
 
 ## NATS
 
-- Clients connect with the user `zerops` and a generated password. See [NATS](/nats/overview).
+- Clients connect with the user `zerops` and a generated password. See [connect to NATS](/nats/overview#connect-to-nats).
 - JetStream is on by default (`JET_STREAM_ENABLED`). It stores messages, so consumers can acknowledge them and get them again after a failure.
 - The maximum message size is 8 MB by default. Raise it with `MAX_PAYLOAD`, up to 64 MB.
 
@@ -484,7 +487,8 @@ Details: [ClickHouse](/clickhouse/overview)
 NATS_URL: ${queue_connectionString}
 ```
 
-- The connection string contains the credentials.
+- The connection string contains the credentials. Use it whenever the client accepts credentials in the URL.
+- Some clients don't, for example the JavaScript ones. Pass them [the separate values](/nats/overview#connect-to-nats).
 - The variables `JET_STREAM_ENABLED` and `MAX_PAYLOAD` configure the service.
 
 Details: [NATS](/nats/overview)
@@ -518,6 +522,7 @@ S3_SECRET_ACCESS_KEY: ${storage_secretAccessKey}
 S3_REGION: us-east-1
 ```
 
+- `apiUrl` is the endpoint with `https://`, `apiHost` is the same host without it.
 - Each service has one bucket. Its name is generated.
 - Turn on path-style addressing in the client. See [configure an S3 client](/object-storage/how-to/access#configure-an-s3-client).
 
@@ -27543,7 +27548,36 @@ Authentication credentials are automatically generated and managed by the platfo
 - Environment variables in your service configuration:
   - `user` - Username for authentication (default: "zerops")
   - `password` - Generated secure password
-  - `connectionString` - Complete connection string in the format `nats://${dbUser}:${dbPassword}@${hostname}:${port}`
+  - `connectionString` - Complete connection string in the format `nats://${user}:${password}@${hostname}:${port}`
+
+### Connect to NATS
+
+Reference the connection string of the service, here with the hostname `queue`. It's one variable that contains everything the client needs, so prefer it whenever the client accepts credentials in the URL:
+
+```yaml title="zerops.yaml"
+run:
+  envVariables:
+    NATS_URL: ${queue_connectionString}
+```
+
+Some clients don't accept credentials in the URL. The JavaScript clients `nats` and `@nats-io/transport-node`, for example, fail with `Invalid URL`. Pass the separate values to such a client:
+
+```yaml title="zerops.yaml"
+run:
+  envVariables:
+    NATS_SERVER: ${queue_hostname}:${queue_port}
+    NATS_USER: ${queue_user}
+    NATS_PASSWORD: ${queue_password}
+```
+
+```js
+
+const nc = await connect({
+  servers: process.env.NATS_SERVER,
+  user: process.env.NATS_USER,
+  pass: process.env.NATS_PASSWORD,
+});
+```
 
 ## Rotating secrets
 
@@ -32353,6 +32387,10 @@ Zerops creates following environment variables when the Object storage service i
     <tr>
       <td className="w-fit whitespace-nowrap font-semibold">apiUrl</td>
       <td>URL of the Object storage service</td>
+    </tr>
+    <tr>
+      <td className="w-fit whitespace-nowrap font-semibold">apiHost</td>
+      <td>The host of <code>apiUrl</code>, without <code>https://</code></td>
     </tr>
     <tr>
       <td className="w-fit whitespace-nowrap font-semibold">accessKeyId</td>
@@ -45612,6 +45650,8 @@ services:
 In import YAML, `sshIsolation` can be also defined in `envVariables`/`envSecrets`.  (If both are present, the nested version takes precedence).
 :::
 
+A change of `sshIsolation` applies to every new SSH session, without a restart of the service. Open sessions continue.
+
 ### Isolation Modes
 
 #### Rule Types
@@ -53538,6 +53578,19 @@ Headers are attached to the matched location, and only the single best-matching 
 - Without `always`, Nginx adds a header only to 2xx, 3xx and 304 responses, so use `always` for headers that must be present on error pages too.
 :::
 
+### Show a new version right after a deploy
+
+Without a `Cache-Control` header the browser decides by itself how long it keeps a page, so visitors can see the old version after a deploy. With `no-cache` it asks the service before it uses a saved file, and downloads only the files that changed:
+
+```yaml title="zerops.yaml"
+run:
+  routing:
+    headers:
+      - for: "/*"
+        values:
+          Cache-Control: "'no-cache'"
+```
+
 ### Combining CORS and Custom Headers
 
 You can use both CORS and custom headers together:
@@ -54065,7 +54118,7 @@ To create a whole project with a Swarm service in it, add the `project:` section
 - **Maximum**: the most containers the pool can hold. Stopped containers count too. The limit is the same as for other runtime services, and we can raise it for your account on request.
 
 :::note
-The containers Zerops creates by itself to fill the minimum do not get the `zerops-primary` snapshot that containers created through the API have. A [reset](/swarm/how-to/use#clean-and-dirty-containers) of such a container, including acquire with `clean` and release with `reset`, fails because there is nothing to restore to. If you rely on resets, keep the minimum at `0` and create the warm containers with `POST /container`.
+The containers Zerops creates by itself to fill the minimum do not get the `zerops-primary` snapshot that containers created through the API have. A [reset](/swarm/how-to/use#clean-and-dirty-containers) of such a container, including release with `reset`, fails with `no-primary-snapshot` because there is nothing to restore to. Once a command has run in it, acquire with `clean` skips it. If you rely on resets, keep the minimum at `0` and create the warm containers with `POST /container`.
 :::
 
 A few things to consider when you choose them:
@@ -54319,6 +54372,8 @@ The response carries a `lease`. It is the proof that the container is yours: **e
 
 With `leaseTtlSeconds` the reservation expires when you do not use it for that long. Every call that sends the lease extends it by the same amount, and a reservation never expires while a command is running under it. If you hold a container without calling it, extend the reservation with `POST /container/{id}/renew`. Without `leaseTtlSeconds` the reservation lasts until you release or remove the container.
 
+When a reservation expires, the container goes back to the pool as it is, without a reset. The next consumer finds the files of the previous one and the background processes it left running, unless it acquires with [`clean`](#clean-and-dirty-containers).
+
 :::tip
 Set `leaseTtlSeconds` unless the consumer lives as long as the container. A consumer that crashes, or never receives the acquire response, would otherwise keep its container reserved until somebody takes it back with the admin token.
 :::
@@ -54556,6 +54611,11 @@ The message is for people. In code, read `meta[].metadata.reason` and `retryable
       <td className="w-fit">No such container in the pool, or no such snapshot of the container.</td>
     </tr>
     <tr>
+      <td className="w-fit"><code>no-primary-snapshot</code></td>
+      <td className="w-fit">no</td>
+      <td className="w-fit">Zerops created the container to fill the [minimum](/swarm/how-to/create#size-the-pool) of the pool, so it can't be reset. Use it without a reset, or lower the minimum and delete it.</td>
+    </tr>
+    <tr>
       <td className="w-fit"><code>unknown-lease</code></td>
       <td className="w-fit">no</td>
       <td className="w-fit">The lease does not hold this container, usually because the reservation expired.</td>
@@ -54590,6 +54650,7 @@ An unreachable container still counts against the pool maximum. If every free co
 
 - The orchestrator runs up to 10 container operations (create, remove, start, stop, snapshot, restore, fork) at the same time, and operations on a single existing container one at a time. Further requests wait in a queue.
 - Reservations are stored on the orchestrator's disk and survive its restart. A command that was running during the restart is lost, and the container goes back to its holder, or to the pool if nobody held it.
+- A restart of the whole Swarm service keeps the containers, their files and their reservations. The processes in them end.
 - Batch delete and rollout continue when the client disconnects.
 
 
@@ -61186,10 +61247,10 @@ Common messages:
 | -------------------------------------------------------------- | ------------------------------------------------- |
 | `Token accesses N projects; use project-scoped token`          | The token can see more than one project.          |
 | `Token has no project access`                                  | The token authenticates but reaches no project.   |
-| `No authentication found: set ZCP_API_KEY or log in with zcli` | The `zcp` process did not receive a usable token. |
+| `No authentication found: set ZCP_API_KEY`                     | The `zcp` process did not receive a usable token. |
 | `AUTH_TOKEN_EXPIRED` or HTTP 401                               | The token expired, was revoked, or is invalid.    |
 
-For ZCP MCP setup, provide `ZCP_API_KEY`. `zcli` login is a diagnostic fallback, not the normal agent setup.
+Set `ZCP_API_KEY` for every ZCP setup. A `zcli` login on the same machine doesn't replace it.
 
 ## Where the token lives - remote vs local {#where-the-token-lives--remote-vs-local}
 
