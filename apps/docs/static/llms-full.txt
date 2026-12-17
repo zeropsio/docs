@@ -304,6 +304,7 @@ zerops:
 - Install packages in `prepareCommands`, with `sudo`. The build and the runtime are separate containers, so install a package in both if both need it.
 - Install another technology with [`zsc install`](/references/zsc#install), for example `sudo zsc install alpine/python@3.12`. Write a single technology in each `base`.
 - Run migrations in `initCommands`, with [`zsc exec-once`](/references/zsc#exec-once) so that only one container runs them.
+- Handle `SIGTERM` in the application. On a deploy, a scale-down or a restart it has 5 seconds to finish before Zerops kills it. See [how a container stops](/features/pipeline#how-a-container-stops).
 - Create caches that contain absolute paths in `initCommands`, for example `php artisan config:cache`. The build runs in `/build/source` and the application in `/var/www`.
 
 ## Variables
@@ -3328,6 +3329,14 @@ Cron jobs run inside the containers of a service and have no separate charge.
     </tr>
   </tbody>
 </table>
+
+### When a Container Is Billed {#when-a-container-is-billed}
+
+Zerops bills the CPU and RAM of a container from the moment it starts until it stops, and its disk for as long as the container exists.
+
+- The time of [`initCommands`](/zerops-yaml/specification#initcommands-) is included, also when the deploy then fails.
+- During a deploy, the old and the new containers run next to each other for a while, and both are billed.
+- The containers of a stopped service are billed only for their disk.
 
 ### Services With Several Containers {#several-containers}
 
@@ -16791,7 +16800,21 @@ For applications with existing running versions, Zerops starts new containers ma
 
 Zerops executes the same steps as the first deployment for each new container. Your service briefly contains both new and old versions during this process.
 
-Old containers are then removed from the project balancer to stop receiving new requests. The processes inside old containers terminate and Zerops gradually deletes all old containers.
+Old containers are then removed from the project balancer to stop receiving new requests. Zerops [stops their processes](#how-a-container-stops) and deletes the old containers.
+
+### How a container stops {#how-a-container-stops}
+
+The processes of a runtime container get time to finish before Zerops ends them.
+This applies to a deploy, a scale-down, and when you stop, restart, reload or delete the service.
+
+1. On a deploy and on a scale-down, the container first stops receiving new requests.
+2. Every process of [`start`](/zerops-yaml/specification#start-) and [`startCommands`](/zerops-yaml/specification#startcommands-) gets the `SIGTERM` signal, all commands at the same time.
+3. Zerops kills the processes that still run after 5 seconds.
+
+Handle `SIGTERM` in your application: stop taking new work, finish what is running and exit.
+Work that can take longer than 5 seconds, such as a long job of a queue worker, must be safe to run again.
+
+In the Nginx, Static and PHP services, the web server finishes the running requests by itself, also for up to 5 seconds.
 
 ### Readiness checks
 
@@ -16856,6 +16879,7 @@ When you need to cancel an incorrect running build, use the Zerops GUI. Go to th
 
 :::caution
 Build cancellation is only available before the build pipeline finishes. Once the build completes, deployment cannot be cancelled.
+You can cancel a queued build, or a running build once its build container runs.
 :::
 
 ### Pipeline notifications {#pipeline-notifications}
@@ -17520,6 +17544,11 @@ For services using [dedicated CPU](#cpu-mode) only, CPU scaling is controlled by
 #### Minimum and Maximum RAM
 
 Set boundaries for RAM allocation. Zerops will scale RAM within these limits based on actual usage.
+
+#### RAM When a Container Starts {#start-ram}
+
+A container of a runtime service starts with at least 0.25 GB of RAM, even if its minimum is lower. This also applies when you start a stopped service. If the maximum RAM is below 0.25 GB, the container starts with the maximum.
+Autoscaling lowers the RAM to the minimum later if the container doesn't need it.
 
 #### RAM Scaling Thresholds
 
@@ -44502,6 +44531,10 @@ Connect to any service within the same project using the service hostname and in
 http://api:3000/health
 ```
 
+The hostname of a runtime service with several containers resolves to the addresses of the containers that are ready, so each new connection can reach a different one.
+A new container joins after it starts and passes its [readiness check](/zerops-yaml/specification#readinesscheck-), if you set one. On a deploy and a scale-down, a container leaves before Zerops stops it.
+The DNS records are valid for 5 seconds. If your client keeps the addresses longer, it can connect to a container that no longer exists.
+
 :::note
 Do not use `https://` when communicating between runtime services in the same project. The internal communication is done over a private network and is isolated from other projects.
 :::
@@ -47471,11 +47504,10 @@ Install another technology in a build or runtime container. Use it in `build.pre
 sudo zsc install <baseName> [flags]
 ```
 
-Run the command with `sudo`, and write the operating system of the container in the name, for example `alpine/python@3.12`.
-`sudo` doesn't pass the variables of the container to the command, so without the OS in the name it installs the Ubuntu version.
+Run the command with `sudo`. The operating system in the name is optional: `python@3.12` installs the version for the operating system of the container, the same as `alpine/python@3.12` in an Alpine container.
 
 #### Required parameters
-- `<baseName>`: The operating system, technology and version to install - see the full list of supported [base environments](/zerops-yaml/base-list).
+- `<baseName>`: The technology and version to install, optionally with the operating system - see the full list of supported [base environments](/zerops-yaml/base-list).
 
 #### Available flags
 - `-h, --help`: Help for the install command
@@ -63029,11 +63061,14 @@ run:
   start: npm start
 ```
 
+When Zerops stops the container, the command gets `SIGTERM` and has 5 seconds to finish. See [how a container stops](/features/pipeline#how-a-container-stops).
+
 ### startCommands *[Optional]*
 
 Defines start commands.
 
-Unlike `start`, you can define multiple commands that starts their own processes.
+Unlike `start`, you can define multiple commands that start their own processes.
+Zerops starts the command of `start` first, if you set it, and then the `startCommands` in the order in which you list them. It doesn't wait until a command is ready before it starts the next one.
 
 ```yaml
 run:
