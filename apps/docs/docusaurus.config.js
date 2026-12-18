@@ -56,6 +56,16 @@ const config = {
         title: "llms-full.txt",
       },
     },
+    // Stage builds use the same zerops.yml setup as production, so data-domains limits tracking to the production hostname.
+    {
+      tagName: "script",
+      attributes: {
+        defer: "defer",
+        src: "https://analytics.zerops.io/script.js",
+        "data-website-id": "d5f29f14-0465-4c94-8d4d-773d457d1104",
+        "data-domains": "docs.zerops.io",
+      },
+    },
   ],
   plugins: [
     './src/plugins/markdown-source',
