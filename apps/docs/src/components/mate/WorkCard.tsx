@@ -1,11 +1,11 @@
 import React from 'react';
 import styles from './mate.module.css';
 import tokens from './tokens.module.css';
-import { Chevron, StopGlyph, WaitsOnYou } from './parts';
+import { Chevron, Face, StopGlyph, WaitsOnYou } from './parts';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { CARD, STOPS, titleOf } = require('./fixture.cjs');
+const { CARD, STOPS, CHANGES, MATES, titleOf } = require('./fixture.cjs');
 
-type CardState = 'draft' | 'accept' | 'review' | 'merged';
+type CardState = 'draft' | 'accept' | 'review' | 'merged' | 'waits' | 'failed';
 
 /** A row of the four stops, as a work card draws it. */
 export function StepRow({ at, waits, reach }: { at: number; waits?: boolean; reach?: number }) {
@@ -101,6 +101,26 @@ export default function WorkCard({
           </div>
         ) : null}
         {facts.line === 'merged' ? <p className={styles.cardLine}>{CARD.merged}</p> : null}
+        {facts.line === 'failed' ? (
+          <p className={styles.cardCause}>
+            <span className={styles.causeWords}>{CARD.failed.cause}</span>
+            <Face shape={MATES.pip.shape} size={16} tint={MATES.pip.tint} />
+            <span>{CARD.failed.fixing(MATES.pip.name)}</span>
+          </p>
+        ) : null}
+        {facts.line === 'waits' ? (
+          <>
+            <p className={styles.cardLine}>{CARD.waitsOn(CHANGES[number]?.builtOn ?? 8).line}</p>
+            <p className={styles.relation}>
+              <span className={styles.relationWord}>{CARD.builtOn}</span>
+              <span className={styles.number}>#{CHANGES[number]?.builtOn ?? 8}</span>
+              <span>{titleOf(CHANGES[number]?.builtOn ?? 8)}</span>
+            </p>
+            <div className={styles.cardPresses}>
+              <span className={styles.waitsWord}>{CARD.waitsOn(CHANGES[number]?.builtOn ?? 8).word}</span>
+            </div>
+          </>
+        ) : null}
         {facts.presses.length > 0 ? (
           <div className={styles.cardPresses}>
             {facts.presses.includes('Accept ▾') ? (

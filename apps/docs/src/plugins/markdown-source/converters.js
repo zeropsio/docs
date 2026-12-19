@@ -901,7 +901,7 @@ function convertMateFlowToMarkdown(content) {
 // What a work card shows, in one sentence or a few: number, title, its step,
 // what waits on you, its service, its presses, an open Accept menu.
 function workCardText(state, number, title) {
-    const { CARD, STOPS, titleOf } = mateContent();
+    const { CARD, STOPS, CHANGES, MATE, titleOf } = mateContent();
     const facts = CARD.states[state];
     if (!facts) return null;
     const name = title || titleOf(number);
@@ -913,6 +913,15 @@ function workCardText(state, number, title) {
         parts.push('It reads "' + CARD.owner + '" over the service **' + CARD.service + '**, **' + CARD.serviceState + '**.');
     }
     if (facts.line === 'merged') parts.push('It says "' + CARD.merged + '".');
+    if (facts.line === 'failed') {
+        parts.push('Under its steps it says "' + CARD.failed.cause + '", then, after ' + MATE + '\u2019s face, "' + CARD.failed.fixing(MATE) + '". No press waits for you.');
+    }
+    if (facts.line === 'waits') {
+        const base = (CHANGES[number] && CHANGES[number].builtOn) || 8;
+        const words = CARD.waitsOn(base);
+        parts.push('It says "' + words.line + '" and **' + CARD.builtOn + '** #' + base + ' ' + titleOf(base) +
+            '. Where **Merge** would stand it reads **' + words.word + '**.');
+    }
     const presses = facts.presses.map((press) =>
         press === 'ASK' ? '**' + CARD.ask + '**' : press === 'Accept ▾' ? '**Accept** with its arrow (▾)' : '**' + press + '**');
     if (presses.length === 1) parts.push('Its one press is ' + presses[0] + '.');
@@ -1034,12 +1043,17 @@ function releaseText(kind) {
     const { RELEASE, CHANGES, PROJECT, MATE } = mateContent();
     const goes = (words) => '**' + words.whatGoesOut + '** (' + words.changes.length + '): ' +
         words.changes.map((number) => '#' + number + ' ' + CHANGES[number].title + ', by ' + MATE).join('; ') + '.';
+    const steps = (words) => words.steps.map((step) => (step === 'Deploy' ? step + ' ' + words.tag : step)).join(', ');
     if (kind === 'first') {
         const words = RELEASE.first;
-        const choices = words.choices.map((choice) => '**' + choice.title + '** (' + choice.figures + (choice.chosen ? ', chosen' : '') + ')').join(' or ');
-        const steps = words.steps.map((step, index) => (index === 0 ? '**' + step + '** (your press)' : step === 'Deploy' ? step + ' ' + words.tag : step)).join(', ');
-        return '*The **' + words.title + '** sheet for ' + PROJECT.name + '. It asks **' + words.ask + '**: ' + choices +
-            '. Its steps: ' + steps + '. ' + goes(words) + '*';
+        const choices = words.choices.map((choice) => '**' + choice.title + '** (' + choice.figures + ')').join(' or ');
+        return '*The **' + words.title + '** sheet for ' + PROJECT.name + '. Its first step asks **' + words.ask + '**: ' + choices +
+            '. Your press, **' + words.title + '**, waits until you answer. After it come ' + steps(words) + '. ' + goes(words) + '*';
+    }
+    if (kind === 'sheet') {
+        const words = RELEASE.sheet;
+        return '*The sheet **' + words.title(words.tag) + '** for ' + PROJECT.name + '. Your step is the slide, **' +
+            RELEASE.next.slide(words.tag) + '**, with **' + words.another + '** under it. After it come ' + steps(words) + '. ' + goes(words) + '*';
     }
     const words = RELEASE.next;
     return '*The card the **Release** button opens: **' + words.title + '**, at ' + PROJECT.address + '. ' + goes(words) +
@@ -1123,9 +1137,74 @@ function convertAppFrameToMarkdown(content) {
     });
 }
 
+// <ServiceWake /> -> the sleeping tile and the pane that wakes it.
+function convertServiceWakeToMarkdown(content) {
+    if (!/<ServiceWake\b/.test(content)) return content;
+    const { WAKE } = mateContent();
+    return replaceMateTag(content, 'ServiceWake', () =>
+        '*The service tile reads **' + WAKE.service + '**, **' + WAKE.asleep + '** and its arrow (↗). Pressed in Mate, it opens a pane that says **' +
+        WAKE.waking + '**: "' + WAKE.line(WAKE.service) + '"*');
+}
+
+// <VaultAsk /> -> what the card asks, where the value goes and its press.
+function convertVaultAskToMarkdown(content) {
+    if (!/<VaultAsk\b/.test(content)) return content;
+    const { VAULT_ASK, MATE } = mateContent();
+    return replaceMateTag(content, 'VaultAsk', () =>
+        '*A card in the conversation titled **' + VAULT_ASK.title(VAULT_ASK.key) + '**. It says "' + VAULT_ASK.where + '" and ' + MATE +
+        '\u2019s reason: "' + VAULT_ASK.why + '" Under a masked field for ' + VAULT_ASK.key + ' it says "' + VAULT_ASK.note +
+        '". Its one press, in red because it acts on Production, is **' + VAULT_ASK.save + '**; **' + VAULT_ASK.later + '** is in the card\u2019s ··· menu.*');
+}
+
+function productionReleasesText() {
+    const { PRODUCTION } = mateContent();
+    return PRODUCTION.releases.map((release) => '- **' + release.tag + '** ' + release.title + (release.live ? ', marked **' + PRODUCTION.live + '**' : '') +
+        ': ' + release.line + (release.rollBack ? '. Pointed at, it offers **' + PRODUCTION.rollBack(release.tag) + '**' : '') + '.').join('\n');
+}
+
+// <ProductionPage part="releases" /> -> Production's page, or its Releases, as a list.
+function convertProductionPageToMarkdown(content) {
+    if (!/<ProductionPage\b/.test(content)) return content;
+    const { PRODUCTION, PROJECT } = mateContent();
+    return replaceMateTag(content, 'ProductionPage', (attrs) => {
+        const releases = '**' + PRODUCTION.sections.releases + '**, newest first:\n\n' + productionReleasesText();
+        if (getAttr(attrs, 'part') === 'releases') return releases;
+        const live = PRODUCTION.releases[0];
+        const service = PRODUCTION.services[0];
+        return ['*' + PRODUCTION.title + '\u2019s page: **' + PRODUCTION.live + '**, ' + live.tag + ' ("' + live.title + '"), with **' +
+            PRODUCTION.platform + '** at the top.*', '', releases, '',
+            '**' + PRODUCTION.sections.addresses + '**: ' + PROJECT.address + '. **' + PRODUCTION.sections.services + '**: ' + service.name + ', ' +
+            service.containers + ', ' + service.cost + '. **' + PRODUCTION.sections.vault + '**: "' + PRODUCTION.noValues + '"'].join('\n');
+    });
+}
+
+// <NewProjectForm /> -> the two ways the form says what stops it.
+function convertNewProjectFormToMarkdown(content) {
+    if (!/<NewProjectForm\b/.test(content)) return content;
+    const { NEW_PROJECT } = mateContent();
+    return replaceMateTag(content, 'NewProjectForm', () => [
+        '- Without the right to create projects, the form shows only "' + NEW_PROJECT.rights + '" in its place.',
+        '- At Zerops\u2019 project limit, **' + NEW_PROJECT.start + '** waits and under it says: "' + NEW_PROJECT.limit + '" Then **' + NEW_PROJECT.credit + '**.',
+    ].join('\n'));
+}
+
+// <ContextRing /> -> the ring at the composer and what its popover says.
+function convertContextRingToMarkdown(content) {
+    if (!/<ContextRing\b/.test(content)) return content;
+    const { CONTEXT } = mateContent();
+    return replaceMateTag(content, 'ContextRing', () =>
+        '*At the composer\u2019s foot the ring reads ' + CONTEXT.percent + '. Its popover is headed **' + CONTEXT.head + '**, "' + CONTEXT.tokens +
+        '", with a meter at ' + CONTEXT.percent + ', **' + CONTEXT.compact + '** and **' + CONTEXT.fresh + '**.*');
+}
+
 // Every Mate picture to text, in one pass the page converter calls.
 function convertMateKitToMarkdown(content) {
     let out = content;
+    out = convertServiceWakeToMarkdown(out);
+    out = convertVaultAskToMarkdown(out);
+    out = convertProductionPageToMarkdown(out);
+    out = convertNewProjectFormToMarkdown(out);
+    out = convertContextRingToMarkdown(out);
     out = convertAppFrameToMarkdown(out);
     out = convertMateSidebarToMarkdown(out);
     out = convertChatThreadToMarkdown(out);
@@ -1172,6 +1251,11 @@ module.exports = {
     convertReleaseSheetToMarkdown,
     convertPlacesStripToMarkdown,
     convertTasksPanelToMarkdown,
+    convertServiceWakeToMarkdown,
+    convertVaultAskToMarkdown,
+    convertProductionPageToMarkdown,
+    convertNewProjectFormToMarkdown,
+    convertContextRingToMarkdown,
     convertMateKitToMarkdown,
     convertSectionLandscapeToMarkdown,
     convertExpandableTableToMarkdown,

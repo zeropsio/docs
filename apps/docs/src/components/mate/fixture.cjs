@@ -154,14 +154,79 @@ const RELEASE = {
         title: 'Put it live',
         ask: 'Who is it for?',
         choices: [
-            { title: 'Trying it out', figures: '1 copy · free', chosen: true },
+            { title: 'Trying it out', figures: '1 copy · free' },
             { title: 'For real customers', figures: '2 copies · paid' },
         ],
-        steps: ['Put it live', 'Set up Production', 'Build', 'Deploy', 'Live at its own address'],
+        steps: ['Set up Production', 'Build', 'Deploy', 'Check it runs', 'Live at its own address'],
         whatGoesOut: 'What goes out',
         changes: [1],
         tag: 'v0.1.0',
     },
+    // The sheet the words Next release open: titled by the version it makes.
+    sheet: {
+        title: (tag) => 'Release ' + tag,
+        steps: ['Build', 'Deploy', 'Check it runs', 'Live at its own address'],
+        another: 'Change version number',
+        whatGoesOut: 'What goes out',
+        changes: [8],
+        tag: 'v0.1.1',
+    },
+};
+
+// Production's page: its version, Releases, Addresses, Services, Vault.
+const PRODUCTION = {
+    back: 'Night Walk',
+    title: 'Production',
+    live: 'Live',
+    platform: 'Open in Platform',
+    at: 'Dec 19 10:42 AM',
+    releases: [
+        { tag: 'v0.1.1', title: 'West gate', live: true, line: '1 change · released by Karlos', at: 'Dec 19 10:41 AM' },
+        { tag: 'v0.1.0', title: 'Night Walk page', line: '1 change · released by Karlos', at: 'Dec 18 4:05 PM', rollBack: true },
+    ],
+    rollBack: (tag) => 'Roll back to ' + tag,
+    open: 'Open',
+    services: [{ name: 'web', containers: '1 container', cost: '$0.25' }],
+    noValues: 'No values yet.',
+    sections: { releases: 'Releases', addresses: 'Addresses', services: 'Services', vault: 'Vault' },
+};
+
+// A value only you have, asked for on a card in the conversation (here for Production).
+const VAULT_ASK = {
+    key: 'STRIPE_KEY',
+    title: (key) => 'Add ' + key,
+    where: 'In production on every app.',
+    why: 'Checkout needs your Stripe secret key to take payments.',
+    note: 'Goes to Production, not the chat',
+    save: 'Save to Production',
+    later: 'Not now',
+};
+
+// The New project form, as it says what stops it.
+const NEW_PROJECT = {
+    name: 'Night Walk',
+    start: 'Start a project',
+    rights: 'Ask an Owner or Admin to let you create projects.',
+    limit: "This Zerops organization isn't verified, so Zerops lets it hold only 3 projects. It holds 3, so Zerops will refuse this one. Verify it by buying $10 in credits, which also adds $50 in promo credits.",
+    credit: 'Add credit in HQ',
+};
+
+// The ring at the composer's foot and the popover it opens.
+const CONTEXT = {
+    share: 0.76,
+    percent: '76%',
+    head: 'Context used',
+    tokens: '152k of 200k tokens',
+    compact: 'Compact context',
+    fresh: 'Archive and start fresh',
+};
+
+// A copy that sleeps: its tile on the card, and the pane that wakes it.
+const WAKE = {
+    service: 'web',
+    asleep: 'Asleep',
+    waking: 'Waking…',
+    line: (service) => service + ' was asleep. It opens here once it runs.',
 };
 
 // The places a project runs in, left to right as work moves.
@@ -223,7 +288,14 @@ const CARD = {
         accept: { at: 0, waits: true, crop: true, presses: ['Accept ▾', 'ASK'], menu: true },
         review: { at: 1, waits: true, presses: ['Merge'] },
         merged: { at: 2, waits: false, line: 'merged', presses: ['Put it live'] },
+        waits: { at: 1, waits: false, line: 'waits', presses: [] },
+        failed: { at: 0, waits: false, line: 'failed', presses: [] },
     },
+    // A change built on another, that passed its check: it waits for that one to merge.
+    builtOn: 'Built on',
+    waitsOn: (number) => ({ line: 'It passed its check, and can be merged once #' + number + ' is', word: 'Waits for #' + number }),
+    // Its Accept's check failed, and Pip works on it again.
+    failed: { cause: 'The check failed', fixing: (mate) => mate + ' is fixing it' },
 };
 
 // A change's title by its number, the card's default where none is given.
@@ -232,4 +304,5 @@ const titleOf = (number) => (CHANGES[number] ? CHANGES[number].title : CARD.titl
 module.exports = {
     MATE, STOPS, PEOPLE, MATES, CREW, PROJECT, CHANGES, RELEASES, MOMENTS, WORDS,
     THREADS, MENU, TASKS, RELEASE, PLACES, FRAME, FLOW, CARD, titleOf,
+    PRODUCTION, VAULT_ASK, NEW_PROJECT, CONTEXT, WAKE,
 };
