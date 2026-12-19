@@ -165,12 +165,12 @@ const RELEASE = {
         releasing: 'Releasing to production',
         goes: '2 changes from 2 mates go live',
         changes: [{ number: 8, mate: 'pip' }, { number: 9, mate: 'rook' }],
-        effects: ['Production gets api.'],
+        effects: ['Production gets maps.'],
         slide: 'slide to release v0.1.1',
         all: 'Show all releases',
         tag: 'v0.1.1',
         steps: [['Build', 'Building', 'Built'], ['Deploy', 'Deploying', 'Deployed'], ['Check it runs', 'Checking it runs', 'Runs'], ['Live', 'Live', 'Live']],
-        services: [{ name: 'web', at: 1 }, { name: 'api', at: 0 }],
+        services: [{ name: 'web', at: 1 }, { name: 'maps', at: 0 }],
     },
 };
 
@@ -204,15 +204,44 @@ const PRODUCTION = {
     sections: { releases: 'Releases', addresses: 'Addresses', services: 'Services', vault: 'Vault' },
 };
 
-// A value only you have, asked for on a card in the conversation (here for Production).
+// A value only you have, asked for on a card in the conversation, for Production (z3
+// components/zerops/vault/vaultRequest.logic.ts, readerRestarts.ts, VaultAsk.tsx).
 const VAULT_ASK = {
     key: 'STRIPE_KEY',
-    title: (key) => 'Add ' + key,
-    where: 'In production on every app.',
+    title: 'Add STRIPE_KEY',
     why: 'Checkout needs your Stripe secret key to take payments.',
     note: 'Goes to Production, not the chat',
-    save: 'Save to Production',
-    later: 'Not now',
+    save: 'Save and restart web and api',
+    restarts: ['web', 'api'],
+    failed: "It's saved in Production, but api didn't restart: the container did not start",
+    left: 'api runs the previous value until it restarts',
+    again: 'Try again',
+    finish: 'Finish without restart',
+};
+
+// A release where one service failed (z3 phaseWords.ts step words, releaseSheet.logic.ts).
+const RELEASE_RESULT = {
+    title: 'Release v0.1.1',
+    services: [
+        { name: 'web', steps: ['Built', 'Deployed', 'Runs', 'Live'] },
+        { name: 'api', steps: ['Built', 'Deploy failed'], failed: true },
+    ],
+    runAgain: 'Run again',
+    line: "Production's release v0.1.1 failed at api.",
+    ask: 'Ask Pip to fix it',
+};
+
+// The roll back sheet (z3 releaseSheet.logic.ts leaves, comesBack; stopped by rollback to vX).
+const ROLLBACK = {
+    title: 'Roll back to v0.1.0',
+    to: 'v0.1.0',
+    leaves: 'Leaves production',
+    left: [8, 9],
+    comesBack: 'Comes back',
+    back: 'Night Walk page',
+    stops: ['maps'],
+    stopped: 'stopped by rollback to v0.1.0',
+    savedAs: 'Saved as v0.1.2. #8 and #9 go out again with the next release.',
 };
 
 // The New project form, as it says what stops it.
@@ -454,5 +483,5 @@ const titleOf = (number) => (CHANGES[number] ? CHANGES[number].title : CARD.titl
 module.exports = {
     MATE, STOPS, PEOPLE, MATES, CREW, PROJECT, CHANGES, RELEASES, MOMENTS, WORDS,
     THREADS, MENU, TASKS, RELEASE, PLACES, FRAME, CARD, titleOf, releaseOf,
-    PRODUCTION, VAULT_ASK, NEW_PROJECT, CONTEXT, WAKE, ACCESS, MERGING, CHANGE_LIFE, TWO_ANSWERS, MAIN_PREVIEW_POP, PLACES_NOW, SHARED_PREVIEW, PUT_LIVE,
+    PRODUCTION, VAULT_ASK, NEW_PROJECT, CONTEXT, WAKE, ACCESS, MERGING, CHANGE_LIFE, TWO_ANSWERS, MAIN_PREVIEW_POP, PLACES_NOW, SHARED_PREVIEW, PUT_LIVE, RELEASE_RESULT, ROLLBACK,
 };
