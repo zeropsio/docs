@@ -1,0 +1,98 @@
+---
+title: Run and recover your app
+description: Keep a live app healthy with Zerops Mate. Check which release each service runs, recover from a release where one service failed, roll back and know what it does not undo, change values and secrets, add a domain and read what it costs.
+---
+
+import ChatMessage from '@site/src/components/mate/ChatMessage';
+import Figure from '@site/src/components/mate/Figure';
+import ProductionPage from '@site/src/components/mate/ProductionPage';
+import ReleaseResult from '@site/src/components/mate/ReleaseResult';
+import RollbackSheet from '@site/src/components/mate/RollbackSheet';
+import VaultAsk from '@site/src/components/mate/VaultAsk';
+
+Production keeps running the release you chose while your Mate works on the next one. When a visitor reports a problem, start from the address they used and the version each service runs there. Your Mate can read Production's state and logs to find the cause and prepares the fix as a new change. You decide whether to release the fix or roll back.
+
+## Check the release {#verify}
+
+Open **Production** from the project page.
+
+- **Releases** lists every version with its changes; the one running says **Live**.
+- **Addresses** holds the address your visitors use. It opens in a new tab.
+- **Services** lists what runs there and what it costs.
+
+<Figure variant="object" caption="Production's releases, newest first. The earlier one offers the way back.">
+  <ProductionPage part="releases" />
+</Figure>
+
+**Live** says the release went out. It does not prove the app works; pressing the button on the real address does.
+
+To find the cause of a problem, ask your Mate. It reads Production with your access and never deploys there:
+
+<ChatMessage>A visitor says Show meeting point does nothing on Production. Read Production's logs, find out why, and fix it in a new change.</ChatMessage>
+
+## A release where one service failed {#failed-release}
+
+A release goes out service by service: each one builds, deploys, checks that it runs and then goes live on its own. So a release can end with some services live and one failed.
+
+<Figure variant="object" caption="web went live with v0.1.1; api failed at its deploy and still runs the old version. Visitors get the new web with the old api.">
+  <ReleaseResult />
+</Figure>
+
+- Read which step failed and why: the sheet names the service and the step.
+- **Run again** builds and deploys the same commit again. Use it when the cause was passing, such as a platform hiccup.
+- **Ask Pip to fix it** sends Pip the failure. The fix comes back as a new change; merge it and release again. That is fixing forward.
+- If the mix of a new and an old service breaks your visitors, [roll back](#roll-back) while the fix is made.
+
+## Roll back {#roll-back}
+
+A roll back runs an earlier release's code again, as a new version.
+
+1. On Production's page, under **Releases**, point at the earlier release and press **Roll back to v0.1.0**.
+2. The sheet lists what **Leaves production** and what **Comes back**. Read both, and read every service it stops.
+3. Press **Roll back to v0.1.0** in the sheet.
+
+<Figure variant="object" caption="Rolling back to v0.1.0 takes #8 and #9 off Production. maps did not exist in v0.1.0, so it is stopped, not deleted.">
+  <RollbackSheet />
+</Figure>
+
+What a roll back does not undo:
+
+- **Data, settings and Vault values stay** as they are now. Check that the earlier code can work with today's data before you roll back.
+- **A service the earlier release does not have is stopped, never deleted.** Its row says "stopped by rollback to v0.1.0". The next release that has it starts it again.
+- **The changes stay merged.** They are still in main, and the next release carries them again, so ask Pip for the fix first.
+- A project whose production is a Git repository cannot be rolled back.
+
+Roll back needs the same right as a release; without it, the sheet offers **Ask to roll back**.
+
+## Values and secrets {#values}
+
+When Pip needs a value only you have, such as an API key, it asks with a card in the conversation. Type the value in the card's field and press its button. The value goes into Production's Vault, never into the conversation.
+
+<Figure variant="object" caption="The card names the value and where it goes, hides what you type, and its one press is red because it acts on Production at once.">
+  <VaultAsk />
+</Figure>
+
+A save to Production does not wait for a release. It is written at once, with your access, and the services that read the value restart one after another. Read which services the press names before you save.
+
+<Figure variant="object" caption="Saved, but one restart failed: api keeps the old value until it restarts.">
+  <VaultAsk failed />
+</Figure>
+
+If a restart fails, the value is saved but that service keeps the old one until it restarts. **Try again** restarts it; **Finish without restart** leaves it until its next start.
+
+- To see or change Production's values, open **Production** from the project page, then **Vault**.
+- Never put a value in Chat, an attachment or a screenshot. If one got there, treat it as leaked: get a new one where it was issued and save that in the Vault ([rotating secrets](/features/env-variables#rotating-secrets)).
+
+## Use your own domain {#domain}
+
+In Production's **Addresses**, press **Add a domain…**, type your domain, choose under **Opens** which service it leads to and press **Add domain**. Set the DNS records the page shows where you bought the domain ([DNS records](/references/networking/dns#dns-configuration)). The page follows each stage until **Domain goes live**; then repeat the button check on your domain.
+
+## What it costs {#costs}
+
+Three figures in Mate count different things:
+
+- **Spend**, on the project page: this project's Zerops compute, Production included.
+- **Billing**, in the account menu: the organization's Zerops balance and spending.
+- **Usage**, in the account menu: an estimate of AI use by your Mates, not a bill.
+
+Deleting a Mate removes its own Zerops project, with its conversations and anything it has not pushed. Production and the project's code stay.

@@ -1139,11 +1139,28 @@ function convertServiceWakeToMarkdown(content) {
 // <VaultAsk /> -> what the card asks, where the value goes and its press.
 function convertVaultAskToMarkdown(content) {
     if (!/<VaultAsk\b/.test(content)) return content;
-    const { VAULT_ASK, MATE } = mateContent();
-    return replaceMateTag(content, 'VaultAsk', () =>
-        '*A card in the conversation titled **' + VAULT_ASK.title(VAULT_ASK.key) + '**. It says "' + VAULT_ASK.where + '" and ' + MATE +
-        '\u2019s reason: "' + VAULT_ASK.why + '" Under a masked field for ' + VAULT_ASK.key + ' it says "' + VAULT_ASK.note +
-        '". Its one press, in red because it acts on Production, is **' + VAULT_ASK.save + '**; **' + VAULT_ASK.later + '** is in the card\u2019s ··· menu.*');
+    const { VAULT_ASK: v, MATE } = mateContent();
+    return replaceMateTag(content, 'VaultAsk', (attrs) => /failed/.test(attrs)
+        ? '*After the save, ' + MATE + '\u2019s card **' + v.title + '** says "' + v.failed + '" and "' + v.left + '". Its presses are **' + v.again + '** and **' + v.finish + '**.*'
+        : '*' + MATE + '\u2019s card **' + v.title + '**: "' + v.why + '" A hidden field, "' + v.note + '", and one red press, **' + v.save + '**.*');
+}
+
+// <ReleaseResult /> -> each service's steps and the way out.
+function convertReleaseResultToMarkdown(content) {
+    if (!/<ReleaseResult\b/.test(content)) return content;
+    const { RELEASE_RESULT: r } = mateContent();
+    return replaceMateTag(content, 'ReleaseResult', () => '*The sheet **' + r.title + '**: ' +
+        r.services.map((service) => '**' + service.name + '** ' + service.steps.join(', ') + (service.failed ? ', with **' + r.runAgain + '**' : '')).join('; ') +
+        '. "' + r.line + '" Its press is **' + r.ask + '**.*');
+}
+
+// <RollbackSheet /> -> what leaves, what comes back, what stops.
+function convertRollbackSheetToMarkdown(content) {
+    if (!/<RollbackSheet\b/.test(content)) return content;
+    const { ROLLBACK: r, CHANGES } = mateContent();
+    return replaceMateTag(content, 'RollbackSheet', () => '*The sheet **' + r.title + '**. **' + r.leaves + '**: ' +
+        r.left.map((number) => '#' + number + ' ' + CHANGES[number].title).join(', ') + '. **' + r.comesBack + '**: ' + r.to + ' ' + r.back + '. ' +
+        r.stops.map((service) => '**' + service + '**: "' + r.stopped + '".').join(' ') + ' Its press is **' + r.title + '**.*');
 }
 
 function productionReleasesText() {
@@ -1340,6 +1357,8 @@ function convertMateKitToMarkdown(content) {
     let out = content;
     out = convertServiceWakeToMarkdown(out);
     out = convertVaultAskToMarkdown(out);
+    out = convertReleaseResultToMarkdown(out);
+    out = convertRollbackSheetToMarkdown(out);
     out = convertProductionPageToMarkdown(out);
     out = convertNewProjectFormToMarkdown(out);
     out = convertContextRingToMarkdown(out);
