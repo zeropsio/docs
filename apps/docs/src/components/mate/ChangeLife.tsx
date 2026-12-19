@@ -5,7 +5,7 @@ import { Icon, Initial, StopGlyph } from './parts';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { CHANGE_LIFE, STOPS, PEOPLE } = require('./fixture.cjs');
 
-type Lane = 'work' | 'main' | 'visitors';
+type Lane = 'work' | 'work2' | 'main' | 'visitors';
 
 type Steps = { before: string[]; still: string };
 
@@ -13,6 +13,8 @@ type Live = { step: string; then: string; tag: string };
 
 type Item = {
   say?: string;
+  /** who says it: you by default, or a person in PEOPLE */
+  who?: string;
   stop?: number;
   copy?: string;
   number?: number;
@@ -46,6 +48,7 @@ type Row = {
 };
 
 const LANES: Lane[] = ['work', 'main', 'visitors'];
+const WORK_LANES: Lane[] = ['work', 'work2'];
 
 const STOP_INK = [styles.inkProgress, styles.inkReview, styles.inkMerged, styles.inkLive];
 
@@ -68,7 +71,7 @@ function ItemView({ item, arrive }: { item: Item; arrive: boolean }) {
   if (item.say !== undefined)
     return (
       <span className={styles.say}>
-        <Initial letter={PEOPLE.you.initial} size={22} />
+        <Initial letter={PEOPLE[item.who ?? 'you'].initial} size={22} />
         <span className={styles.bubble}>{'\u201c' + item.say + '\u201d'}</span>
       </span>
     );
@@ -173,12 +176,13 @@ function ItemView({ item, arrive }: { item: Item; arrive: boolean }) {
  */
 export default function ChangeLife({ variant = 'one' }: { variant?: string }) {
   const rows: Row[] = CHANGE_LIFE.variants[variant] ?? CHANGE_LIFE.variants.one;
+  const lanes: Lane[] = CHANGE_LIFE.lanesOf[variant] ?? LANES;
   const notes = rows.filter((row) => row.note).map((row) => row.note!.text);
   let mark = 0;
   return (
-    <div aria-label="The life of one change, from your request to your visitors" className={`${tokens.kit} ${tokens.docScale} ${styles.life}`} role="group">
+    <div aria-label="The life of one change, from your request to your visitors" className={`${tokens.kit} ${tokens.docScale} ${styles.life} ${lanes.length > 3 ? styles.life4 : ''}`} role="group">
       <div className={`${styles.row} ${styles.heads}`}>
-        {LANES.map((lane) => (
+        {lanes.map((lane) => (
           <span className={`${styles.head} ${styles[lane]}`} key={lane}>
             <span className={styles.headName}>{CHANGE_LIFE.lanes[lane].head}</span>
             <span className={styles.headLine}>{CHANGE_LIFE.lanes[lane].line}</span>
@@ -189,10 +193,14 @@ export default function ChangeLife({ variant = 'one' }: { variant?: string }) {
         const first = index === 0;
         const lastRow = index === rows.length - 1;
         const note = row.note ? { ...row.note, n: ++mark } : null;
-        const toMain = row.work?.some((item) => item.to === 'main');
+        // the work lane a press sends into main from, and every lane its wire crosses on the way
+        const from = WORK_LANES.find((lane) => row[lane]?.some((item) => item.to === 'main'));
+        const toMain = from !== undefined;
+        const crossed = from === undefined ? [] : lanes.slice(lanes.indexOf(from), lanes.indexOf('main'));
         const toVisitors = row.main?.some((item) => item.to === 'visitors');
         const wire: Record<Lane, string> = {
-          work: toMain || row.back || row.feed ? styles.wireFull : '',
+          work: from === 'work' || row.back || row.feed ? styles.wireFull : '',
+          work2: from === 'work2' ? styles.wireFull : crossed.includes('work2') || row.back ? styles.wireCross : '',
           main: toMain || row.feed ? styles.wireIn : toVisitors ? styles.wireOut : row.back ? styles.wireFull : '',
           visitors: toVisitors || row.back ? styles.wireIn : '',
         };
@@ -215,7 +223,7 @@ export default function ChangeLife({ variant = 'one' }: { variant?: string }) {
           );
         return (
           <div className={`${styles.row} ${row.gap ? styles.gapRow : ''}`} key={row.id}>
-            {LANES.map((lane) => (
+            {lanes.map((lane) => (
               <div
                 className={[styles.cell, styles[lane], wire[lane], first ? styles.lineStart : '', lastRow ? styles.lineEnd : '', row.back ? styles.backCell : '']
                   .filter(Boolean)
@@ -223,7 +231,7 @@ export default function ChangeLife({ variant = 'one' }: { variant?: string }) {
                 key={lane}
               >
                 {(row[lane] ?? []).map((item, at) => (
-                  <ItemView arrive={(lane === 'main' && Boolean(toMain)) || (lane === 'work' && Boolean(row.feed) && at === 0)} item={item} key={at} />
+                  <ItemView arrive={(lane === 'main' && toMain) || (lane === 'work' && Boolean(row.feed) && at === 0)} item={item} key={at} />
                 ))}
                 {row.gap && lane === 'work' ? <span className={styles.gap}>{row.gap}</span> : null}
                 {row.back && lane === 'work' ? <span className={`${styles.bubble} ${styles.request} ${styles.arriveBack}`}>{row.back.request}</span> : null}
