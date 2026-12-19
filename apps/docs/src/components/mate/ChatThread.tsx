@@ -8,7 +8,7 @@ const { THREADS, MATES, WORDS } = require('./fixture.cjs');
 
 type Item =
   | { you: string }
-  | { mate: string; meta: string; text: string }
+  | { mate: string; meta: string; text: string; parts?: { head: string; text: string }[] }
   | { card: { state: 'draft' | 'accept' | 'review' | 'merged'; number: number } };
 
 /** The composer at the foot of a conversation. */
@@ -58,6 +58,11 @@ export function Messages({
                 <span className={styles.mateMeta}>{item.meta}</span>
               </p>
               <p className={styles.mateText}>{item.text}</p>
+              {(item.parts ?? []).map((part) => (
+                <p className={styles.mateText} key={part.head}>
+                  <b>{part.head}</b> {part.text}
+                </p>
+              ))}
             </div>
           );
         }

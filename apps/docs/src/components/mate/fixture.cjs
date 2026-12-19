@@ -12,10 +12,12 @@ const MATE = 'Pip';
 
 const STOPS = ['In progress', 'In review', 'Merged', 'Live'];
 
-// People: you, and one teammate with a Mate of their own.
+// People: you, one teammate with a Mate of their own, and two more with access to the project.
 const PEOPLE = {
     you: { name: 'Karlos', initial: 'K', org: 'Lantern', role: 'Owner', balance: '$25' },
     teammate: { name: 'Dana', initial: 'D' },
+    ada: { name: 'Ada', initial: 'A' },
+    sam: { name: 'Sam', initial: 'S' },
 };
 
 // Mates: Pip is yours; Rook is Dana's, in the same project. A face is a tint and a shape.
@@ -100,6 +102,21 @@ const THREADS = {
     first: [
         { you: 'Build a one-page site called Night Walk. A button labeled Meeting point reveals the text East gate. Text and one button only. Try it in your browser and tell me what you saw.' },
         { mate: 'pip', meta: 'worked 3m 12s · 1 page checked in the browser', text: 'Night Walk is ready as Draft #1. In the browser, Meeting point reveals East gate.' },
+        { card: { state: 'draft', number: 1 } },
+    ],
+    // The first page's picture: a plain request, and Pip's answer in its three parts
+    // (what it made, what to try, what it chose for you).
+    hero: [
+        { you: 'Build a page for Night Walk, our evening walk. One button, Meeting point, shows where we meet: East gate.' },
+        {
+            mate: 'pip',
+            meta: 'worked 3m 12s · 1 page checked in the browser',
+            text: 'Night Walk is ready as Draft #1: one page with a Meeting point button.',
+            parts: [
+                { head: 'What to try', text: 'Open web on the card and press Meeting point. It reveals East gate.' },
+                { head: 'What I chose for you', text: 'A dark page with large text, since you named no design.' },
+            ],
+        },
         { card: { state: 'draft', number: 1 } },
     ],
     'change-8': [
@@ -229,6 +246,33 @@ const WAKE = {
     line: (service) => service + ' was asleep. It opens here once it runs.',
 };
 
+// Who has access to the project, as Manage access groups people by their Zerops role.
+const ACCESS = {
+    manage: 'Manage access',
+    title: 'Who has access',
+    byRole: 'By role',
+    invite: 'Invite a person…',
+    you: 'You',
+    changeRole: 'Change role…',
+    groups: [
+        { name: 'Owners and Admins', line: 'Change everything here and who reaches it', people: ['you'] },
+        { name: 'Works on every project', line: 'Change places and Mates, not access', people: ['teammate', 'ada'] },
+        { name: 'Reads every project', line: 'Read places and Mates here', people: ['sam'] },
+    ],
+    merging: { title: 'Who merges and releases', line: 'Everyone working here can merge and release', press: 'Change…' },
+    grant: { title: 'By a grant', rule: 'Developers reach only what they are given here', press: 'Give access…', none: 'No grants.' },
+};
+
+// Manage merging: who can merge and release, and where new work starts while a change waits.
+const MERGING = {
+    manage: 'Manage merging',
+    title: 'Who can merge and release',
+    line: 'Merging adds a change to the project, and releasing puts it live. Limit this when not everyone working here should decide what goes live.',
+    choices: ['Everyone working on this project', 'Only the Owner, Admins and people you pick'],
+    save: 'Save',
+    newWork: { title: 'New work while a change waits to be merged', choices: ['Ask me', 'Build on the newest', 'Start from main'] },
+};
+
 // The places a project runs in, left to right as work moves.
 const PLACES = [
     { id: 'dev', name: 'Dev', note: 'Each Mate works here, in a Zerops project of its own', runs: 'Drafts and Previews', who: 'Pip and Rook change it' },
@@ -247,24 +291,6 @@ const FRAME = {
         bar: 'Pip\u2019s tasks lists the work that waits for you; Release opens what goes out next.',
         project: 'The project page, opened by the project\u2019s name: Production, Next release and the Mates.',
     },
-};
-
-// The four steps of one change, the picture on the overview.
-const FLOW = {
-    number: 8,
-    title: 'Show meeting point',
-    caption: 'One code change, #8, from your request to Production',
-    regions: {
-        mate: { name: MATE + "'s own Zerops project", note: MATE + ' works here' },
-        zerops: { name: 'Separate Zerops projects', note: MATE + ' reads them, people change them' },
-    },
-    stage: { name: 'Stage', chip: 'Stage, optional', note: 'Optional. A shared test place that follows main.' },
-    steps: [
-        { stop: 'In progress', region: 'mate', press: 'You ask in Chat', pressKind: 'chat', who: 'You', does: MATE + ' makes a Draft and runs a copy you can try.', doesNot: 'Nothing joins main.', place: 'Draft #8', look: 'the numbered card, then its service' },
-        { stop: 'In review', region: 'mate', press: 'Accept', who: "The change's author", does: "Builds #8 with today's main, the way Production is built. A pass gives the Preview.", doesNot: 'Merges nothing. Proves it builds and serves, not that it behaves.', place: 'Preview', look: 'the same number, after the build passes' },
-        { stop: 'Merged', region: 'mate', press: 'Merge', who: 'A person allowed to merge', does: 'Adds #8 to main.', doesNot: 'Releases nothing and creates no Production. Visitors see no change.', place: 'Next release', look: 'the project name, then the service beside **Next release**' },
-        { stop: 'Live', region: 'zerops', press: 'Release', who: 'A person allowed to release', first: 'Put it live', firstNote: 'which also needs the right to create Zerops projects', does: 'Production runs a new version, v0.1.1, with everything merged.', doesNot: 'Leaves open changes out. Does not prove the app works.', place: 'Production', look: '**Production**, then **Addresses** and **Releases**' },
-    ],
 };
 
 // A work card in the conversation, in the states the pages walk through.
@@ -286,11 +312,14 @@ const CARD = {
     states: {
         draft: { at: 0, waits: true, service: true, presses: ['Accept ▾', 'ASK'] },
         accept: { at: 0, waits: true, crop: true, presses: ['Accept ▾', 'ASK'], menu: true },
-        review: { at: 1, waits: true, presses: ['Merge'] },
+        review: { at: 1, waits: true, tile: true, presses: ['Merge'] },
         merged: { at: 2, waits: false, line: 'merged', presses: ['Put it live'] },
         waits: { at: 1, waits: false, line: 'waits', presses: [] },
         failed: { at: 0, waits: false, line: 'failed', presses: [] },
+        live: { at: 3, waits: false, line: 'live', presses: [] },
     },
+    // Live: the words before the version that took the change to Production.
+    liveIn: 'Live in',
     // A change built on another, that passed its check: it waits for that one to merge.
     builtOn: 'Built on',
     waitsOn: (number) => ({ line: 'It passed its check, and can be merged once #' + number + ' is', word: 'Waits for #' + number }),
@@ -298,11 +327,14 @@ const CARD = {
     failed: { cause: 'The check failed', fixing: (mate) => mate + ' is fixing it' },
 };
 
+// The release that took a change live, by the change's number.
+const releaseOf = (number) => Object.values(RELEASES).find((release) => release.carries.includes(number));
+
 // A change's title by its number, the card's default where none is given.
 const titleOf = (number) => (CHANGES[number] ? CHANGES[number].title : CARD.title);
 
 module.exports = {
     MATE, STOPS, PEOPLE, MATES, CREW, PROJECT, CHANGES, RELEASES, MOMENTS, WORDS,
-    THREADS, MENU, TASKS, RELEASE, PLACES, FRAME, FLOW, CARD, titleOf,
-    PRODUCTION, VAULT_ASK, NEW_PROJECT, CONTEXT, WAKE,
+    THREADS, MENU, TASKS, RELEASE, PLACES, FRAME, CARD, titleOf, releaseOf,
+    PRODUCTION, VAULT_ASK, NEW_PROJECT, CONTEXT, WAKE, ACCESS, MERGING,
 };

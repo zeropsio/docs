@@ -872,36 +872,10 @@ function lowerFirst(text) {
     return text.charAt(0).toLowerCase() + text.slice(1);
 }
 
-// <MateFlow /> -> the four steps as a table: the press and who, what it does
-// and does not do, where to open it and which Zerops project it runs in.
-function convertMateFlowToMarkdown(content) {
-    if (!/<MateFlow\s*\/>/.test(content)) return content;
-    const { FLOW } = mateContent();
-    const rows = FLOW.steps.map((step) => {
-        const press = step.pressKind === 'chat'
-            ? step.press
-            : '**' + step.press + '**, by ' + lowerFirst(step.who) +
-              (step.first ? '. The first time it is **' + step.first + '**, ' + step.firstNote : '');
-        const region = FLOW.regions[step.region];
-        return '| **' + step.stop + '** | ' + press + ' | ' + step.does + ' | ' + step.doesNot + ' | ' +
-            step.place + ': ' + step.look + ' | ' + region.name + ' (' + region.note + ') |';
-    });
-    const table = [
-        '**' + FLOW.caption + '** (#' + FLOW.number + ' ' + FLOW.title + '):',
-        '',
-        '| Step on the card | What gets it there, and who | What it does | What it does not do | Where to open it | Where it runs |',
-        '|---|---|---|---|---|---|',
-        ...rows,
-        '',
-        FLOW.stage.name + ': ' + FLOW.stage.note + ' It runs in a Zerops project of its own, beside Production.',
-    ].join('\n');
-    return content.replace(/<MateFlow\s*\/>/g, '\n' + table + '\n');
-}
-
 // What a work card shows, in one sentence or a few: number, title, its step,
 // what waits on you, its service, its presses, an open Accept menu.
 function workCardText(state, number, title) {
-    const { CARD, STOPS, CHANGES, MATE, titleOf } = mateContent();
+    const { CARD, STOPS, CHANGES, MATE, titleOf, releaseOf } = mateContent();
     const facts = CARD.states[state];
     if (!facts) return null;
     const name = title || titleOf(number);
@@ -912,7 +886,9 @@ function workCardText(state, number, title) {
     if (facts.service) {
         parts.push('It reads "' + CARD.owner + '" over the service **' + CARD.service + '**, **' + CARD.serviceState + '**.');
     }
+    if (facts.tile) parts.push('It shows the service **' + CARD.service + '**, **' + CARD.serviceState + '**, to open.');
     if (facts.line === 'merged') parts.push('It says "' + CARD.merged + '".');
+    if (facts.line === 'live') parts.push('It says "' + CARD.liveIn + ' ' + releaseOf(number).tag + '". No press waits for you.');
     if (facts.line === 'failed') {
         parts.push('Under its steps it says "' + CARD.failed.cause + '", then, after ' + MATE + '\u2019s face, "' + CARD.failed.fixing(MATE) + '". No press waits for you.');
     }
@@ -982,12 +958,17 @@ function convertMateSidebarToMarkdown(content) {
     return replaceMateTag(content, 'MateSidebar', (attrs) => sidebarText(getAttr(attrs, 'menu') || 'rows'));
 }
 
+// A Mate's answer in one line: its text, then each named part of it.
+function answerText(item) {
+    return item.text + (item.parts || []).map((part) => ' **' + part.head + '** ' + part.text).join('');
+}
+
 function threadText(thread, card) {
     const { THREADS, MATES } = mateContent();
     const items = THREADS[thread] || THREADS.first;
     return items.map((item) => {
         if (item.you) return '> ' + item.you;
-        if (item.mate) return '**' + MATES[item.mate].name + '** (' + item.meta + '): ' + item.text;
+        if (item.mate) return '**' + MATES[item.mate].name + '** (' + item.meta + '): ' + answerText(item);
         return '*' + workCardText(card || item.card.state, item.card.number) + '*';
     }).join('\n\n');
 }
@@ -999,8 +980,17 @@ function convertChatThreadToMarkdown(content) {
         threadText(getAttr(attrs, 'thread') || 'first', getAttr(attrs, 'card')));
 }
 
+// The project's Mates in one sentence: whose each is.
+function matesText() {
+    const { MATES, PEOPLE, WORDS } = mateContent();
+    return Object.keys(MATES).map((id) => {
+        const mate = MATES[id];
+        return '**' + mate.name + '** (' + (mate.owner === 'you' ? 'yours, ' + WORDS.toReview(2) : PEOPLE[mate.owner].name + '\u2019s') + ')';
+    }).join(' and ');
+}
+
 function projectText(moment, stage, behind, rowsOnly) {
-    const { MOMENTS, RELEASES, CHANGES, MATES, PEOPLE, PROJECT, WORDS } = mateContent();
+    const { MOMENTS, RELEASES, CHANGES, PROJECT, WORDS } = mateContent();
     const at = MOMENTS[moment] || MOMENTS['merged-8'];
     const live = at.live ? RELEASES[at.live] : null;
     const next = at.next.length === 0
@@ -1019,20 +1009,23 @@ function projectText(moment, stage, behind, rowsOnly) {
         ' | ' + at.shows + ' |');
     const out = ['The ' + PROJECT.name + ' project page (' + at.name + '):', '', ...rows];
     if (!rowsOnly) {
-        const mates = Object.keys(MATES).map((id) => {
-            const mate = MATES[id];
-            return '**' + mate.name + '** (' + (mate.owner === 'you' ? 'yours, ' + WORDS.toReview(2) : PEOPLE[mate.owner].name + '\u2019s') + ')';
-        }).join(' and ');
-        out.push('', 'Under them, the project\u2019s Mates: ' + mates + '. Then **' + WORDS.spend + '**: ' +
+        out.push('', 'Under them, the project\u2019s Mates: ' + matesText() + '. Then **' + WORDS.spend + '**: ' +
             PROJECT.spend.whole + PROJECT.spend.cents + ' ' + PROJECT.spend.words + '.');
     }
     return out.join('\n');
 }
 
+// <ProjectPage part="mates" /> -> the project's Mates and the offer of one more.
+function matesPartText() {
+    const { PROJECT, WORDS } = mateContent();
+    return '*The ' + PROJECT.name + ' project page lists its **' + WORDS.mates + '**: ' + matesText() + '. After them stands **' +
+        WORDS.addMate + '**: "' + WORDS.addMateLine + '".*';
+}
+
 // <ProjectPage moment="…" stage="true" behind="true" rows="only" /> -> its rows as a table.
 function convertProjectPageToMarkdown(content) {
     if (!/<ProjectPage\b/.test(content)) return content;
-    return replaceMateTag(content, 'ProjectPage', (attrs) => projectText(
+    return replaceMateTag(content, 'ProjectPage', (attrs) => getAttr(attrs, 'part') === 'mates' ? matesPartText() : projectText(
         getAttr(attrs, 'moment') || 'merged-8',
         getAttr(attrs, 'stage') === 'true',
         getAttr(attrs, 'behind') === 'true',
@@ -1123,11 +1116,13 @@ function convertAppFrameToMarkdown(content) {
             const items = THREADS[getAttr(attrs, 'thread') || 'change-8'] || THREADS.first;
             const cardItem = items.find((item) => item.card);
             const state = getAttr(attrs, 'card') || cardItem.card.state;
-            what = 'The main area shows the conversation with ' + MATE + ': your message, ' + MATE + '\u2019s answer and, under it, ' +
-                lowerFirst(workCardText(state, cardItem.card.number));
+            const asked = items.find((item) => item.you);
+            const answer = items.find((item) => item.mate);
+            what = 'The main area shows the conversation with ' + MATE + '. You wrote: "' + asked.you + '" ' + MATE + ' answered (' +
+                answer.meta + '): "' + answerText(answer) + '" Under it, ' + lowerFirst(workCardText(state, cardItem.card.number));
         }
         if (open) what += ' ' + MATE + '\u2019s tasks is open over it.';
-        const first = main === 'chat' && (getAttr(attrs, 'thread') || 'change-8') === 'first';
+        const first = main === 'chat' && ['first', 'hero'].includes(getAttr(attrs, 'thread') || 'change-8');
         const order = main === 'project' ? ['menu', 'project'] : open ? ['menu', 'conversation', 'bar'] : ['menu', 'conversation', 'card', 'bar'];
         const out = ['*' + FRAME.caption + '. ' + what + '*'];
         if (getAttr(attrs, 'marks') === 'true') {
@@ -1197,6 +1192,33 @@ function convertContextRingToMarkdown(content) {
         '", with a meter at ' + CONTEXT.percent + ', **' + CONTEXT.compact + '** and **' + CONTEXT.fresh + '**.*');
 }
 
+// <AccessPanel /> -> who has access by role, who merges and releases, and grants.
+function convertAccessPanelToMarkdown(content) {
+    if (!/<AccessPanel\b/.test(content)) return content;
+    const { ACCESS, PEOPLE } = mateContent();
+    return replaceMateTag(content, 'AccessPanel', () => [
+        '**' + ACCESS.title + '**, as **' + ACCESS.manage + '** shows it. **' + ACCESS.byRole + '**, with **' + ACCESS.invite + '**:',
+        '',
+        ...ACCESS.groups.map((group) => '- **' + group.name + '** ("' + group.line + '"): ' +
+            group.people.map((id) => PEOPLE[id].name + (id === 'you' ? ' (' + ACCESS.you + ')' : '')).join(', ') +
+            (group.people.includes('you') ? '' : '. Each has **' + ACCESS.changeRole + '**')),
+        '',
+        '**' + ACCESS.merging.title + '**: "' + ACCESS.merging.line + '", with **' + ACCESS.merging.press + '**.',
+        '',
+        '**' + ACCESS.grant.title + '** ("' + ACCESS.grant.rule + '"), with **' + ACCESS.grant.press + '**: "' + ACCESS.grant.none + '"',
+    ].join('\n'));
+}
+
+// <MergingDialog /> -> the dialog's two settings and their choices.
+function convertMergingDialogToMarkdown(content) {
+    if (!/<MergingDialog\b/.test(content)) return content;
+    const { MERGING } = mateContent();
+    const list = (choices) => choices.map((choice, index) => '**' + choice + '**' + (index === 0 ? ' (set)' : '')).join(', ');
+    return replaceMateTag(content, 'MergingDialog', () =>
+        '*The dialog **' + MERGING.manage + '** opens is titled **' + MERGING.title + '**: "' + MERGING.line + '" Its choices: ' +
+        list(MERGING.choices) + ', then **' + MERGING.save + '**. Under them, **' + MERGING.newWork.title + '**: ' + list(MERGING.newWork.choices) + '.*');
+}
+
 // Every Mate picture to text, in one pass the page converter calls.
 function convertMateKitToMarkdown(content) {
     let out = content;
@@ -1205,6 +1227,8 @@ function convertMateKitToMarkdown(content) {
     out = convertProductionPageToMarkdown(out);
     out = convertNewProjectFormToMarkdown(out);
     out = convertContextRingToMarkdown(out);
+    out = convertAccessPanelToMarkdown(out);
+    out = convertMergingDialogToMarkdown(out);
     out = convertAppFrameToMarkdown(out);
     out = convertMateSidebarToMarkdown(out);
     out = convertChatThreadToMarkdown(out);
@@ -1212,7 +1236,6 @@ function convertMateKitToMarkdown(content) {
     out = convertReleaseSheetToMarkdown(out);
     out = convertPlacesStripToMarkdown(out);
     out = convertTasksPanelToMarkdown(out);
-    out = convertMateFlowToMarkdown(out);
     out = convertWorkCardToMarkdown(out);
     out = convertChatMessageToMarkdown(out);
     return out;
@@ -1241,7 +1264,6 @@ module.exports = {
     convertVideoToMarkdown,
     convertCodingAgentsTopologyToMarkdown,
     convertIntroAgentVisualToMarkdown,
-    convertMateFlowToMarkdown,
     convertWorkCardToMarkdown,
     convertChatMessageToMarkdown,
     convertAppFrameToMarkdown,
@@ -1256,6 +1278,8 @@ module.exports = {
     convertProductionPageToMarkdown,
     convertNewProjectFormToMarkdown,
     convertContextRingToMarkdown,
+    convertAccessPanelToMarkdown,
+    convertMergingDialogToMarkdown,
     convertMateKitToMarkdown,
     convertSectionLandscapeToMarkdown,
     convertExpandableTableToMarkdown,
