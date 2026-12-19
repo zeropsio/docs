@@ -1280,6 +1280,18 @@ function convertTwoAnswersToMarkdown(content) {
     ].join('\n'));
 }
 
+// <MainPreviewPop status="current|behind|updating" /> -> the pop, in one paragraph.
+function convertMainPreviewPopToMarkdown(content) {
+    if (!/<MainPreviewPop\b/.test(content)) return content;
+    const { MAIN_PREVIEW_POP: w, CARD } = mateContent();
+    return replaceMateTag(content, 'MainPreviewPop', (attrs) => {
+        const status = getAttr(attrs, 'status') || 'current';
+        const stands = status === 'current' ? '**' + w.current + '**' : '**' + w.behind + '**, with **' + (status === 'updating' ? w.updating : w.update) + '**';
+        return '*The pop **' + w.title + '** says ' + stands + ', then "' + w.is + '" Its tile **' + CARD.service + '**, **' + CARD.running +
+            '**, opens it. Its last row opens **' + w.tasks + '**.*';
+    });
+}
+
 // <Figure caption="…">…</Figure> -> what is inside, already as text, then the caption in italics.
 // The caption is read whole (it may hold an apostrophe), so it must not hold a double quote.
 function convertFigureToMarkdown(content) {
@@ -1314,6 +1326,7 @@ function convertMateKitToMarkdown(content) {
     out = convertChatMessageToMarkdown(out);
     out = convertChangeLifeToMarkdown(out);
     out = convertTwoAnswersToMarkdown(out);
+    out = convertMainPreviewPopToMarkdown(out);
     out = convertFigureToMarkdown(out);
     return out;
 }

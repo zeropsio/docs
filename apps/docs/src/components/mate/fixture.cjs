@@ -330,6 +330,19 @@ const CARD = {
     failed: { cause: 'The check failed', fixing: MATE + ' is fixing it' },
 };
 
+// A Mate's main preview, as the Main preview door on its card on the project page opens it
+// (z3 packages/client-runtime/src/zerops/mainPreview.ts MAIN_PREVIEW_WORDS, place/MateMainPreview.tsx).
+const MAIN_PREVIEW_POP = {
+    door: 'Main preview',
+    title: MATE + "'s main preview",
+    is: MATE + "'s copy of the app, with everything merged so far.",
+    current: 'Up to date',
+    behind: 'Behind main',
+    update: 'Update',
+    updating: 'Updating',
+    tasks: MATE + "'s tasks",
+};
+
 // The first page's picture: what you try in Mate and what your visitors use, at the same moment.
 const TWO_ANSWERS = {
     change: 8,
@@ -393,5 +406,5 @@ const titleOf = (number) => (CHANGES[number] ? CHANGES[number].title : CARD.titl
 module.exports = {
     MATE, STOPS, PEOPLE, MATES, CREW, PROJECT, CHANGES, RELEASES, MOMENTS, WORDS,
     THREADS, MENU, TASKS, RELEASE, PLACES, FRAME, CARD, titleOf, releaseOf,
-    PRODUCTION, VAULT_ASK, NEW_PROJECT, CONTEXT, WAKE, ACCESS, MERGING, CHANGE_LIFE, TWO_ANSWERS,
+    PRODUCTION, VAULT_ASK, NEW_PROJECT, CONTEXT, WAKE, ACCESS, MERGING, CHANGE_LIFE, TWO_ANSWERS, MAIN_PREVIEW_POP,
 };
