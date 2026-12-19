@@ -478,9 +478,7 @@ function cleanMarkdownForDisplay(content, filepath, siteDir, docsDir) {
     // 14i. CodingAgentsTopology / IntroAgentVisual -> placeholders pointing at the live page
     content = C.convertCodingAgentsTopologyToMarkdown(content);
     content = C.convertIntroAgentVisualToMarkdown(content);
-    content = C.convertMateFlowToMarkdown(content);
-    content = C.convertWorkCardToMarkdown(content);
-    content = C.convertChatMessageToMarkdown(content);
+    content = C.convertMateKitToMarkdown(content);
 
     // 14j. DeployButton -> markdown link to recipe deploy URL
     content = C.convertDeployButtonToMarkdown(content);

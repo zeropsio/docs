@@ -1,8 +1,9 @@
 import React from 'react';
 import styles from './mate.module.css';
+import tokens from './tokens.module.css';
 import { Chevron, StopGlyph, WaitsOnYou } from './parts';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { CARD, STOPS } = require('./content.cjs');
+const { CARD, STOPS, titleOf } = require('./fixture.cjs');
 
 type CardState = 'draft' | 'accept' | 'review' | 'merged';
 
@@ -50,20 +51,24 @@ function AcceptMenu({ number }: { number: number }) {
 
 /**
  * A work card as it stands in Pip's conversation, in one of the states the
- * first project walks through. Its text twin is convertWorkCardToMarkdown.
+ * pages walk through; `inline` draws it inside another picture (ChatThread),
+ * without its own ground. Its text twin is convertWorkCardToMarkdown.
  */
 export default function WorkCard({
   state = 'draft',
   number = CARD.number,
-  title = CARD.title,
+  title,
+  inline = false,
 }: {
   state?: CardState;
   number?: number;
   title?: string;
+  inline?: boolean;
 }) {
   const facts = CARD.states[state];
+  title = title ?? titleOf(number);
   return (
-    <div className={styles.cardStage}>
+    <div className={inline ? styles.cardInline : `${tokens.kit} ${styles.cardStage}`}>
       <div aria-label={`Work card #${number}, ${STOPS[facts.at]}`} className={styles.card} role="group">
         <div className={styles.cardHead}>
           <span className={styles.number}>#{number}</span>
