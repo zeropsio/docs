@@ -3,17 +3,33 @@ import tokens from './tokens.module.css';
 import styles from './figures.module.css';
 import { Chevron, Face, Icon, StopGlyph } from './parts';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { CARD, STOPS, CHANGES, MATES, titleOf, releaseOf } = require('./fixture.cjs');
+const fixture = require('./fixture.cjs');
+const { CARD, STOPS, CHANGES, MATES, titleOf, releaseOf } = fixture;
 
 /** The four stops as a work card draws them: behind, here (with the amber dot when the next press is yours), ahead. */
-export function StepRow({ at, waits = false }: { at: number; waits?: boolean }) {
+export function StepRow({
+  at,
+  waits = false,
+}: {
+  at: number;
+  waits?: boolean;
+}) {
   return (
     <span className={styles.stops}>
       {STOPS.map((name: string, index: number) => (
-        <span className={`${styles.stopItem} ${index === at ? styles.stopHere : ''}`} key={name}>
-          <StopGlyph size={12} stop={index} tone={index < at ? 'passed' : index === at ? 'own' : 'ahead'} />
+        <span
+          className={`${styles.stopItem} ${index === at ? styles.stopHere : ''}`}
+          key={name}
+        >
+          <StopGlyph
+            size={12}
+            stop={index}
+            tone={index < at ? 'passed' : index === at ? 'own' : 'ahead'}
+          />
           {name}
-          {index === at && waits ? <span aria-label="waits on you" className={styles.waitsDot} /> : null}
+          {index === at && waits ? (
+            <span aria-label="waits on you" className={styles.waitsDot} />
+          ) : null}
         </span>
       ))}
     </span>
@@ -72,7 +88,11 @@ export default function WorkCard({
   const name = title ?? titleOf(number);
   const base = CHANGES[number]?.builtOn ?? 8;
   return (
-    <div aria-label={`Work card #${number}, ${STOPS[facts.at]}`} className={`${tokens.kit} ${styles.card}`} role="group">
+    <div
+      aria-label={`Work card #${number}, ${STOPS[facts.at]}`}
+      className={`${tokens.kit} ${styles.card}`}
+      role="group"
+    >
       <div className={styles.cardHead}>
         <span className={styles.number}>#{number}</span>
         <span className={styles.cardTitle}>{name}</span>
@@ -80,7 +100,8 @@ export default function WorkCard({
       {facts.crop ? null : <StepRow at={facts.at} waits={facts.waits} />}
       {facts.line === 'making' ? (
         <p className={styles.cardLine}>
-          <Face shape={MATES.pip.shape} size={14} tint={MATES.pip.tint} /> {CARD.making.line} {CARD.making.next}
+          <Face shape={MATES.pip.shape} size={14} tint={MATES.pip.tint} />{' '}
+          {CARD.making.line} {CARD.making.next}
         </p>
       ) : null}
       {facts.service ? (
@@ -90,19 +111,23 @@ export default function WorkCard({
       ) : null}
       {facts.line === 'live' ? (
         <p className={styles.cardLine}>
-          {CARD.merged(number)} · {CARD.liveIn} <code className={styles.tag}>{releaseOf(number)?.tag}</code>
+          {CARD.merged(number)} · {CARD.liveIn}{' '}
+          <code className={styles.tag}>{releaseOf(number)?.tag}</code>
         </p>
       ) : null}
       {facts.line === 'failed' ? (
         <p className={styles.cardLine}>
-          <b className={styles.risk}>{CARD.failed.cause}</b> <Face shape={MATES.pip.shape} size={14} tint={MATES.pip.tint} /> {CARD.failed.fixing}
+          <b className={styles.risk}>{CARD.failed.cause}</b>{' '}
+          <Face shape={MATES.pip.shape} size={14} tint={MATES.pip.tint} />{' '}
+          {CARD.failed.fixing}
         </p>
       ) : null}
       {facts.line === 'waits' ? (
         <>
           <p className={styles.cardLine}>{CARD.waitsOn(base).line}</p>
           <p className={styles.cardLine}>
-            {CARD.builtOn} <span className={styles.number}>#{base}</span> {titleOf(base)}
+            {CARD.builtOn} <span className={styles.number}>#{base}</span>{' '}
+            {titleOf(base)}
           </p>
           <div className={styles.cardRow}>
             <span className={styles.pressOff}>{CARD.waitsOn(base).word}</span>
@@ -111,8 +136,8 @@ export default function WorkCard({
       ) : null}
       {facts.presses.length > 0 && !bare ? (
         <div className={styles.cardRow}>
-          {facts.presses.map((press: string) =>
-            press === 'Accept ▾' ? (
+          {facts.presses.map((press: string) => {
+            return press === 'Accept ▾' ? (
               <span className={styles.press} key={press}>
                 Accept
                 <Chevron />
@@ -123,14 +148,13 @@ export default function WorkCard({
               </span>
             ) : (
               <span
-                aria-disabled={press === 'Merge off' ? true : undefined}
-                className={press === 'Merge' ? styles.press : press === 'Merge off' ? styles.pressOff : styles.pressQuiet}
+                className={press === 'Merge' ? styles.press : styles.pressQuiet}
                 key={press}
               >
-                {press === 'Merge off' ? 'Merge' : press}
+                {press}
               </span>
-            ),
-          )}
+            );
+          })}
         </div>
       ) : null}
       {facts.menu ? <AcceptMenu number={number} /> : null}

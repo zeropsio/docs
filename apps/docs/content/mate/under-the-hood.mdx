@@ -1,53 +1,63 @@
 ---
-title: Architecture, Git and ZCP
-description: What actually runs behind a Zerops Mate project. Zerops runs the projects, ZCP gives each Mate full control of its own project, and Mate's shared service keeps the code, the changes, the rights and the releases and alone deploys to Stage and Production.
+title: Cloud infrastructure
+description: See where a Mate runs, how its development services connect, what a Preview shares and how Stage and Production stay separate.
 ---
 
 import Figure from '@site/src/components/mate/Figure';
 import Layers from '@site/src/components/mate/Layers';
 
-A Mate project brings together code, people and releases for one application. It can span several Zerops projects because development, shared testing and production need separate resources and access permissions.
+Each Mate gets a **development environment in the cloud**. Its computer runs as a service inside a Zerops project of its own. In that project, the coding agent can run a web server, set up a database, test the app in a browser and inspect logs.
 
-**Zerops** runs the services. **[ZCP](/zcp/overview)** gives the coding agent tools to build, test and operate services in its own project. **Mate** coordinates access, code review and deployment across those projects.
+The agent uses [ZCP](/zcp/overview) to work with those services. Mate provides the [private Git repositories](/mate/git), builds, reviews and releases that connect the work of everyone on the application.
 
-<Figure caption="The agent works in its development project. Mate’s shared service handles deployments to Stage and Production.">
+## One application, several Zerops projects {#projects}
+
+A **project in Mate** is the application your team works on. A **project in Zerops** groups the services, data and access permissions for one environment.
+
+Night Walk has two Mates, Pip and Rook, a shared Stage and Production. That’s four Zerops projects. In this example, each runs the same registration form with a separate database. **Select an environment** to see where a registration goes in this setup.
+
+<Figure>
   <Layers />
 </Figure>
 
-## What can a coding agent access? {#production}
+You can [add a Stage](/mate/which-address#need-stage) when you need one or release directly from the shared code. Each additional Stage gets its own project. Use **Open in Platform** to inspect the underlying Zerops services. Your organization [pays for the resources](/mate/running-your-app#costs) in each project.
 
-Access depends on the environment.
+## What can a Mate access? {#production}
 
-- **Its own Zerops project, in full.** It creates services and databases, runs your app, opens a browser, breaks and repairs. That is why it asks no permission there: what it can break is its own project.
-- **Stage and Production, read only**, with its owner's access. It reads their state and logs to find a cause, and never deploys there.
-- **Secrets only through a person.** A value only you have reaches a Stage or Production when you save it on a Vault card that names that place. A save to Production is written at once, with your access, and restarts the services that read the value.
+Pip can create and change services in its development project. Mate’s shared service checks permissions and handles deployments to Stage and Production. For example, Pip can investigate a failed release and build a fix in development while the current release continues to run.
 
-Code reaches Production only in a release a person starts with **slide to release**, and Mate's shared service is what deploys it.
+- **Diagnostics.** With authorization, Pip can read status, versions and logs for Stage and Production. Available information depends on the authorizing person’s access. If the Mate’s page says it can’t read these environments, review the access request before choosing **Allow**.
+- **Configuration.** Check the target on a [Vault request](/mate/running-your-app#values). Saving a Production value applies it immediately and can restart services before the next release.
+- **Links.** Anyone with a working copy’s public URL can open it. Use sample data and keep real credentials out of the conversation. See [who can access the project](/mate/team#sees).
 
-## What happens when I press Accept? {#accept-traced}
+## What a Preview shares {#accept-traced}
 
-Follow one press, Accept on #8:
+Suppose Night Walk has a website, a registration API and a database. The website calls the API to register a walker.
 
-1. The card sends your Accept to Mate's shared service, which records exactly which version you accepted.
-2. It asks Pip to make a trial merge of that version with main and build it in Pip's project, the way Production builds; main itself does not change. It builds a Preview service for each part the change touches, and for each part that calls one of them.
-3. Every other part the Preview calls is Pip's main preview of that part, already running in the same project. No Preview reaches another change's Preview, and nothing reaches Production.
-4. Pip's project reports the build. Mate's shared service records the pass, and the card shows **In review** with the Preview to open.
+When you choose **Accept**, Mate records the exact code you chose and tries merging it with the shared branch, `main`, for a build. This leaves `main` unchanged. The resulting **Preview** runs in your Mate’s development project.
 
-If the build fails, Pip repairs it and Accept runs again for you, up to the third failure in a row.
+| What you changed | What Mate builds for the Preview |
+| --- | --- |
+| The website’s sign-up form | The website. It calls the API running in the Mate’s main preview. |
+| The API that handles registrations | The API and the website that calls it, so you can test the new API through the form. |
 
-## Why do I see several Zerops projects? {#projects}
+Mate identifies dependencies from the services’ configuration. Services outside the affected set can be shared. Two Previews using the same development database can see the same test registrations. Production has its own database.
 
-One project in Mate is several Zerops projects in your organization: one for each Mate, one per Stage, and one for Production after launch. **Open in Platform**, the Zerops app, shows each of them, and each is billed like any other Zerops project. Your Zerops role on each one decides what you may do there in Mate.
+To check the whole feature, try registering a sample walker in the Preview, then verify the saved entry. A successful build alone can’t tell you whether the form saved the right data.
 
-## Where does my code live? {#code}
+## Where the code lives {#code}
 
-- **main is kept by Mate's shared service.** Your Mate works on its own copy and hands each version over; Merge is what moves main.
-- **On a project mirrored to GitHub**, a passing Accept opens a pull request for each mirrored repository the change touches. Merges land on GitHub squashed by default. The first change into an empty repository, and a change that continues a branch a person pushed to GitHub, merge with a merge commit where the repository allows one. Your Mate itself never pushes to GitHub.
-- **A production that is a Git repository** gets each release as a push. There, **Live** means the push succeeded; what visitors see depends on what deploys from that repository. Such a production cannot be rolled back from Mate.
+Mate hosts your project’s private Git repositories. The Mates work on their own copies and contribute changes to the same repositories. You can [browse the history, clone a repository or connect GitHub](/mate/git).
 
-## How do I map this onto Git and CI? {#git-map}
+## How Mate maps to Git and CI {#git-map}
 
-- A **Draft** is a working branch your Mate edits and runs.
-- **Accept** is CI on one exact commit: a trial merge with main, built the way Production builds, with a running Preview.
-- **Merge** is the merge into main. By default it needs no new build, even if main moved since the pass; the project's **After Accept** setting can make it wait for one ([when main moves](/mate/review-changes#main-moves)). A change it waits for, a clash, and required GitHub checks or reviews can still hold it.
-- A **release** is the deploy: a numbered version, service by service, with a roll back to an earlier one.
+| In Mate | In development |
+| --- | --- |
+| **Draft** | Work on a branch, with a running copy to try. |
+| **Accept** | Continuous integration (CI) checks a specific version together with `main`. |
+| **Preview** | A running build of that combination for review. |
+| **Merge** | The reviewed change joins `main`. |
+| **Stage** | An optional deployment for testing a selected branch together. |
+| **Release** | A version of the merged code goes to Production. |
+
+If another change merges while you’re reviewing, [the project’s rebuild policy](/mate/review-changes#main-moves) determines whether Mate checks the combination again before you merge.

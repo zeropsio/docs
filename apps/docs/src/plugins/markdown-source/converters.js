@@ -868,10 +868,6 @@ function replaceMateTag(content, name, write) {
     });
 }
 
-function lowerFirst(text) {
-    return text.charAt(0).toLowerCase() + text.slice(1);
-}
-
 // What a work card shows, in one sentence or a few: number, title, its stop, whether the next
 // press is yours, the tile it shows, its line and its presses, an open Accept menu.
 function workCardText(state, number, title) {
@@ -881,7 +877,7 @@ function workCardText(state, number, title) {
     const name = title || titleOf(number);
     const parts = [facts.crop
         ? 'The work card **#' + number + ' ' + name + '**, its Accept arrow open.'
-        : 'The work card **#' + number + ' ' + name + '** stands at **' + STOPS[facts.at] + '**' + (facts.waits ? ', the next press yours.' : '.')];
+        : 'The work card **#' + number + ' ' + name + '** is **' + STOPS[facts.at] + '**' + (facts.waits ? '. Your input is needed.' : '.')];
     if (facts.line === 'making') parts.push('It says "' + CARD.making.line + ' ' + CARD.making.next + '"');
     if (facts.service === 'running') parts.push('Its tile **' + CARD.service + '**, **' + CARD.running + '**, opens the copy.');
     if (facts.service === 'building') parts.push('Its tile says **' + CARD.building + '**; there is nothing to open yet.');
@@ -893,9 +889,9 @@ function workCardText(state, number, title) {
         parts.push('It says "' + words.line + '" and **' + CARD.builtOn + '** #' + base + ' ' + titleOf(base) + '. Where **Merge** would stand it reads **' + words.word + '**.');
     }
     const presses = facts.presses.map((press) =>
-        press === 'ASK' ? '**' + CARD.ask + '**' : press === 'Merge off' ? '**Merge**, greyed until the check passes' : press === 'Accept ▾' ? '**Accept** with its arrow (▾)' : '**' + press + '**');
-    if (presses.length === 1) parts.push('Its press is ' + presses[0] + '.');
-    if (presses.length > 1) parts.push('Its presses are ' + presses.join(' and ') + '.');
+        press === 'ASK' ? '**' + CARD.ask + '**' : press === 'Accept ▾' ? '**Accept** with its arrow (▾)' : '**' + press + '**');
+    if (presses.length === 1) parts.push('Available action: ' + presses[0] + '.');
+    if (presses.length > 1) parts.push('Available actions: ' + presses.join(' and ') + '.');
     if (facts.menu) {
         const choices = CARD.accepts.map((choice) => '**' + choice.label + '** ("' + choice.tip + '")').join(' and ');
         parts.push('The arrow is open: "' + CARD.howFar(number) + '" offers ' + choices + '.');
@@ -933,7 +929,7 @@ function matesText() {
 // <ProjectPage part="mates" /> -> the project's Mates and the offer of one more.
 function matesPartText() {
     const { PROJECT, WORDS } = mateContent();
-    return '*The ' + PROJECT.name + ' project page lists its **' + WORDS.mates + '**: ' + matesText() + '. After them stands **' +
+    return '*The ' + PROJECT.name + ' project page lists its **' + WORDS.mates + '**: ' + matesText() + '. Choose **' +
         WORDS.addMate + '**: "' + WORDS.addMateLine + '".*';
 }
 
@@ -962,7 +958,7 @@ function convertPutLiveSheetToMarkdown(content) {
     const { PUT_LIVE: p } = mateContent();
     return replaceMateTag(content, 'PutLiveSheet', () => '*The sheet **' + p.title + '** asks **' + p.ask + '**: ' +
         p.choices.map((choice) => '**' + choice.title + '** (' + choice.figures + ')').join(' or ') + '. Under it, **' + p.whatGoesOut +
-        '** (' + p.count + ') is folded, then the press **' + p.title + '**.*');
+        '** (' + p.count + ') is folded, above the button **' + p.title + '**.*');
 }
 
 // <ReleaseSheet kind="next|first" /> -> one paragraph: what goes out and the press.
@@ -975,7 +971,7 @@ function tasksText() {
     const { TASKS, CHANGES, WORDS, MATE } = mateContent();
     const way = TASKS.way.map((step) => step.name + (step.count === undefined ? '' : ' ' + step.count)).join(', ');
     const out = ['*' + WORDS.tasks(MATE) + ', opened from the app bar, lists the work that waits for you under **' + TASKS.title +
-        '**, with **' + WORDS.taskBoard + '** beside it for the whole project. The way a task goes: ' + way + '.*', ''];
+        '**, with **' + WORDS.taskBoard + '** beside it for the whole project. Task overview: ' + way + '.*', ''];
     for (const group of TASKS.groups) {
         out.push('- **' + group.name + '**: ' + group.rows.map((row) => '#' + row.number + ' ' + CHANGES[row.number].title +
             (row.note ? ', ' + row.note : '') + (row.press ? ' (**' + row.press + '**)' : '')).join('; '));
@@ -994,7 +990,7 @@ function convertServiceWakeToMarkdown(content) {
     if (!/<ServiceWake\b/.test(content)) return content;
     const { WAKE } = mateContent();
     return replaceMateTag(content, 'ServiceWake', () =>
-        '*The service tile reads **' + WAKE.service + '**, **' + WAKE.asleep + '** and its arrow (↗). Pressed in Mate, it opens a pane that says **' +
+        '*The service tile reads **' + WAKE.service + '**, **' + WAKE.asleep + '** and its arrow (↗). Select it to open a pane that says **' +
         WAKE.waking + '**: "' + WAKE.line(WAKE.service) + '"*');
 }
 
@@ -1003,8 +999,26 @@ function convertVaultAskToMarkdown(content) {
     if (!/<VaultAsk\b/.test(content)) return content;
     const { VAULT_ASK: v, MATE } = mateContent();
     return replaceMateTag(content, 'VaultAsk', (attrs) => /failed/.test(attrs)
-        ? '*After the save, ' + MATE + '\u2019s card **' + v.title + '** says "' + v.failed + '" and "' + v.left + '". Its presses are **' + v.again + '** and **' + v.finish + '**.*'
-        : '*' + MATE + '\u2019s card **' + v.title + '**: "' + v.why + '" A hidden field, "' + v.note + '", and one red press, **' + v.save + '**.*');
+        ? '*After the save, ' + MATE + '\u2019s card **' + v.title + '** says "' + v.failed + '" and "' + v.left + '". Available actions: **' + v.again + '** and **' + v.finish + '**.*'
+        : '*' + MATE + '\u2019s card **' + v.title + '**: "' + v.why + '" A hidden field, "' + v.note + '", and the confirmation button **' + v.save + '**.*');
+}
+
+// The interactive example is also a complete walk when read without JavaScript.
+function convertChangeTourToMarkdown(content) {
+    if (!/<ChangeTour\b/.test(content)) return content;
+    const { TOUR, PROJECT, CHANGES, MATE } = mateContent();
+    return replaceMateTag(content, 'ChangeTour', () => [
+        '**' + PROJECT.name + ' · #' + TOUR.number + '**',
+        '',
+        '> You to ' + MATE + ': ' + TOUR.request,
+        '',
+        '| Step | Working copy | Main branch | Visitors |',
+        '| --- | --- | --- | --- |',
+        ...TOUR.steps.map((step) => '| ' + step.label + ' | ' + step.copy + ' · ' + CHANGES[TOUR.number].shows +
+            ' | ' + step.main + ' | ' + step.release.shows + ' (' + step.release.tag + ') |'),
+        '',
+        ...TOUR.steps.slice(0, -1).map((step) => '- **' + step.action + '** — ' + step.effect),
+    ].join('\n'));
 }
 
 // <Orientation /> -> where things are on Mate's screen, in one paragraph.
@@ -1031,16 +1045,14 @@ function convertSideBrowserToMarkdown(content) {
         '**, then Reload and **Open in new tab**. The page shows ' + s.shows + '. ' + s.versions + '*');
 }
 
-// <Layers /> -> the layers top to bottom, then who writes to each Zerops project.
+// Four Zerops projects with separate data, as configured for this example.
 function convertLayersToMarkdown(content) {
     if (!/<Layers\b/.test(content)) return content;
-    const { LAYERS: l } = mateContent();
+    const { LAYERS, PROJECT } = mateContent();
     return replaceMateTag(content, 'Layers', () => [
-        ...l.bands.map((band) => '- **' + band.head + '**: ' + band.line + '.'),
-        '- **' + l.mate.head + '**: ' + l.mate.line + '. Beside it, **' + l.service.head + '**: ' + l.service.line + '.',
-        '- **' + l.zerops + '**:',
-        ...l.targets.map((target) => '  - **' + target.name + '**' + (target.optional ? ' (' + target.optional + ')' : '') + ': ' +
-            target.writes.join('; ') + (target.reads ? '; ' + target.reads : '') + '.'),
+        '**' + PROJECT.name + ' · Shared Git repositories**',
+        '',
+        ...LAYERS.map((place) => '- **' + place.title + '** (' + place.purpose + ') — ' + place.data + '. ' + place.example),
     ].join('\n'));
 }
 
@@ -1050,7 +1062,7 @@ function convertReleaseResultToMarkdown(content) {
     const { RELEASE_RESULT: r } = mateContent();
     return replaceMateTag(content, 'ReleaseResult', () => '*The sheet **' + r.title + '**: ' +
         r.services.map((service) => '**' + service.name + '** ' + service.steps.join(', ') + (service.failed ? ', with **' + r.runAgain + '**' : '')).join('; ') +
-        '. "' + r.line + '" Its press is **' + r.ask + '**.*');
+        '. "' + r.line + '" Available action: **' + r.ask + '**.*');
 }
 
 // <RollbackSheet /> -> what leaves, what comes back, what stops.
@@ -1059,13 +1071,13 @@ function convertRollbackSheetToMarkdown(content) {
     const { ROLLBACK: r, CHANGES } = mateContent();
     return replaceMateTag(content, 'RollbackSheet', () => '*The sheet **' + r.title + '**. **' + r.leaves + '**: ' +
         r.left.map((number) => '#' + number + ' ' + CHANGES[number].title).join(', ') + '. **' + r.comesBack + '**: ' + r.to + ' ' + r.back + '. ' +
-        r.stops.map((service) => '**' + service + '**: "' + r.stopped + '".').join(' ') + ' Its press is **' + r.title + '**.*');
+        r.stops.map((service) => '**' + service + '**: "' + r.stopped + '".').join(' ') + ' Available action: **' + r.title + '**.*');
 }
 
 function productionReleasesText() {
     const { PRODUCTION } = mateContent();
     return PRODUCTION.releases.map((release) => '- **' + release.tag + '** ' + release.title + (release.live ? ', marked **' + PRODUCTION.live + '**' : '') +
-        ': ' + release.line + ', ' + release.at + (release.rollBack ? '. Pointed at, it offers **' + PRODUCTION.rollBack(release.tag) + '**' : '') + '.').join('\n');
+        ': ' + release.line + ', ' + release.at + (release.rollBack ? '. Hover to see **' + PRODUCTION.rollBack(release.tag) + '**' : '') + '.').join('\n');
 }
 
 // <ProductionPage part="releases" /> -> Production's page, or its Releases, as a list.
@@ -1104,7 +1116,7 @@ function convertContextRingToMarkdown(content) {
     if (!/<ContextRing\b/.test(content)) return content;
     const { CONTEXT } = mateContent();
     return replaceMateTag(content, 'ContextRing', () =>
-        '*At the composer\u2019s foot the ring reads ' + CONTEXT.percent + '. Its popover is headed **' + CONTEXT.head + '**, "' + CONTEXT.tokens +
+        '*The context indicator in the message box reads ' + CONTEXT.percent + '. Its popover is headed **' + CONTEXT.head + '**, "' + CONTEXT.tokens +
         '", with a meter at ' + CONTEXT.percent + ', **' + CONTEXT.compact + '** and **' + CONTEXT.fresh + '**.*');
 }
 
@@ -1135,63 +1147,14 @@ function convertMergingDialogToMarkdown(content) {
         list(MERGING.choices) + ', then **' + MERGING.save + '**. Under them, **' + MERGING.newWork.title + '**: ' + list(MERGING.newWork.choices) + '.*');
 }
 
-// One item of a ChangeLife row as words, in the lane it sits in.
-function changeLifeItemText(item, lane, toMain) {
-    const { STOPS } = mateContent();
-    if (item.say !== undefined) {
-        const { PEOPLE } = mateContent();
-        return (item.who ? PEOPLE[item.who].name + ' asks' : 'You ask') + ': "' + item.say + '".';
-    }
-    if (item.stop !== undefined) return mateContent().CHANGE_LIFE.lanes[lane].head + ' is **' + STOPS[item.stop] + '**.';
-    if (item.copy !== undefined) {
-        return '**' + item.copy + (item.number ? ' #' + item.number : '') + '** shows ' + item.shows + '.' + (item.hint ? ' ' + item.hint + '.' : '');
-    }
-    if (item.commit !== undefined) return 'main: ' + item.commit + '.';
-    if (item.closed !== undefined) return item.closed + '.';
-    if (item.live !== undefined) return 'At **' + item.live.step + '** visitors see ' + item.live.then + ', ' + item.live.tag + '.';
-    if (item.loop !== undefined) return '**' + item.loop + '** changes it again.';
-    if (item.press !== undefined) {
-        const to = item.to === 'main' ? ', into main' : item.to === 'visitors' ? ', to Production' : '';
-        return '**' + item.press + '**' + (item.by ? ', by ' + item.by : '') + to + '.' + (item.goes ? ' ' + item.goes + '.' : '');
-    }
-    if (item.build !== undefined) return '**' + item.build[0] + '**, then **' + item.build[1] + '**.';
-    if (item.steps !== undefined) {
-        const s = item.steps;
-        return 'Its steps ' + s.before.map((step) => '**' + step + '**').join(', ') + ' run while visitors still see ' + s.still + '.';
-    }
-    if (item.shows !== undefined) {
-        if (lane === 'main') return 'main ' + (toMain ? 'now shows ' : 'shows ') + item.shows + '.';
-        return 'Visitors see ' + item.shows + (item.tag ? ', ' + item.tag : '') + '.';
-    }
-    return '';
-}
-
-// <ChangeLife variant="one" /> -> the lanes, then each row as a numbered line, top to bottom.
-function changeLifeText(variant) {
-    const { CHANGE_LIFE } = mateContent();
-    const rows = CHANGE_LIFE.variants[variant] || CHANGE_LIFE.variants.one;
-    const order = CHANGE_LIFE.lanesOf[variant] || ['work', 'main', 'visitors'];
-    const lanes = order.map((lane) => '**' + CHANGE_LIFE.lanes[lane].head + '**, ' + CHANGE_LIFE.lanes[lane].line);
-    const out = ['*' + (order.length > 3 ? 'Two changes\u2019 lives' : 'One change\u2019s life') + ', top to bottom, in ' + (order.length > 3 ? 'four' : 'three') + ' lanes: ' + lanes.join('; ') + '.*', ''];
-    rows.forEach((row, index) => {
-        const toMain = ['work', 'work2'].some((lane) => (row[lane] || []).some((item) => item.to === 'main'));
-        const items = [];
-        for (const lane of order) {
-            for (const item of row[lane] || []) items.push(changeLifeItemText(item, lane, toMain));
-        }
-        if (row.gap) items.push(row.gap + '.');
-        if (row.back) items.push(row.back.problem + ': ' + lowerFirst(row.back.request) + '.');
-        if (row.fork) items.push(row.fork.map((end) => '**' + end.head + '**' + (end.tag ? ' (' + end.tag + ')' : '') + ': ' + end.text).join(' Or '));
-        const words = items.filter(Boolean);
-        if (row.note) words.push(row.note.text);
-        out.push(String(index + 1) + '. ' + words.join(' '));
-    });
-    return out.join('\n');
-}
-
 function convertChangeLifeToMarkdown(content) {
     if (!/<ChangeLife\b/.test(content)) return content;
-    return replaceMateTag(content, 'ChangeLife', (attrs) => changeLifeText(getAttr(attrs, 'variant') || 'one'));
+    const { CHANGE_LIFE } = mateContent();
+    return replaceMateTag(content, 'ChangeLife', (attrs) => {
+        const rows = CHANGE_LIFE[getAttr(attrs, 'variant') || 'one'];
+        return rows.map((row, i) => (i + 1) + '. ' + row.map(({ title, detail }) =>
+            '**' + title + '** — ' + detail).join(' ')).join('\n');
+    });
 }
 
 // <TwoAnswers /> -> what you try in Mate, then what visitors use, at the same moment.
@@ -1213,7 +1176,7 @@ function convertMainPreviewPopToMarkdown(content) {
     return replaceMateTag(content, 'MainPreviewPop', (attrs) => {
         const status = getAttr(attrs, 'status') || 'current';
         const stands = status === 'current' ? '**' + w.current + '**' : '**' + w.behind + '**, with **' + (status === 'updating' ? w.updating : w.update) + '**';
-        return '*The pop **' + w.title + '** says ' + stands + ', then "' + w.is + '" Its tile **' + CARD.service + '**, **' + CARD.running +
+        return '*The panel **' + w.title + '** says ' + stands + ', then "' + w.is + '" Its tile **' + CARD.service + '**, **' + CARD.running +
             '**, opens it. Its last row opens **' + w.tasks + '**.*';
     });
 }
@@ -1237,7 +1200,7 @@ function convertSharedPreviewToMarkdown(content) {
     const list = (parts) => parts.map((part) => part.name + ' (' + part.line + ')').join(', ');
     return replaceMateTag(content, 'SharedPreview', () => [
         '- **' + s.mate.head + '**: ' + list(s.mate.previews) + ' both call ' + list(s.mate.main) + '.',
-        '- **' + s.production.head + '**, a project of its own: ' + list(s.production.parts) + ' call ' + list(s.production.data) + '. Nothing in ' + s.mate.head + ' reaches it.',
+        '- **' + s.production.head + '**, a project of its own: ' + list(s.production.parts) + ' call ' + list(s.production.data) + '. The Previews in this example use separate test data.',
     ].join('\n'));
 }
 
@@ -1261,6 +1224,7 @@ function convertMateKitToMarkdown(content) {
     out = convertVaultAskToMarkdown(out);
     out = convertReleaseResultToMarkdown(out);
     out = convertSideBrowserToMarkdown(out);
+    out = convertChangeTourToMarkdown(out);
     out = convertOrientationToMarkdown(out);
     out = convertLayersToMarkdown(out);
     out = convertRollbackSheetToMarkdown(out);
