@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
+import { ArrowPath, CircleStack, GlobeEurope, Users } from '@medusajs/icons';
 import { Face } from './parts';
-import styles from './figures.module.css';
+import styles from './data.module.css';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { LAYERS, MATES, PROJECT } = require('./fixture.cjs');
+const { LAYERS, MATES, PROJECT, WORDS } = require('./fixture.cjs');
 
 type Environment = {
   title: string;
@@ -12,58 +13,94 @@ type Environment = {
   example: string;
 };
 
+const places: Environment[] = LAYERS;
+const capacity = 12;
+const empty = places.map(() => 0);
+
+/** Local demo. Switching projects preserves the bookings in each database. */
 export default function Layers() {
   const [selected, setSelected] = useState(0);
-  const target: Environment = LAYERS[selected];
+  const [bookings, setBookings] = useState(empty);
+  const target = places[selected];
+  const remaining = capacity - bookings[selected];
+
+  function reserve() {
+    setBookings((counts) =>
+      counts.map((n, i) => {
+        return i === selected && n < capacity ? n + 1 : n;
+      })
+    );
+  }
+
   return (
-    <div className={styles.layers}>
-      <strong>{PROJECT.name} · Shared Git repositories</strong>
+    <div className={styles.demo}>
+      <div className={styles.heading}>
+        <strong>{PROJECT.name} · Booking demo</strong>
+        <button
+          type="button"
+          className={styles.reset}
+          disabled={!bookings.some(Boolean)}
+          onClick={() => setBookings(empty)}
+        >
+          <ArrowPath aria-hidden="true" />
+          Reset
+        </button>
+      </div>
       <div
         className={styles.environments}
         role="group"
         aria-label="Select a Zerops project"
       >
-        {LAYERS.map(
-          ({ title, purpose, mate, data }: Environment, i: number) => (
-            <button
-              type="button"
-              aria-pressed={i === selected}
-              key={title}
-              onClick={() => setSelected(i)}
-            >
-              <strong>
-                {mate ? (
-                  <Face
-                    tint={MATES[mate].tint}
-                    shape={MATES[mate].shape}
-                    size={18}
-                  />
-                ) : null}
-                {title}
-              </strong>
-              <span>{purpose}</span>
-              <span className={styles.database}>
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 20 20"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  aria-hidden="true"
-                >
-                  <ellipse cx="10" cy="5" rx="7" ry="3" />
-                  <path d="M3 5v10a7 3 0 0 0 14 0V5M3 10a7 3 0 0 0 14 0" />
-                </svg>
-                {data}
-              </span>
-            </button>
-          )
-        )}
+        {places.map(({ title, purpose, mate, data }, i) => (
+          <button
+            type="button"
+            aria-pressed={i === selected}
+            key={title}
+            onClick={() => setSelected(i)}
+          >
+            <strong className={styles.choice}>
+              {mate ? (
+                <Face
+                  tint={MATES[mate].tint}
+                  shape={MATES[mate].shape}
+                  size={18}
+                />
+              ) : title === WORDS.production ? (
+                <GlobeEurope aria-hidden="true" />
+              ) : (
+                <Users aria-hidden="true" />
+              )}
+              {title}
+            </strong>
+            <span className={styles.purpose}>{purpose}</span>
+            <span className={styles.database}>
+              <CircleStack aria-hidden="true" />
+              {data}
+            </span>
+            <span className={styles.slots} aria-hidden="true">
+              {Array.from({ length: capacity }, (_, slot) => (
+                <span key={slot} data-booked={slot < bookings[i]} />
+              ))}
+            </span>
+            <span className={styles.count}>
+              <b key={bookings[i]}>{bookings[i]}</b> of {capacity} booked
+            </span>
+          </button>
+        ))}
       </div>
-      <div className={styles.answer} aria-live="polite" aria-atomic="true">
-        <strong>{target.title}</strong> · {target.example}
+      <div className={styles.action}>
+        <button type="button" onClick={reserve} disabled={!remaining}>
+          {remaining ? 'Reserve a spot' : 'Fully booked'}
+        </button>
+        <span role="status" aria-atomic="true">
+          <strong>{target.title}</strong>
+          <span>
+            {' '}
+            {remaining} {remaining === 1 ? 'spot' : 'spots'} left
+          </span>
+        </span>
       </div>
+      <div className={styles.explanation}>{target.example}</div>
     </div>
   );
 }

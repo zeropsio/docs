@@ -2542,6 +2542,7 @@ module.exports = {
         { type: 'doc', id: 'mate/first-project', label: 'Quickstart' },
         { type: 'doc', id: 'mate/existing-project', label: 'Start from existing code' },
         { type: 'doc', id: 'mate/workspace', label: 'The workspace' },
+        { type: 'doc', id: 'mate/under-the-hood', label: 'Cloud infrastructure' },
       ],
     },
     {
@@ -2564,7 +2565,7 @@ module.exports = {
       items: [
         { type: 'doc', id: 'mate/team', label: 'Teams and permissions' },
         { type: 'doc', id: 'mate/crews', label: 'Agent crews' },
-        { type: 'doc', id: 'mate/automated-mates', label: 'Automated Mates' },
+        { type: 'doc', id: 'mate/automated-mates', label: 'Task Board and automated Mates' },
       ],
     },
     {
@@ -2585,8 +2586,7 @@ module.exports = {
       collapsible: false,
       customProps: { sidebar_is_group_headline: true },
       items: [
-        { type: 'doc', id: 'mate/under-the-hood', label: 'Cloud infrastructure' },
-        { type: 'doc', id: 'mate/usage', label: 'Usage and limits' },
+        { type: 'doc', id: 'mate/usage', label: 'Costs, usage and limits' },
         { type: 'doc', id: 'mate/troubleshooting', label: 'Troubleshooting' },
       ],
     },

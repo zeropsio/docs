@@ -637,14 +637,17 @@ test('convertUnorderedListToMarkdown: renders the data items, nested arrays as o
     assert.equal(C.convertUnorderedListToMarkdown('<UnorderedList data={data.java.readable}/>', getData).trim(), '- 21\n- 17');
 });
 
-test('Mate walkthrough keeps the public site unchanged until Release', () => {
+test('Mate film export preserves the test booking, fresh Production and later update', () => {
     const out = C.convertMateKitToMarkdown('<ChangeTour />');
-    const rows = out.split('\n').filter((line) => /^\| (Draft|Preview|Merged|Live) /.test(line));
-    assert.equal(rows.length, 4);
-    assert.match(rows[1], /Preview #8 · West gate \| East gate \| East gate/);
-    assert.match(rows[2], /Stage · West gate \| West gate \| East gate/);
-    assert.match(rows[3], /Stage · West gate \| West gate \| West gate/);
-    assert.match(out, /\*\*Accept\*\*[\s\S]*\*\*Merge\*\*[\s\S]*\*\*Release\*\*/);
+    const steps = out.split('\n');
+    assert.ok(steps.every((step, i) => step.startsWith((i + 1) + '. ')));
+    assert.match(out, /test spot[\s\S]*Put it live[\s\S]*12 spots[\s\S]*visitor books[\s\S]*West gate[\s\S]*original booking/);
+});
+
+test('Two Previews share a test booking without affecting Production', () => {
+    const out = C.convertMateKitToMarkdown('<SharedPreview />');
+    assert.match(out, /Preview #8.*Preview #11.*11 spots left/);
+    assert.match(out, /Production.*12 spots left/);
 });
 
 test('Mate infrastructure includes the data boundary of all four environments', () => {

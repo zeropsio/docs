@@ -1,6 +1,7 @@
 import React from 'react';
 import tokens from './tokens.module.css';
 import styles from './figures.module.css';
+import cues from './cues.module.css';
 import { Chevron, Face, Icon, StopGlyph } from './parts';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const fixture = require('./fixture.cjs');
@@ -44,7 +45,7 @@ function Service({ kind }: { kind: 'running' | 'building' }) {
       <span className={styles.muted}>{CARD.building}</span>
     </span>
   ) : (
-    <span className={styles.service}>
+    <span className={`${styles.service} ${cues.target}`}>
       <span aria-hidden="true" className={styles.okDot} />
       <b>{CARD.service}</b>
       <span className={styles.muted}>{CARD.running}</span>
@@ -107,6 +108,11 @@ export default function WorkCard({
       {facts.service ? (
         <div className={styles.cardRow}>
           <Service kind={facts.service} />
+          {facts.service === 'running' && (
+            <span className={cues.hint}>
+              {facts.at === 1 ? 'Try the Preview first' : 'Open the Draft'}
+            </span>
+          )}
         </div>
       ) : null}
       {facts.line === 'live' ? (

@@ -1,161 +1,290 @@
-import React, { useState } from 'react';
-import { Face, StopGlyph } from './parts';
-import tokens from './tokens.module.css';
-import styles from './tour.module.css';
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const { TOUR, PROJECT, MATES, CHANGES } = require('./fixture.cjs');
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  ArrowsPointingOut,
+  ChevronLeft,
+  ChevronRight,
+  ListBullet,
+  PauseSolid,
+  PlaySolid,
+  ReplaySolid,
+  XMark,
+} from '@medusajs/icons';
+import { TOUR } from './fixture.cjs';
+import { Poster, Scene } from './TourScenes';
+import s from './tour.module.css';
 
-/** An illustrated sample app. The trail marker changes sides with the selected version. */
-function Walk({ west }: { west: boolean }) {
-  return (
-    <div className={styles.walk}>
-      <svg
-        aria-hidden="true"
-        className={styles.hills}
-        preserveAspectRatio="none"
-        viewBox="0 0 320 136"
-      >
-        <path
-          d="M0 39 36 13 61 34 71 30 99 53 131 43 159 56 216 29 241 33 283 4 320 30V136H0Z"
-          fill="#666787"
-        />
-        <path
-          d="m0 29 25 6 36 24 31-4 63 18 42-19 19 2 52-31 31 16 21-17v112H0Z"
-          fill="#394e71"
-        />
-        <path
-          d="M0 49Q57 54 88 71T175 78Q229 78 320 40V136H0Z"
-          fill="#1b3853"
-        />
-        <path d="M0 74Q68 63 148 96T320 72V136H0Z" fill="#10263e" />
-        <path d="M0 94Q54 86 136 109T320 84V136H0Z" fill="#0c1e31" />
-        <path
-          d="M53 82Q83 81 102 95T154 107T195 100T260 81"
-          stroke="#ffdbaa"
-          strokeDasharray="3 5"
-          strokeLinecap="round"
-          strokeWidth="1.5"
-          fill="none"
-        />
-        {[0, 15, 25, 115, 214, 287, 307, 319].map((x, i) => (
-          <path
-            d="M0 0 -7 18 -4 17 -11 31 -6 30 -14 46 14 46 6 30 11 31 4 17 7 18Z"
-            fill="#0c1e31"
-            key={x}
-            transform={
-              'translate(' +
-              x +
-              ' ' +
-              [27, 47, 68, 87, 81, 64, 34, 18][i] +
-              ') scale(' +
-              [1.7, 1.1, 0.7, 0.5, 0.55, 0.7, 1.45, 1.9][i] +
-              ')'
-            }
-          />
-        ))}
-      </svg>
-      <span className={styles.moon} />
-      <span className={styles.appName}>{PROJECT.name}</span>
-      <span className={styles.meet}>Meeting point</span>
-      <strong className={styles.gate} aria-live="polite">
-        {west ? CHANGES[TOUR.number].shows : CHANGES[1].shows}
-      </strong>
-      <span aria-hidden="true" className={styles.pin} data-west={west} />
-    </div>
-  );
-}
+const chapters = TOUR.map((scene, i) => ({
+  ...scene,
+  start: TOUR.slice(0, i).reduce((t, part) => t + part.duration, 0),
+}));
+const duration = chapters.reduce((t, part) => t + part.duration, 0);
+const clock = (v: number) =>
+  Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0');
 
 export default function ChangeTour() {
-  const [index, setIndex] = useState(0);
-  const [publicView, setPublicView] = useState(false);
-  const step = TOUR.steps[index];
-  const last = index === TOUR.steps.length - 1;
-  const pip = MATES.pip;
-  const live = step.release;
-  const select = (i: number) => {
-    setIndex(i);
-    setPublicView(i === TOUR.steps.length - 1);
-  };
+  // A single, local playback position drives every service, action and version.
+  // Seeking never submits a booking, contacts a backend or starts a deployment.
+  const [time, setTime] = useState<number | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [large, setLarge] = useState(false);
+  const player = useRef<HTMLDivElement>(null);
+  const [canExpand, setCanExpand] = useState(false);
+  const selectedChapter = useRef<HTMLButtonElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const showPoster = time === null;
+  const now = time ?? 0;
+  const ended = now === duration;
+  const current = Math.max(
+    0,
+    chapters.filter((part) => part.start <= now).length - 1
+  );
+  const part = chapters[current];
 
+  useEffect(() => {
+    if (!playing) {
+      return;
+    }
+    if (ended) {
+      setPlaying(false);
+      return;
+    }
+    const tick = window.setTimeout(() => setTime(now + 1), 1000);
+    return () => window.clearTimeout(tick);
+  }, [now, playing, ended]);
+
+  useEffect(() => {
+    const onHide = () => {
+      if (document.hidden) {
+        setPlaying(false);
+      }
+    };
+    document.addEventListener('visibilitychange', onHide);
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) {
+        setPlaying(false);
+      }
+    });
+    observer.observe(player.current!);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', onHide);
+    };
+  }, []);
+
+  useEffect(() => {
+    setCanExpand(document.fullscreenEnabled);
+    const changed = () =>
+      setLarge(document.fullscreenElement === player.current);
+    document.addEventListener('fullscreenchange', changed);
+    return () => document.removeEventListener('fullscreenchange', changed);
+  }, []);
+
+  useEffect(() => {
+    if (menu) {
+      selectedChapter.current?.focus({ preventScroll: true });
+    }
+  }, [menu]);
+
+  function focusScreen() {
+    const rect = player.current!.getBoundingClientRect();
+    if (rect.top < 56 || rect.bottom > window.innerHeight) {
+      player.current!.scrollIntoView({ block: 'center' });
+    }
+  }
+  function play() {
+    if (!playing) {
+      focusScreen();
+    }
+    setMenu(false);
+    if (ended || showPoster) {
+      setTime(0);
+    }
+    setPlaying(ended || !playing);
+  }
+  function jump(index: number) {
+    focusScreen();
+    setMenu(false);
+    setTime(chapters[index].start);
+    setPlaying(true);
+  }
+
+  const action = ended
+    ? 'Replay'
+    : playing
+      ? 'Pause'
+      : showPoster
+        ? 'Play tour'
+        : 'Play';
   return (
-    <section
-      aria-label="Interactive example of a change in Mate"
-      className={tokens.kit + ' ' + styles.tour}
-    >
-      <div className={styles.rail} role="group" aria-label="Jump to a step">
-        {TOUR.steps.map(({ label }: { label: string }, i: number) => (
-          <button
-            type="button"
-            aria-current={i === index ? 'step' : undefined}
-            key={label}
-            onClick={() => select(i)}
-          >
-            <StopGlyph
-              stop={i}
-              size={16}
-              tone={i === index ? 'own' : i < index ? 'passed' : 'ahead'}
-            />
-            {label}
-          </button>
-        ))}
-      </div>
-      <div className={styles.stage}>
-        <div className={styles.story}>
-          <div className={styles.top}>
-            <Face shape={pip.shape} size={22} tint={pip.tint} />
-            <strong>{pip.name}</strong> · {PROJECT.name}{' '}
-            <span>#{TOUR.number}</span>
-          </div>
-          <div className={styles.bubble}>{TOUR.request}</div>
-          <div aria-live="polite" aria-atomic="true">
-            <div className={styles.note} key={step.label}>
-              <strong>{step.heading}</strong>
-              {step.message}
+    <section className={s.tour} aria-label="Guided tour of Zerops Mate">
+      <div
+        ref={player}
+        className={s.player}
+        style={
+          {
+            '--chapters': chapters.length,
+            '--rows': Math.ceil(chapters.length / 2),
+          } as React.CSSProperties
+        }
+        data-playing={playing}
+        data-scene={showPoster ? 'poster' : part.id}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape' && menu) {
+            e.preventDefault();
+            setMenu(false);
+            menuButton.current?.focus();
+          }
+        }}
+      >
+        <div className={s.screen}>
+          {showPoster ? (
+            <Poster />
+          ) : (
+            <div className={s.scene} key={part.id}>
+              <div className={s.heading}>
+                <span>{String(current + 1).padStart(2, '0')}</span>
+                {part.title}
+              </div>
+              <Scene part={part} at={now - part.start} />
+              <div className={s.caption}>{part.caption}</div>
             </div>
-          </div>
+          )}
+          {menu && (
+            <div className={s.menu} role="group" aria-label="Choose a chapter">
+              {chapters.map(({ id, start, title }, i) => (
+                <button
+                  key={id}
+                  ref={i === current ? selectedChapter : null}
+                  type="button"
+                  aria-current={
+                    !showPoster && current === i ? 'step' : undefined
+                  }
+                  onClick={() => {
+                    jump(i);
+                    menuButton.current?.focus();
+                  }}
+                >
+                  <span>{clock(start)}</span>
+                  {title}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
-        <div className={styles.window}>
-          <div
-            className={styles.selector}
-            role="group"
-            aria-label="Compare versions"
-          >
+        <div className={s.controls}>
+          <div className={s.progress}>
+            <input
+              type="range"
+              min="0"
+              max={duration}
+              value={now}
+              aria-label="Tour position"
+              aria-valuetext={clock(now) + ' · ' + part.title}
+              onChange={(e) => {
+                setTime(Number(e.target.value));
+                setMenu(false);
+              }}
+              style={
+                {
+                  '--progress': (100 * now) / duration + '%',
+                } as React.CSSProperties
+              }
+            />
+            {chapters.slice(1).map((ch) => (
+              <i
+                key={ch.id}
+                style={{ left: (100 * ch.start) / duration + '%' }}
+              />
+            ))}
+          </div>
+          <div className={s.tools}>
             <button
               type="button"
-              aria-pressed={!publicView}
-              onClick={() => setPublicView(false)}
+              className={s.play}
+              onClick={play}
+              aria-label={action}
             >
-              {step.copy}
+              {ended ? (
+                <ReplaySolid />
+              ) : playing ? (
+                <PauseSolid />
+              ) : (
+                <PlaySolid />
+              )}
+              <span>{action}</span>
+            </button>
+            <span className={s.clock}>
+              {showPoster ? clock(duration) : clock(now)}{' '}
+              {!showPoster && <span>/ {clock(duration)}</span>}
+            </span>
+            <button
+              type="button"
+              title="Previous chapter"
+              aria-label="Previous chapter"
+              disabled={showPoster}
+              onClick={() => jump(Math.max(0, current - 1))}
+            >
+              <ChevronLeft />
             </button>
             <button
               type="button"
-              aria-pressed={publicView}
-              onClick={() => setPublicView(true)}
+              title="Next chapter"
+              aria-label="Next chapter"
+              disabled={current === chapters.length - 1}
+              onClick={() => jump(showPoster ? 0 : current + 1)}
             >
-              Production
+              <ChevronRight />
             </button>
-          </div>
-          <Walk
-            west={!publicView || live.shows === CHANGES[TOUR.number].shows}
-          />
-          <div className={styles.live} aria-live="polite" aria-atomic="true">
-            <span>
-              Main branch<strong key={step.main}>{step.main}</strong>
-            </span>
-            <span>
-              Visitors · {live.tag}
-              <strong key={live.tag}>{live.shows}</strong>
-            </span>
+            <button
+              ref={menuButton}
+              type="button"
+              aria-expanded={menu}
+              className={s.chapters}
+              aria-label="Chapters"
+              title="Chapters"
+              onClick={() => {
+                focusScreen();
+                setPlaying(false);
+                setMenu(!menu);
+              }}
+            >
+              {menu ? <XMark /> : <ListBullet />}
+              <span>Chapters</span>
+            </button>
+            {canExpand && (
+              <button
+                type="button"
+                className={s.expand}
+                aria-label={large ? 'Exit full screen' : 'Full screen'}
+                title={large ? 'Exit full screen' : 'Full screen'}
+                onClick={() => {
+                  if (large) {
+                    void document.exitFullscreen();
+                  } else {
+                    void player.current
+                      ?.requestFullscreen()
+                      .catch(() => setCanExpand(false));
+                  }
+                }}
+              >
+                {large ? <XMark /> : <ArrowsPointingOut />}
+              </button>
+            )}
           </div>
         </div>
       </div>
-      <div className={styles.foot}>
-        <span>{step.effect}</span>
-        <button type="button" onClick={() => select(last ? 0 : index + 1)}>
-          {step.action}
-          <span aria-hidden="true">{last ? '↺' : '→'}</span>
-        </button>
-      </div>
+      <details className={s.transcript}>
+        <summary>Read the tour</summary>
+        <ol>
+          {chapters.map((ch) => (
+            <li key={ch.id}>
+              <strong>{ch.title}.</strong>
+              {ch.request && ' “' + ch.request + '”'} {ch.caption}
+            </li>
+          ))}
+        </ol>
+      </details>
     </section>
   );
 }
