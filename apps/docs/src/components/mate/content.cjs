@@ -7,9 +7,9 @@
 
 const MATE = 'Pip';
 
-// The four steps on every work card, for one code change, #8. `seen` and
-// `seenNot` are the card's short words; the text twin says the whole of
-// `does` and `doesNot`.
+// The four steps on every work card, for one code change, #8. The picture
+// shows the press, who presses and the place; the text twin also says what
+// each step does and does not do, which the page's prose says too.
 const FLOW = {
     number: 8,
     title: 'Show meeting point',
@@ -24,7 +24,7 @@ const FLOW = {
             note: `${MATE} reads them, people change them`,
         },
     },
-    stage: { name: 'Stage', note: 'Optional. A shared test place that follows main.' },
+    stage: { name: 'Stage', chip: 'Stage, optional', note: 'Optional. A shared test place that follows main.' },
     steps: [
         {
             stop: 'In progress',
@@ -34,8 +34,6 @@ const FLOW = {
             who: 'You',
             does: `${MATE} makes a Draft and runs a copy you can try.`,
             doesNot: 'Nothing joins main.',
-            seen: `${MATE} makes a Draft and runs a copy you can try.`,
-            seenNot: 'Nothing joins main.',
             place: 'Draft #8',
             look: 'the numbered card, then its service',
         },
@@ -46,8 +44,6 @@ const FLOW = {
             who: "The change's author",
             does: "Builds #8 with today's main, the way Production is built. A pass gives the Preview.",
             doesNot: 'Merges nothing. Proves it builds and serves, not that it behaves.',
-            seen: "Builds #8 with today's main, the way Production is built.",
-            seenNot: 'Merges nothing. Proves it builds, not that it behaves.',
             place: 'Preview',
             look: 'the same number, after the build passes',
         },
@@ -58,8 +54,6 @@ const FLOW = {
             who: 'A person allowed to merge',
             does: 'Adds #8 to main.',
             doesNot: 'Releases nothing and creates no Production. Visitors see no change.',
-            seen: 'Adds #8 to main.',
-            seenNot: 'Releases nothing. Visitors see no change.',
             place: 'Next release',
             look: 'the project name, then the service beside **Next release**',
         },
@@ -72,8 +66,6 @@ const FLOW = {
             firstNote: 'which also needs the right to create Zerops projects',
             does: 'Production runs a new version, v0.1.1, with everything merged.',
             doesNot: 'Leaves open changes out. Does not prove the app works.',
-            seen: 'Production runs v0.1.1, with everything merged.',
-            seenNot: 'Open changes stay out.',
             place: 'Production',
             look: '**Production**, then **Addresses** and **Releases**',
         },
@@ -98,7 +90,7 @@ const CARD = {
     putLive: 'Put it live',
     states: {
         draft: { at: 0, waits: true, service: true, presses: ['Accept ▾', 'ASK'] },
-        accept: { at: 0, waits: true, service: true, presses: ['Accept ▾', 'ASK'], menu: true },
+        accept: { at: 0, waits: true, crop: true, presses: ['Accept ▾', 'ASK'], menu: true },
         review: { at: 1, waits: true, presses: ['Merge'] },
         merged: { at: 2, waits: false, line: 'merged', presses: ['Put it live'] },
     },

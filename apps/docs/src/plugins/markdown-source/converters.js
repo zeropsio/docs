@@ -895,8 +895,10 @@ function convertWorkCardToMarkdown(content) {
         const numberMatch = attrs.match(/\bnumber=\{\s*(\d+)\s*\}/);
         const number = numberMatch ? Number(numberMatch[1]) : CARD.number;
         const title = getAttr(attrs, 'title') || CARD.title;
-        const parts = [`The work card **#${number} ${title}** stands at **${STOPS[facts.at]}**` +
-            (facts.waits ? `, marked **${CARD.needsYou}**.` : '.')];
+        const parts = [facts.crop
+            ? `The work card **#${number} ${title}**, still at **${STOPS[facts.at]}**.`
+            : `The work card **#${number} ${title}** stands at **${STOPS[facts.at]}**` +
+              (facts.waits ? `, marked **${CARD.needsYou}**.` : '.')];
         if (facts.service) {
             parts.push(`It reads "${CARD.owner}" over the service **${CARD.service}**, **${CARD.serviceState}**.`);
         }

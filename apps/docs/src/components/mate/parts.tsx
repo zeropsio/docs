@@ -115,15 +115,6 @@ export function Chevron() {
   );
 }
 
-/** An arrow out of a box's corner: it opens a running copy. */
-export function OpenArrow() {
-  return (
-    <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} viewBox="0 0 24 24" width="12">
-      <path d="M7 17 17 7M8 7h9v9" />
-    </svg>
-  );
-}
-
 /** The Zerops mark's outline, small: a separate Zerops project. */
 export function ProjectIcon() {
   return (

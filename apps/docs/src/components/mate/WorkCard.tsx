@@ -79,10 +79,12 @@ export default function WorkCard({
             </svg>
           </span>
         </div>
-        <div className={styles.cardSteps}>
-          <StepRow at={facts.at} waits={facts.waits} />
-          {facts.waits ? <span className={styles.needsYou}>{CARD.needsYou}</span> : null}
-        </div>
+        {facts.crop ? null : (
+          <div className={styles.cardSteps}>
+            <StepRow at={facts.at} waits={facts.waits} />
+            {facts.waits ? <span className={styles.needsYou}>{CARD.needsYou}</span> : null}
+          </div>
+        )}
         {facts.service ? (
           <div className={styles.cardDraft}>
             <span className={styles.cardMeta}>{CARD.owner}</span>
