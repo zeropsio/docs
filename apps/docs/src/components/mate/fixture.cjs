@@ -356,7 +356,7 @@ const LAYERS = {
     zerops: 'Zerops, in your organization',
     targets: [
         { name: MATE + '\u2019s project', writes: [MATE + ' builds and runs Drafts, Previews and its main preview'] },
-        { name: 'Stage', optional: 'optional', writes: ['Mate\u2019s shared service deploys main'], reads: MATE + ' reads' },
+        { name: 'Stage', optional: 'optional', writes: ['Mate\u2019s shared service deploys what the Stage follows'], reads: MATE + ' reads' },
         { name: 'Production', writes: ['Mate\u2019s shared service deploys, on a person\u2019s release', 'A person\u2019s Vault save, written at once'], reads: MATE + ' reads' },
     ],
 };
@@ -396,7 +396,7 @@ const CHANGE_LIFE = {
             {
                 id: 'accept',
                 work: [{ press: 'Accept', by: 'its author' }, { stop: 1 }, { build: ['Building', 'Passed'] }],
-                note: { lane: 'work', text: 'Built onto main as it is now, the way Production builds.' },
+                note: { lane: 'work', text: 'A trial merge with main as it is now, built the way Production builds. main itself does not change.' },
             },
             { id: 'preview', work: [{ copy: 'Preview', number: 8, shows: 'West gate' }], note: { lane: 'work', text: 'You try the checked version.' } },
             { id: 'merge', work: [{ press: 'Merge', by: 'anyone allowed', to: 'main' }, { stop: 2 }], main: [{ commit: '#8 merged' }] },
@@ -404,7 +404,7 @@ const CHANGE_LIFE = {
                 id: 'main-preview',
                 feed: true,
                 work: [{ copy: MAIN_PREVIEW, shows: 'West gate', hint: 'Try it here, from ' + MATE + '\u2019s card' }, { closed: 'Preview #8 closes after Merge' }],
-                note: { lane: 'work', text: 'It redeploys from main by itself, and so does Stage if you have one.' },
+                note: { lane: 'work', text: 'It normally updates from main after each merge. A Stage, if you have one, follows its own rule.' },
             },
             { id: 'wait', gap: 'You choose when' },
             {
