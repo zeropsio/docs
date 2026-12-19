@@ -1219,6 +1219,70 @@ function convertMergingDialogToMarkdown(content) {
         list(MERGING.choices) + ', then **' + MERGING.save + '**. Under them, **' + MERGING.newWork.title + '**: ' + list(MERGING.newWork.choices) + '.*');
 }
 
+// One item of a ChangeLife row as words, in the lane it sits in.
+function changeLifeItemText(item, lane, toMain) {
+    const { STOPS } = mateContent();
+    if (item.say !== undefined) return 'You ask: "' + item.say + '".';
+    if (item.stop !== undefined) return (item.last ? 'The change is now ' : '') + '**' + STOPS[item.stop] + '**.';
+    if (item.copy !== undefined) return '**' + item.copy + ' #' + item.number + '** shows ' + item.shows + '.';
+    if (item.loop !== undefined) return '**' + item.loop + '** changes it again.';
+    if (item.press !== undefined) {
+        const to = item.to === 'main' ? ', into main' : item.to === 'visitors' ? ', to Production' : '';
+        return '**' + item.press + '**' + (item.by ? ', by ' + item.by : '') + to + '.';
+    }
+    if (item.build !== undefined) return '**' + item.build[0] + '**, then **' + item.build[1] + '**.';
+    if (item.steps !== undefined) {
+        const s = item.steps;
+        return 'Its steps ' + s.before.map((step) => '**' + step + '**').join(', ') + ' run while visitors still see ' + s.still +
+            '. At **' + s.last + '** they see ' + s.then + ', ' + s.tag + '.';
+    }
+    if (item.shows !== undefined) {
+        if (lane === 'main') return 'main ' + (toMain ? 'now shows ' : 'shows ') + item.shows + '.';
+        return 'Visitors see ' + item.shows + (item.tag ? ', ' + item.tag : '') + '.';
+    }
+    return '';
+}
+
+// <ChangeLife variant="one" /> -> the lanes, then each row as a numbered line, top to bottom.
+function changeLifeText(variant) {
+    const { CHANGE_LIFE } = mateContent();
+    const rows = CHANGE_LIFE.variants[variant] || CHANGE_LIFE.variants.one;
+    const lanes = ['work', 'main', 'visitors'].map((lane) => '**' + CHANGE_LIFE.lanes[lane].head + '**, ' + CHANGE_LIFE.lanes[lane].line);
+    const out = ['*One change\u2019s life, top to bottom, in three lanes: ' + lanes.join('; ') + '.*', ''];
+    rows.forEach((row, index) => {
+        const toMain = (row.work || []).some((item) => item.to === 'main');
+        const items = [];
+        const last = [];
+        for (const lane of ['work', 'main', 'visitors']) {
+            for (const item of row[lane] || []) (item.last ? last : items).push(changeLifeItemText(item, lane, toMain));
+        }
+        if (row.gap) items.push(row.gap + '.');
+        if (row.back) items.push(row.back.problem + ': ' + lowerFirst(row.back.request) + '.');
+        const words = items.concat(last).filter(Boolean);
+        if (row.note) words.push(row.note.text);
+        out.push(String(index + 1) + '. ' + words.join(' '));
+    });
+    return out.join('\n');
+}
+
+function convertChangeLifeToMarkdown(content) {
+    if (!/<ChangeLife\b/.test(content)) return content;
+    return replaceMateTag(content, 'ChangeLife', (attrs) => changeLifeText(getAttr(attrs, 'variant') || 'one'));
+}
+
+// <Figure caption="…">…</Figure> -> what is inside, already as text, then the caption in italics.
+// The caption is read whole (it may hold an apostrophe), so it must not hold a double quote.
+function convertFigureToMarkdown(content) {
+    if (!/<Figure\b/.test(content)) return content;
+    return content.replace(/^([ \t]*)<Figure\b([^>]*)>[ \t]*\n([\s\S]*?)\n[ \t]*<\/Figure>/gm, (match, indent, attrs, inner) => {
+        const caption = (attrs.match(/caption="([^"]*)"/) || [])[1];
+        const lines = inner.split('\n');
+        const cut = Math.min(...lines.filter((line) => line.trim() !== '').map((line) => line.match(/^[ \t]*/)[0].length));
+        const body = lines.map((line) => indent + line.slice(Number.isFinite(cut) ? cut : 0)).join('\n');
+        return caption ? body + '\n\n' + indent + '*' + caption + '*' : body;
+    });
+}
+
 // Every Mate picture to text, in one pass the page converter calls.
 function convertMateKitToMarkdown(content) {
     let out = content;
@@ -1238,6 +1302,8 @@ function convertMateKitToMarkdown(content) {
     out = convertTasksPanelToMarkdown(out);
     out = convertWorkCardToMarkdown(out);
     out = convertChatMessageToMarkdown(out);
+    out = convertChangeLifeToMarkdown(out);
+    out = convertFigureToMarkdown(out);
     return out;
 }
 
@@ -1265,6 +1331,8 @@ module.exports = {
     convertCodingAgentsTopologyToMarkdown,
     convertIntroAgentVisualToMarkdown,
     convertWorkCardToMarkdown,
+    convertChangeLifeToMarkdown,
+    convertFigureToMarkdown,
     convertChatMessageToMarkdown,
     convertAppFrameToMarkdown,
     convertMateSidebarToMarkdown,

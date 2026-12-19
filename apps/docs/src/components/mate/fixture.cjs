@@ -327,6 +327,49 @@ const CARD = {
     failed: { cause: 'The check failed', fixing: (mate) => mate + ' is fixing it' },
 };
 
+// One change's life, the picture on How Mate works: three lanes, one per question a reader
+// asks (what am I changing, what is the shared code, what do visitors use), time running down.
+// Each row says what shows in each lane; a note says what to take from it. The words on presses,
+// copies and steps are the Mate web's own: STOPS, Draft and Preview, Accept, Merge, Release,
+// Building, Passed, the release's steps Build, Deploy, Check it runs, then Live.
+const CHANGE_LIFE = {
+    lanes: {
+        work: { head: '#8', line: 'what you change' },
+        main: { head: 'main', line: 'the shared code' },
+        visitors: { head: 'Visitors', line: 'Production' },
+    },
+    variants: {
+        one: [
+            { id: 'ask', work: [{ say: 'Meet at West gate' }], main: [{ shows: 'East gate' }], visitors: [{ shows: 'East gate', tag: 'v0.1.0' }] },
+            {
+                id: 'draft',
+                work: [{ stop: 0 }, { copy: 'Draft', number: 8, shows: 'West gate' }, { loop: CARD.ask }],
+                note: { lane: 'work', text: 'A running copy in ' + MATE + '\u2019s project. Anyone with the link can open it.' },
+            },
+            {
+                id: 'accept',
+                work: [{ press: 'Accept', by: 'its author' }, { stop: 1 }, { build: ['Building', 'Passed'] }],
+                note: { lane: 'work', text: 'Built onto main as it is now, the way Production builds.' },
+            },
+            { id: 'preview', work: [{ copy: 'Preview', number: 8, shows: 'West gate' }], note: { lane: 'work', text: 'You try the checked version.' } },
+            {
+                id: 'merge',
+                work: [{ press: 'Merge', by: 'anyone allowed', to: 'main' }, { stop: 2 }],
+                main: [{ shows: 'West gate' }],
+                note: { lane: 'main', text: MATE + '\u2019s main preview, and Stage if you have one, redeploy from main.' },
+            },
+            { id: 'wait', gap: 'You choose when' },
+            {
+                id: 'release',
+                work: [{ stop: 3, last: true }],
+                main: [{ press: 'Release', by: 'anyone allowed', to: 'visitors' }],
+                visitors: [{ steps: { before: ['Build', 'Deploy', 'Check it runs'], still: 'East gate', last: 'Live', then: 'West gate', tag: 'v0.1.1' } }],
+            },
+            { id: 'again', back: { problem: 'A visitor reports a problem', request: 'A new request' } },
+        ],
+    },
+};
+
 // The release that took a change live, by the change's number.
 const releaseOf = (number) => Object.values(RELEASES).find((release) => release.carries.includes(number));
 
@@ -336,5 +379,5 @@ const titleOf = (number) => (CHANGES[number] ? CHANGES[number].title : CARD.titl
 module.exports = {
     MATE, STOPS, PEOPLE, MATES, CREW, PROJECT, CHANGES, RELEASES, MOMENTS, WORDS,
     THREADS, MENU, TASKS, RELEASE, PLACES, FRAME, CARD, titleOf, releaseOf,
-    PRODUCTION, VAULT_ASK, NEW_PROJECT, CONTEXT, WAKE, ACCESS, MERGING,
+    PRODUCTION, VAULT_ASK, NEW_PROJECT, CONTEXT, WAKE, ACCESS, MERGING, CHANGE_LIFE,
 };

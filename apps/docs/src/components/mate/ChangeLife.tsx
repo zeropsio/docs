@@ -1,0 +1,204 @@
+import React from 'react';
+import tokens from './tokens.module.css';
+import styles from './docs.module.css';
+import { Icon, Initial, StopGlyph } from './parts';
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { CHANGE_LIFE, STOPS, PEOPLE } = require('./fixture.cjs');
+
+type Lane = 'work' | 'main' | 'visitors';
+
+type Steps = { before: string[]; still: string; last: string; then: string; tag: string };
+
+type Item = {
+  say?: string;
+  stop?: number;
+  last?: boolean;
+  copy?: string;
+  number?: number;
+  shows?: string;
+  tag?: string;
+  loop?: string;
+  press?: string;
+  by?: string;
+  to?: Lane;
+  build?: string[];
+  steps?: Steps;
+};
+
+type Row = {
+  id: string;
+  work?: Item[];
+  main?: Item[];
+  visitors?: Item[];
+  note?: { lane: Lane; text: string };
+  gap?: string;
+  back?: { problem: string; request: string };
+};
+
+const LANES: Lane[] = ['work', 'main', 'visitors'];
+
+const STOP_INK = [styles.inkProgress, styles.inkReview, styles.inkMerged, styles.inkLive];
+
+/** What a copy or the code shows when you press Meeting point, as the docs mark it. */
+function Chip({ text, tag, arrive = false }: { text: string; tag?: string; arrive?: boolean }) {
+  return (
+    <span className={`${styles.chipLine} ${arrive ? styles.arrive : ''}`}>
+      <span className={styles.chip}>
+        <span className={styles.chipEye}>
+          <Icon name="eye" size={11} />
+        </span>
+        {text}
+      </span>
+      {tag ? <code className={styles.tag}>{tag}</code> : null}
+    </span>
+  );
+}
+
+function ItemView({ item, arrive }: { item: Item; arrive: boolean }) {
+  if (item.say !== undefined)
+    return (
+      <span className={styles.say}>
+        <Initial letter={PEOPLE.you.initial} size={22} />
+        <span className={styles.bubble}>{'\u201c' + item.say + '\u201d'}</span>
+      </span>
+    );
+  if (item.stop !== undefined)
+    return (
+      <span className={`${styles.stop} ${STOP_INK[item.stop]} ${item.last ? styles.stopLast : ''}`}>
+        <StopGlyph size={12} stop={item.stop} />
+        {STOPS[item.stop]}
+      </span>
+    );
+  if (item.copy !== undefined)
+    return (
+      <span className={styles.copy}>
+        <span className={styles.copyName}>
+          {item.copy} #{item.number}
+        </span>
+        <Chip text={item.shows ?? ''} />
+      </span>
+    );
+  if (item.loop !== undefined)
+    return (
+      <span className={styles.loop}>
+        <svg aria-hidden="true" fill="none" height="11" stroke="currentColor" strokeLinecap="round" strokeWidth={2} viewBox="0 0 24 24" width="11">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" />
+        </svg>
+        {item.loop}
+      </span>
+    );
+  if (item.press !== undefined)
+    return (
+      <span className={styles.pressWrap}>
+        <span className={styles.press}>{item.press}</span>
+        {item.by ? <span className={styles.by}>{item.by}</span> : null}
+      </span>
+    );
+  if (item.build !== undefined)
+    return (
+      <span className={styles.build}>
+        <span className={styles.busy}>
+          <span aria-hidden="true" className={styles.busyDot} />
+          {item.build[0]}
+        </span>
+        <span aria-hidden="true">{'\u2192'}</span>
+        <span className={styles.passed}>
+          <svg aria-hidden="true" fill="none" height="11" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.4} viewBox="0 0 24 24" width="11">
+            <path d="m5 12 5 5 9-10" />
+          </svg>
+          {item.build[1]}
+        </span>
+      </span>
+    );
+  if (item.steps !== undefined) {
+    const steps = item.steps;
+    return (
+      <span className={`${styles.steps} ${styles.arrive}`}>
+        {steps.before.map((step) => (
+          <span className={styles.step} key={step}>
+            {step}
+          </span>
+        ))}
+        <Chip text={steps.still} />
+        <span className={styles.stepRule} />
+        <span className={`${styles.step} ${styles.stepLive}`}>{steps.last}</span>
+        <Chip tag={steps.tag} text={steps.then} />
+      </span>
+    );
+  }
+  if (item.shows !== undefined) return <Chip arrive={arrive} tag={item.tag} text={item.shows} />;
+  return null;
+}
+
+/**
+ * One change's life as events over time, in three lanes that are the reader's three questions:
+ * the change (#8), main (the shared code) and what visitors see in Production. The visitors' line
+ * runs unbroken until the release's last step; status words sit only in the change's lane.
+ * `variant` names the story in CHANGE_LIFE.variants. At 560 px of figure width and above the notes
+ * stand beside what they explain; below, they become numbered marks listed under the lanes. Its
+ * text twin is convertChangeLifeToMarkdown.
+ */
+export default function ChangeLife({ variant = 'one' }: { variant?: string }) {
+  const rows: Row[] = CHANGE_LIFE.variants[variant] ?? CHANGE_LIFE.variants.one;
+  const notes = rows.filter((row) => row.note).map((row) => row.note!.text);
+  let mark = 0;
+  return (
+    <div aria-label="The life of one change, from your request to your visitors" className={`${tokens.kit} ${tokens.docScale} ${styles.life}`} role="group">
+      <div className={`${styles.row} ${styles.heads}`}>
+        {LANES.map((lane) => (
+          <span className={`${styles.head} ${styles[lane]}`} key={lane}>
+            <span className={styles.headName}>{CHANGE_LIFE.lanes[lane].head}</span>
+            <span className={styles.headLine}>{CHANGE_LIFE.lanes[lane].line}</span>
+          </span>
+        ))}
+      </div>
+      {rows.map((row, index) => {
+        const first = index === 0;
+        const lastRow = index === rows.length - 1;
+        const note = row.note ? { ...row.note, n: ++mark } : null;
+        const toMain = row.work?.some((item) => item.to === 'main');
+        const toVisitors = row.main?.some((item) => item.to === 'visitors');
+        const wire: Record<Lane, string> = {
+          work: toMain || row.back ? styles.wireFull : '',
+          main: toMain ? styles.wireIn : toVisitors ? styles.wireOut : row.back ? styles.wireFull : '',
+          visitors: toVisitors || row.back ? styles.wireIn : '',
+        };
+        return (
+          <div className={`${styles.row} ${row.gap ? styles.gapRow : ''}`} key={row.id}>
+            {LANES.map((lane) => (
+              <div
+                className={[styles.cell, styles[lane], wire[lane], first ? styles.lineStart : '', lastRow ? styles.lineEnd : '', row.back ? styles.backCell : '']
+                  .filter(Boolean)
+                  .join(' ')}
+                key={lane}
+              >
+                {(row[lane] ?? []).map((item, at) => (
+                  <ItemView arrive={lane === 'main' && Boolean(toMain)} item={item} key={at} />
+                ))}
+                {row.gap && lane === 'work' ? <span className={styles.gap}>{row.gap}</span> : null}
+                {row.back && lane === 'work' ? <span className={`${styles.bubble} ${styles.request} ${styles.arriveBack}`}>{row.back.request}</span> : null}
+                {row.back && lane === 'visitors' ? <span className={styles.problem}>{row.back.problem}</span> : null}
+                {note && note.lane === lane ? (
+                  <>
+                    <span className={styles.noteText}>{note.text}</span>
+                    <span aria-hidden="true" className={`${styles.noteMark} ${lane === 'work' ? styles.noteMarkCorner : ''}`}>
+                      {note.n}
+                    </span>
+                  </>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        );
+      })}
+      <ol className={styles.noteList}>
+        {notes.map((text, at) => (
+          <li key={at}>
+            <span className={styles.noteMark}>{at + 1}</span>
+            {text}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
