@@ -50,6 +50,7 @@ const CHANGES = {
     8: { number: 8, title: 'West gate', shows: 'West gate' },
     9: { number: 9, title: 'Map of the walk', from: 'main' },
     10: { number: 10, title: 'Directions', builtOn: 8 },
+    11: { number: 11, title: 'Photo gallery', from: 'main' },
 };
 
 const RELEASES = {
@@ -151,7 +152,7 @@ const TASKS = {
         { name: 'Live', kind: 'live' },
     ],
     groups: [
-        { name: 'Drafts to approve', rows: [{ number: 9, press: 'Accept' }, { number: 10, press: 'Accept', note: 'Built on #8' }] },
+        { name: 'Drafts to approve', rows: [{ number: 11, press: 'Accept' }, { number: 10, press: 'Accept', note: 'Built on #8' }] },
         { name: 'Ready to merge', rows: [{ number: 8, press: 'Merge' }] },
     ],
 };
@@ -421,6 +422,21 @@ const CHANGE_LIFE = {
         ],
     },
 };
+
+// Review and merge: Dana's #9 reaches main after #8 passed its check and before #8's Merge. What
+// happens next is the project's After Accept setting (z3 apps/web/src/zerops/follow.logic.ts).
+CHANGE_LIFE.variants['main-moves'] = [
+    ...CHANGE_LIFE.variants.one.filter((row) => ['ask', 'draft', 'accept', 'preview'].includes(row.id)),
+    { id: 'dana', main: [{ commit: '#9 merged' }], note: { lane: 'main', text: 'Dana merges #9. #8 was checked on main without it.' } },
+    {
+        id: 'after-accept',
+        fork: [
+            { head: 'Build once', tag: 'default', text: 'Nothing builds again by itself. When main changes, the passing Preview still counts for Merge.' },
+            { head: 'Follow main', text: 'The Preview builds again each time main changes. Merge waits until it passes.' },
+        ],
+    },
+    { id: 'merge', work: [{ press: 'Merge', by: 'anyone allowed', to: 'main' }, { stop: 2 }], main: [{ commit: '#8 merged' }] },
+];
 
 // Change a live app: the same life, with Dana's #9 already in main, so the release carries both.
 CHANGE_LIFE.variants.live = CHANGE_LIFE.variants.one.map((row) => {

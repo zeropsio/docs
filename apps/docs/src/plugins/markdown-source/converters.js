@@ -1261,6 +1261,7 @@ function changeLifeText(variant) {
         }
         if (row.gap) items.push(row.gap + '.');
         if (row.back) items.push(row.back.problem + ': ' + lowerFirst(row.back.request) + '.');
+        if (row.fork) items.push(row.fork.map((end) => '**' + end.head + '**' + (end.tag ? ' (' + end.tag + ')' : '') + ': ' + end.text).join(' Or '));
         const words = items.filter(Boolean);
         if (row.note) words.push(row.note.text);
         out.push(String(index + 1) + '. ' + words.join(' '));

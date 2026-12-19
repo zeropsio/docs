@@ -81,7 +81,7 @@ export default function ProductionPage({ part, tag }: { part?: string; tag?: str
               </p>
               <p className={styles.placeVersion}>
                 <code className={styles.releaseTag}>{live.tag}</code>
-                <span className={styles.muted}>· {PRODUCTION.at}</span>
+                <span className={styles.muted}>· {live.at}</span>
               </p>
               <p className={styles.placeQuote}>“{live.title}”</p>
             </div>
