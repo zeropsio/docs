@@ -1159,7 +1159,12 @@ function convertProductionPageToMarkdown(content) {
     return replaceMateTag(content, 'ProductionPage', (attrs) => {
         const releases = '**' + PRODUCTION.sections.releases + '**, newest first:\n\n' + productionReleasesText();
         if (getAttr(attrs, 'part') === 'releases') return releases;
-        const live = PRODUCTION.releases[0];
+        const tag = getAttr(attrs, 'tag');
+        const live = PRODUCTION.releases.find((release) => release.tag === tag) || PRODUCTION.releases[0];
+        if (getAttr(attrs, 'part') === 'top') {
+            return '*' + PRODUCTION.title + '\u2019s page: **' + PRODUCTION.live + '**, ' + live.tag + ' ("' + live.title + '"). **' +
+                PRODUCTION.sections.addresses + '**: ' + PROJECT.address + ', opened in a new tab.*';
+        }
         const service = PRODUCTION.services[0];
         return ['*' + PRODUCTION.title + '\u2019s page: **' + PRODUCTION.live + '**, ' + live.tag + ' ("' + live.title + '"), with **' +
             PRODUCTION.platform + '** at the top.*', '', releases, '',
@@ -1228,7 +1233,7 @@ function changeLifeItemText(item, lane, toMain) {
     if (item.loop !== undefined) return '**' + item.loop + '** changes it again.';
     if (item.press !== undefined) {
         const to = item.to === 'main' ? ', into main' : item.to === 'visitors' ? ', to Production' : '';
-        return '**' + item.press + '**' + (item.by ? ', by ' + item.by : '') + to + '.';
+        return '**' + item.press + '**' + (item.by ? ', by ' + item.by : '') + to + '.' + (item.goes ? ' ' + item.goes + '.' : '');
     }
     if (item.build !== undefined) return '**' + item.build[0] + '**, then **' + item.build[1] + '**.';
     if (item.steps !== undefined) {

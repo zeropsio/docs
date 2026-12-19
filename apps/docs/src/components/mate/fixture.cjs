@@ -373,7 +373,7 @@ const TWO_ANSWERS = {
     change: 8,
     title: 'West gate',
     mate: { head: 'You, in Mate', line: MATE + '\u2019s Draft of change #8', address: 'Draft #8 \u00b7 web', shows: 'West gate' },
-    visitors: { head: 'Your visitors', line: 'Production', address: 'nightwalk.example', shows: 'East gate', tag: 'v0.1.0' },
+    visitors: { head: 'Your visitors', line: 'Production', address: PROJECT.address, shows: 'East gate', tag: 'v0.1.0' },
 };
 
 // One change's life, the picture on How Mate works: three lanes, one per question a reader
@@ -421,6 +421,13 @@ const CHANGE_LIFE = {
         ],
     },
 };
+
+// Change a live app: the same life, with Dana's #9 already in main, so the release carries both.
+CHANGE_LIFE.variants.live = CHANGE_LIFE.variants.one.map((row) => {
+    if (row.id === 'ask') return { ...row, main: [{ commit: '#9 merged' }], note: { lane: 'main', text: 'Dana merged #9 yesterday. It waits in main for the next release.' } };
+    if (row.id === 'release') return { ...row, main: [{ press: 'Release', by: 'anyone allowed', goes: 'What goes out: #8, #9', to: 'visitors' }] };
+    return row;
+});
 
 // The release that took a change live, by the change's number.
 const releaseOf = (number) => Object.values(RELEASES).find((release) => release.carries.includes(number));

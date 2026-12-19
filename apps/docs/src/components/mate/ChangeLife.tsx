@@ -28,6 +28,7 @@ type Item = {
   commit?: string;
   hint?: string;
   closed?: string;
+  goes?: string;
 };
 
 type Row = {
@@ -124,6 +125,7 @@ function ItemView({ item, arrive }: { item: Item; arrive: boolean }) {
       <span className={styles.pressWrap}>
         <span className={styles.press}>{item.press}</span>
         {item.by ? <span className={styles.by}>{item.by}</span> : null}
+        {item.goes ? <span className={styles.goes}>{item.goes}</span> : null}
       </span>
     );
   if (item.build !== undefined)

@@ -65,13 +65,32 @@ function Releases() {
  * Releases, Addresses, Services and Vault. `part="releases"` draws only
  * Releases. Its text twin is convertProductionPageToMarkdown.
  */
-export default function ProductionPage({ part }: { part?: string }) {
-  const live = PRODUCTION.releases[0] as Release;
+export default function ProductionPage({ part, tag }: { part?: string; tag?: string }) {
+  const live = ((tag && PRODUCTION.releases.find((release: Release) => release.tag === tag)) || PRODUCTION.releases[0]) as Release;
   return (
     <figure aria-label="Production's page" className={`${tokens.kit} ${styles.stage}`}>
       <div className={styles.placePage}>
         {part === 'releases' ? (
           <Releases />
+        ) : part === 'top' ? (
+          <>
+            <div className={styles.placeTop}>
+              <p className={styles.placeTitle}>
+                <b>{PRODUCTION.title}</b>
+                <LiveBadge />
+              </p>
+              <p className={styles.placeVersion}>
+                <code className={styles.releaseTag}>{live.tag}</code>
+                <span className={styles.muted}>· {PRODUCTION.at}</span>
+              </p>
+              <p className={styles.placeQuote}>“{live.title}”</p>
+            </div>
+            <Section count={1} name={PRODUCTION.sections.addresses} open>
+              <p className={styles.placeLink}>
+                {PROJECT.address} <Icon name="open" size={13} />
+              </p>
+            </Section>
+          </>
         ) : (
           <>
             <p className={styles.trail}>
