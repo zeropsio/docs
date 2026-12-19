@@ -1,5 +1,6 @@
 import React from 'react';
 import styles from './mate.module.css';
+import tokens from './tokens.module.css';
 
 /**
  * A message you send in Pip's conversation, drawn as the Mate web draws your
@@ -8,7 +9,7 @@ import styles from './mate.module.css';
  */
 export default function ChatMessage({ children }: { children: React.ReactNode }) {
   return (
-    <div className={styles.chat}>
+    <div className={`${tokens.kit} ${styles.chat}`}>
       <div className={styles.bubble}>{children}</div>
     </div>
   );

@@ -1,8 +1,9 @@
 import React from 'react';
 import styles from './mate.module.css';
+import tokens from './tokens.module.css';
 import { MateFace, PersonAvatar, ProjectIcon, StopGlyph } from './parts';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { FLOW } = require('./content.cjs');
+const { FLOW } = require('./fixture.cjs');
 
 type Step = {
   stop: string;
@@ -52,7 +53,7 @@ export default function MateFlow() {
   const mate = steps.filter((step) => step.region === 'mate');
   const zerops = steps.filter((step) => step.region === 'zerops');
   return (
-    <figure aria-label={FLOW.caption} className={styles.flow}>
+    <figure aria-label={FLOW.caption} className={`${tokens.kit} ${styles.flow}`}>
       <div className={styles.regions}>
         <span aria-hidden="true" className={`${styles.band} ${styles.bandMate}`} />
         <span aria-hidden="true" className={`${styles.band} ${styles.bandZerops}`} />
