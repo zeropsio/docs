@@ -872,35 +872,29 @@ function lowerFirst(text) {
     return text.charAt(0).toLowerCase() + text.slice(1);
 }
 
-// What a work card shows, in one sentence or a few: number, title, its step,
-// what waits on you, its service, its presses, an open Accept menu.
+// What a work card shows, in one sentence or a few: number, title, its stop, whether the next
+// press is yours, the tile it shows, its line and its presses, an open Accept menu.
 function workCardText(state, number, title) {
     const { CARD, STOPS, CHANGES, MATE, titleOf, releaseOf } = mateContent();
     const facts = CARD.states[state];
     if (!facts) return null;
     const name = title || titleOf(number);
     const parts = [facts.crop
-        ? 'The work card **#' + number + ' ' + name + '**, still at **' + STOPS[facts.at] + '**.'
-        : 'The work card **#' + number + ' ' + name + '** stands at **' + STOPS[facts.at] + '**' +
-          (facts.waits ? ', marked **' + CARD.needsYou + '**.' : '.')];
-    if (facts.service) {
-        parts.push('It reads "' + CARD.owner + '" over the service **' + CARD.service + '**, **' + CARD.serviceState + '**.');
-    }
-    if (facts.tile) parts.push('It shows the service **' + CARD.service + '**, **' + CARD.serviceState + '**, to open.');
-    if (facts.line === 'merged') parts.push('It says "' + CARD.merged + '".');
-    if (facts.line === 'live') parts.push('It says "' + CARD.liveIn + ' ' + releaseOf(number).tag + '". No press waits for you.');
-    if (facts.line === 'failed') {
-        parts.push('Under its steps it says "' + CARD.failed.cause + '", then, after ' + MATE + '\u2019s face, "' + CARD.failed.fixing(MATE) + '". No press waits for you.');
-    }
+        ? 'The work card **#' + number + ' ' + name + '**, its Accept arrow open.'
+        : 'The work card **#' + number + ' ' + name + '** stands at **' + STOPS[facts.at] + '**' + (facts.waits ? ', the next press yours.' : '.')];
+    if (facts.line === 'making') parts.push('It says "' + CARD.making.line + ' ' + CARD.making.next + '"');
+    if (facts.service === 'running') parts.push('Its tile **' + CARD.service + '**, **' + CARD.running + '**, opens the copy.');
+    if (facts.service === 'building') parts.push('Its tile says **' + CARD.building + '**; there is nothing to open yet.');
+    if (facts.line === 'live') parts.push('It says "' + CARD.liveIn + ' ' + releaseOf(number).tag + '".');
+    if (facts.line === 'failed') parts.push('It says "' + CARD.failed.cause + '", then, after ' + MATE + '\u2019s face, "' + CARD.failed.fixing + '".');
     if (facts.line === 'waits') {
         const base = (CHANGES[number] && CHANGES[number].builtOn) || 8;
         const words = CARD.waitsOn(base);
-        parts.push('It says "' + words.line + '" and **' + CARD.builtOn + '** #' + base + ' ' + titleOf(base) +
-            '. Where **Merge** would stand it reads **' + words.word + '**.');
+        parts.push('It says "' + words.line + '" and **' + CARD.builtOn + '** #' + base + ' ' + titleOf(base) + '. Where **Merge** would stand it reads **' + words.word + '**.');
     }
     const presses = facts.presses.map((press) =>
         press === 'ASK' ? '**' + CARD.ask + '**' : press === 'Accept ▾' ? '**Accept** with its arrow (▾)' : '**' + press + '**');
-    if (presses.length === 1) parts.push('Its one press is ' + presses[0] + '.');
+    if (presses.length === 1) parts.push('Its press is ' + presses[0] + '.');
     if (presses.length > 1) parts.push('Its presses are ' + presses.join(' and ') + '.');
     if (facts.menu) {
         const choices = CARD.accepts.map((choice) => '**' + choice.label + '** ("' + choice.tip + '")').join(' and ');
@@ -1273,6 +1267,19 @@ function convertChangeLifeToMarkdown(content) {
     return replaceMateTag(content, 'ChangeLife', (attrs) => changeLifeText(getAttr(attrs, 'variant') || 'one'));
 }
 
+// <TwoAnswers /> -> what you try in Mate, then what visitors use, at the same moment.
+function convertTwoAnswersToMarkdown(content) {
+    if (!/<TwoAnswers\b/.test(content)) return content;
+    const { TWO_ANSWERS: t } = mateContent();
+    return replaceMateTag(content, 'TwoAnswers', () => [
+        '*Two windows at the same moment.*',
+        '',
+        '- **' + t.mate.head + '** (' + t.mate.line + '): ' + workCardText('draft', t.change, t.title).replace(/ Its presses.*$/, '') +
+            ' Its copy, **' + t.mate.address + '**, shows ' + t.mate.shows + ' when you press Show meeting point.',
+        '- **' + t.visitors.head + '** (' + t.visitors.line + ', ' + t.visitors.tag + '): **' + t.visitors.address + '** shows ' + t.visitors.shows + '.',
+    ].join('\n'));
+}
+
 // <Figure caption="…">…</Figure> -> what is inside, already as text, then the caption in italics.
 // The caption is read whole (it may hold an apostrophe), so it must not hold a double quote.
 function convertFigureToMarkdown(content) {
@@ -1306,6 +1313,7 @@ function convertMateKitToMarkdown(content) {
     out = convertWorkCardToMarkdown(out);
     out = convertChatMessageToMarkdown(out);
     out = convertChangeLifeToMarkdown(out);
+    out = convertTwoAnswersToMarkdown(out);
     out = convertFigureToMarkdown(out);
     return out;
 }

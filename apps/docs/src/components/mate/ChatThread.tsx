@@ -69,7 +69,7 @@ export function Messages({
         return (
           <div className={styles.threadCard} key={index}>
             {marks.card ? <Mark className={styles.markCard} n={marks.card} /> : null}
-            <WorkCard inline number={item.card.number} state={(card as typeof item.card.state) ?? item.card.state} />
+            <WorkCard number={item.card.number} state={(card as typeof item.card.state) ?? item.card.state} />
           </div>
         );
       })}

@@ -293,38 +293,49 @@ const FRAME = {
     },
 };
 
-// A work card in the conversation, in the states the pages walk through.
+// A change's work card in the conversation, in the states the pages walk through. The words are
+// the Mate web's own (z3 packages/client-runtime/src/zerops/work/changeCard.ts, phaseWords.ts).
 const CARD = {
     number: 1,
     title: 'Night Walk page',
     service: 'web',
-    serviceState: 'Running',
-    owner: 'Draft · ' + MATE + '\u2019s work',
-    needsYou: 'Needs you',
+    running: 'Running',
     ask: 'Ask ' + MATE + ' to change it',
     howFar: (number) => 'How far #' + number + ' goes',
     accepts: [
-        { label: 'Accept', tip: 'Checks that this version builds and works', reach: 1 },
-        { label: 'Accept and merge', tip: 'Checks it, then adds it to the code by itself', reach: 2 },
+        { label: 'Accept', tip: 'Checks that this version builds and works' },
+        { label: 'Accept and merge', tip: 'Checks it, then adds it to the code by itself' },
     ],
-    merged: 'In the next release',
+    making: { line: MATE + ' is making it.', next: 'Its Draft comes next.' },
+    building: 'Building the Preview',
     putLive: 'Put it live',
+    reviewRelease: 'Review release',
+    // at: the stop it stands at; waits: the next press is yours (the amber dot); service: the tile it shows.
     states: {
-        draft: { at: 0, waits: true, service: true, presses: ['Accept ▾', 'ASK'] },
+        asked: { at: 0, line: 'making', presses: [] },
+        draft: { at: 0, waits: true, service: 'running', presses: ['Accept ▾', 'ASK'] },
         accept: { at: 0, waits: true, crop: true, presses: ['Accept ▾', 'ASK'], menu: true },
-        review: { at: 1, waits: true, tile: true, presses: ['Merge'] },
-        merged: { at: 2, waits: false, line: 'merged', presses: ['Put it live'] },
-        waits: { at: 1, waits: false, line: 'waits', presses: [] },
-        failed: { at: 0, waits: false, line: 'failed', presses: [] },
-        live: { at: 3, waits: false, line: 'live', presses: [] },
+        'review-building': { at: 1, service: 'building', presses: [] },
+        'review-passed': { at: 1, waits: true, service: 'running', presses: ['Merge'] },
+        review: { at: 1, waits: true, service: 'running', presses: ['Merge'] },
+        merged: { at: 2, waits: true, presses: ['Put it live'] },
+        'merged-next': { at: 2, presses: ['Review release'] },
+        waits: { at: 1, line: 'waits', presses: [] },
+        failed: { at: 1, line: 'failed', presses: [] },
+        live: { at: 3, line: 'live', presses: [] },
     },
-    // Live: the words before the version that took the change to Production.
     liveIn: 'Live in',
-    // A change built on another, that passed its check: it waits for that one to merge.
     builtOn: 'Built on',
     waitsOn: (number) => ({ line: 'It passed its check, and can be merged once #' + number + ' is', word: 'Waits for #' + number }),
-    // Its Accept's check failed, and Pip works on it again.
-    failed: { cause: 'The check failed', fixing: (mate) => mate + ' is fixing it' },
+    failed: { cause: 'The check failed', fixing: MATE + ' is fixing it' },
+};
+
+// The first page's picture: what you try in Mate and what your visitors use, at the same moment.
+const TWO_ANSWERS = {
+    change: 8,
+    title: 'West gate',
+    mate: { head: 'You, in Mate', line: MATE + '\u2019s Draft of change #8', address: 'Draft #8 \u00b7 web', shows: 'West gate' },
+    visitors: { head: 'Your visitors', line: 'Production', address: 'nightwalk.example', shows: 'East gate', tag: 'v0.1.0' },
 };
 
 // One change's life, the picture on How Mate works: three lanes, one per question a reader
@@ -382,5 +393,5 @@ const titleOf = (number) => (CHANGES[number] ? CHANGES[number].title : CARD.titl
 module.exports = {
     MATE, STOPS, PEOPLE, MATES, CREW, PROJECT, CHANGES, RELEASES, MOMENTS, WORDS,
     THREADS, MENU, TASKS, RELEASE, PLACES, FRAME, CARD, titleOf, releaseOf,
-    PRODUCTION, VAULT_ASK, NEW_PROJECT, CONTEXT, WAKE, ACCESS, MERGING, CHANGE_LIFE,
+    PRODUCTION, VAULT_ASK, NEW_PROJECT, CONTEXT, WAKE, ACCESS, MERGING, CHANGE_LIFE, TWO_ANSWERS,
 };
