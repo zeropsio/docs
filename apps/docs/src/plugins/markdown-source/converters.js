@@ -1153,6 +1153,19 @@ function convertSideBrowserToMarkdown(content) {
         '**, then Reload and **Open in new tab**. The page shows ' + s.shows + '. ' + s.versions + '*');
 }
 
+// <Layers /> -> the layers top to bottom, then who writes to each Zerops project.
+function convertLayersToMarkdown(content) {
+    if (!/<Layers\b/.test(content)) return content;
+    const { LAYERS: l } = mateContent();
+    return replaceMateTag(content, 'Layers', () => [
+        ...l.bands.map((band) => '- **' + band.head + '**: ' + band.line + '.'),
+        '- **' + l.mate.head + '**: ' + l.mate.line + '. Beside it, **' + l.service.head + '**: ' + l.service.line + '.',
+        '- **' + l.zerops + '**:',
+        ...l.targets.map((target) => '  - **' + target.name + '**' + (target.optional ? ' (' + target.optional + ')' : '') + ': ' +
+            target.writes.join('; ') + (target.reads ? '; ' + target.reads : '') + '.'),
+    ].join('\n'));
+}
+
 // <ReleaseResult /> -> each service's steps and the way out.
 function convertReleaseResultToMarkdown(content) {
     if (!/<ReleaseResult\b/.test(content)) return content;
@@ -1371,6 +1384,7 @@ function convertMateKitToMarkdown(content) {
     out = convertVaultAskToMarkdown(out);
     out = convertReleaseResultToMarkdown(out);
     out = convertSideBrowserToMarkdown(out);
+    out = convertLayersToMarkdown(out);
     out = convertRollbackSheetToMarkdown(out);
     out = convertProductionPageToMarkdown(out);
     out = convertNewProjectFormToMarkdown(out);
