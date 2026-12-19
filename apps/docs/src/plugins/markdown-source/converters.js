@@ -1007,6 +1007,15 @@ function convertVaultAskToMarkdown(content) {
         : '*' + MATE + '\u2019s card **' + v.title + '**: "' + v.why + '" A hidden field, "' + v.note + '", and one red press, **' + v.save + '**.*');
 }
 
+// <Orientation /> -> where things are on Mate's screen, in one paragraph.
+function convertOrientationToMarkdown(content) {
+    if (!/<Orientation\b/.test(content)) return content;
+    const { ORIENTATION: o } = mateContent();
+    return replaceMateTag(content, 'Orientation', () => '*Mate\u2019s screen. On the left, the **' + o.conversation + '**: your message ("' + o.message +
+        '"), then the card of **#' + o.number + ' ' + o.title + '** at **In progress** with its service **web**, and at the bottom the message box ("' + o.box +
+        '", mode **' + o.mode + '**). On the right, the **' + o.browser + '**: its switch reads **' + o.version + '**, and the page shows ' + o.shows + '. ' + o.opens + '*');
+}
+
 // <SideBrowser /> -> the side browser's bar and page in one paragraph.
 function convertSideBrowserToMarkdown(content) {
     if (!/<SideBrowser\b/.test(content)) return content;
@@ -1246,6 +1255,7 @@ function convertMateKitToMarkdown(content) {
     out = convertVaultAskToMarkdown(out);
     out = convertReleaseResultToMarkdown(out);
     out = convertSideBrowserToMarkdown(out);
+    out = convertOrientationToMarkdown(out);
     out = convertLayersToMarkdown(out);
     out = convertRollbackSheetToMarkdown(out);
     out = convertProductionPageToMarkdown(out);

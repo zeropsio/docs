@@ -329,6 +329,22 @@ const SIDE_BROWSER = {
     versions: 'The switch lists every copy you can open here, such as Draft #8 and, after Accept, Preview #8.',
 };
 
+// Where things are on Mate's screen (Build your first app): the conversation with your message, #1's card
+// and its service, the message box, and the side browser beside it (z3 MateBrowser.tsx, Composer).
+const ORIENTATION = {
+    conversation: 'Conversation',
+    message: 'Build a single web page called Night Walk with a Meeting point button.',
+    number: 1,
+    title: 'Night Walk page',
+    box: WORDS.composer,
+    mode: WORDS.mode,
+    browser: 'Side browser',
+    version: 'Draft #1',
+    button: 'Meeting point',
+    shows: 'East gate',
+    opens: 'web on the card opens here.',
+};
+
 // What runs behind one project (Under the hood): the layers, and who writes to each Zerops project.
 const LAYERS = {
     bands: [
@@ -459,5 +475,5 @@ const titleOf = (number) => (CHANGES[number] ? CHANGES[number].title : CARD.titl
 module.exports = {
     MATE, STOPS, PEOPLE, MATES, PROJECT, CHANGES, RELEASES, WORDS,
     TASKS, RELEASE, CARD, titleOf, releaseOf,
-    PRODUCTION, VAULT_ASK, NEW_PROJECT, CONTEXT, WAKE, ACCESS, MERGING, CHANGE_LIFE, TWO_ANSWERS, MAIN_PREVIEW_POP, PLACES_NOW, SHARED_PREVIEW, PUT_LIVE, RELEASE_RESULT, ROLLBACK, SIDE_BROWSER, LAYERS,
+    PRODUCTION, VAULT_ASK, NEW_PROJECT, CONTEXT, WAKE, ACCESS, MERGING, CHANGE_LIFE, TWO_ANSWERS, MAIN_PREVIEW_POP, PLACES_NOW, SHARED_PREVIEW, PUT_LIVE, RELEASE_RESULT, ROLLBACK, SIDE_BROWSER, LAYERS, ORIENTATION,
 };
