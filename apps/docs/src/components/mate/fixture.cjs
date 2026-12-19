@@ -332,17 +332,15 @@ const SIDE_BROWSER = {
 // Where things are on Mate's screen (Build your first app): the conversation with your message, #1's card
 // and its service, the message box, and the side browser beside it (z3 MateBrowser.tsx, Composer).
 const ORIENTATION = {
-    conversation: 'Conversation',
-    message: 'Build a single web page called Night Walk with a Meeting point button.',
+    message: 'Build a page for our night walk. Show East gate when someone taps Meeting point.',
+    reply: 'The page is ready. I tried the button and saw East gate.',
     number: 1,
     title: 'Night Walk page',
     box: WORDS.composer,
     mode: WORDS.mode,
-    browser: 'Side browser',
     version: 'Draft #1',
     button: 'Meeting point',
     shows: 'East gate',
-    opens: 'web on the card opens here.',
 };
 
 // What runs behind one project (Under the hood): the layers, and who writes to each Zerops project.
