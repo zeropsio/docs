@@ -46,7 +46,7 @@ export function TasksBody() {
           </li>
         ))}
       </ol>
-      {TASKS.groups.map((group: { name: string; rows: { number: number; press: string; note?: string }[] }) => (
+      {TASKS.groups.map((group: { name: string; rows: { number: number; press?: string; note?: string }[] }) => (
         <div className={styles.taskGroup} key={group.name}>
           <p className={styles.taskGroupName}>{group.name}</p>
           {group.rows.map((row) => (
@@ -55,7 +55,7 @@ export function TasksBody() {
               <span className={styles.changeTitle}>{CHANGES[row.number].title}</span>
               {row.note ? <span className={styles.builtOn}>{row.note}</span> : null}
               <span className={styles.spring} />
-              <span className={styles.secondary}>{row.press}</span>
+              {row.press ? <span className={styles.secondary}>{row.press}</span> : null}
               <Icon name="right" size={14} />
             </p>
           ))}

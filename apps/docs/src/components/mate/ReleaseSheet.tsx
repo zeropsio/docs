@@ -28,6 +28,11 @@ export default function ReleaseSheet({ kind = 'next' }: { kind?: 'next' | 'relea
     <div className={`${tokens.kit} ${styles.card}`} role="group" aria-label={going ? r.releasing : r.title}>
       <div className={styles.cardHead}>
         <span className={styles.cardTitle}>{going ? r.releasing : r.title}</span>
+        {going ? null : (
+          <span aria-label={r.settings} className={styles.cardTool} role="img" title={r.settings}>
+            <Icon name="settings" size={14} />
+          </span>
+        )}
       </div>
       <div className={styles.sheetPart}>
         <span className={styles.sheetHeading}>{r.goes}</span>
