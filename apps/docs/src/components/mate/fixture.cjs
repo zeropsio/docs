@@ -26,16 +26,6 @@ const MATES = {
     rook: { name: 'Rook', tint: 'blue', shape: 'square', owner: 'teammate' },
 };
 
-// Pip's crew: helpers Pip works with, drawn as small faces after its name.
-const CREW = {
-    of: 'pip',
-    name: MATE + "'s crew",
-    mates: [
-        { name: 'Moss', tint: 'green', shape: 'round' },
-        { name: 'Fern', tint: 'amber', shape: 'square' },
-    ],
-};
-
 const PROJECT = {
     name: 'Night Walk',
     service: 'web',
@@ -56,14 +46,6 @@ const CHANGES = {
 const RELEASES = {
     'v0.1.0': { tag: 'v0.1.0', carries: [1], shows: 'East gate', since: 'Dec 18' },
     'v0.1.1': { tag: 'v0.1.1', carries: [8], shows: 'West gate', since: 'Dec 19' },
-};
-
-// The moments of the worked example (design §8): what the project page shows.
-const MOMENTS = {
-    'first-done': { name: 'First project done', live: null, next: [1], shows: 'East gate', put: 'v0.1.0' },
-    'v0.1.0': { name: 'First release, v0.1.0', live: 'v0.1.0', next: [], shows: 'East gate' },
-    'merged-8': { name: '#8 merged', live: 'v0.1.0', next: [8], shows: 'West gate', release: 'v0.1.1' },
-    'v0.1.1': { name: 'v0.1.1 released', live: 'v0.1.1', next: [], shows: 'West gate' },
 };
 
 // The words of the screens, as the Mate web writes them.
@@ -96,49 +78,6 @@ const WORDS = {
     spend: 'Spend',
     noMate: 'No Mate yet',
     productionAndStage: 'Production and stage',
-};
-
-// Pip's conversation: what you sent, what Pip answered, the work card it left.
-const THREADS = {
-    first: [
-        { you: 'Build a one-page site called Night Walk. A button labeled Meeting point reveals the text East gate. Text and one button only. Try it in your browser and tell me what you saw.' },
-        { mate: 'pip', meta: 'worked 3m 12s · 1 page checked in the browser', text: 'Night Walk is ready as Draft #1. In the browser, Meeting point reveals East gate.' },
-        { card: { state: 'draft', number: 1 } },
-    ],
-    // The first page's picture: a plain request, and Pip's answer in its three parts
-    // (what it made, what to try, what it chose for you).
-    hero: [
-        { you: 'Build a page for Night Walk, our evening walk. One button, Meeting point, shows where we meet: East gate.' },
-        {
-            mate: 'pip',
-            meta: 'worked 3m 12s · 1 page checked in the browser',
-            text: 'Night Walk is ready as Draft #1: one page with a Meeting point button.',
-            parts: [
-                { head: 'What to try', text: 'Open web on the card and press Meeting point. It reveals East gate.' },
-                { head: 'What I chose for you', text: 'A dark page with large text, since you named no design.' },
-            ],
-        },
-        { card: { state: 'draft', number: 1 } },
-    ],
-    'change-8': [
-        { you: 'Change the meeting point to West gate.' },
-        { mate: 'pip', meta: 'worked 1m 40s · 1 page checked in the browser', text: 'Draft #8 is ready. Show meeting point now reveals West gate.' },
-        { card: { state: 'draft', number: 8 } },
-    ],
-};
-
-// The left menu: projects, a project with two Mates shown as a group, Pip's crew.
-// "first" is the menu of the first project, Pip alone.
-const MENU = {
-    first: [
-        { kind: 'mate', mate: 'pip', project: 'Night Walk', count: 1, waits: true, line: 'Draft #1 is ready to try.', current: true },
-    ],
-    rows: [
-        { kind: 'group', project: 'Night Walk', mates: ['pip', 'rook'], time: '2m', line: { who: MATE, text: 'Draft #8 is ready to try.' } },
-        { kind: 'mate', mate: 'pip', crew: true, count: 3, waits: true, time: '2m', line: 'Draft #8 is ready to try.', current: true, kid: true },
-        { kind: 'mate', mate: 'rook', time: '1h', line: 'Dana: Make the photos load faster', kid: true },
-        { kind: 'project', project: 'Postcards', line: 'No Mate yet' },
-    ],
 };
 
 // Pip's tasks, the panel its app bar button opens.
@@ -296,26 +235,6 @@ const MERGING = {
     choices: ['Everyone working on this project', 'Only the Owner, Admins and people you pick'],
     save: 'Save',
     newWork: { title: 'New work while a change waits to be merged', choices: ['Ask me', 'Build on the newest', 'Start from main'] },
-};
-
-// The places a project runs in, left to right as work moves.
-const PLACES = [
-    { id: 'dev', name: 'Dev', note: 'Each Mate works here, in a Zerops project of its own', runs: 'Drafts and Previews', who: 'Pip and Rook change it' },
-    { id: 'stage', name: 'Stage', optional: true, note: 'Optional. A shared test place that follows main', runs: 'main', who: 'Follows each merge', add: 'Add a Stage', addLine: 'Another copy of Production, on its own address' },
-    { id: 'production', name: 'Production', note: 'What your visitors use', runs: 'v0.1.1', who: 'A release changes it' },
-];
-
-// Where things are on the screen, as numbered marks over the frame.
-const FRAME = {
-    caption: 'The Mate screen, with Pip open in the Night Walk project',
-    marks: {
-        menuFirst: 'The menu: your projects and Mates. Night Walk has one Mate so far, Pip. On a phone the menu opens from \u2630.',
-        menu: 'The menu: your projects and Mates. Night Walk holds two Mates, so it shows both faces; under it are Pip, with its crew after its name, and Rook, Dana\u2019s Mate. On a phone the menu opens from \u2630.',
-        conversation: 'The conversation with Pip. You write at the bottom; Pip answers here.',
-        card: 'The work card: the number of the change, its step, the service to open and the presses that are yours.',
-        bar: 'Pip\u2019s tasks lists the work that waits for you; Release opens what goes out next.',
-        project: 'The project page, opened by the project\u2019s name: Production, Next release and the Mates.',
-    },
 };
 
 // A change's work card in the conversation, in the states the pages walk through. The words are
@@ -541,7 +460,7 @@ const releaseOf = (number) => Object.values(RELEASES).find((release) => release.
 const titleOf = (number) => (CHANGES[number] ? CHANGES[number].title : CARD.title);
 
 module.exports = {
-    MATE, STOPS, PEOPLE, MATES, CREW, PROJECT, CHANGES, RELEASES, MOMENTS, WORDS,
-    THREADS, MENU, TASKS, RELEASE, PLACES, FRAME, CARD, titleOf, releaseOf,
+    MATE, STOPS, PEOPLE, MATES, PROJECT, CHANGES, RELEASES, WORDS,
+    TASKS, RELEASE, CARD, titleOf, releaseOf,
     PRODUCTION, VAULT_ASK, NEW_PROJECT, CONTEXT, WAKE, ACCESS, MERGING, CHANGE_LIFE, TWO_ANSWERS, MAIN_PREVIEW_POP, PLACES_NOW, SHARED_PREVIEW, PUT_LIVE, RELEASE_RESULT, ROLLBACK, SIDE_BROWSER, LAYERS,
 };
