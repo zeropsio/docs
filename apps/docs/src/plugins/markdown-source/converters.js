@@ -1223,8 +1223,13 @@ function convertMergingDialogToMarkdown(content) {
 function changeLifeItemText(item, lane, toMain) {
     const { STOPS } = mateContent();
     if (item.say !== undefined) return 'You ask: "' + item.say + '".';
-    if (item.stop !== undefined) return (item.last ? 'The change is now ' : '') + '**' + STOPS[item.stop] + '**.';
-    if (item.copy !== undefined) return '**' + item.copy + ' #' + item.number + '** shows ' + item.shows + '.';
+    if (item.stop !== undefined) return 'The change is **' + STOPS[item.stop] + '**.';
+    if (item.copy !== undefined) {
+        return '**' + item.copy + (item.number ? ' #' + item.number : '') + '** shows ' + item.shows + '.' + (item.hint ? ' ' + item.hint + '.' : '');
+    }
+    if (item.commit !== undefined) return 'main: ' + item.commit + '.';
+    if (item.closed !== undefined) return item.closed + '.';
+    if (item.live !== undefined) return 'At **' + item.live.step + '** visitors see ' + item.live.then + ', ' + item.live.tag + '.';
     if (item.loop !== undefined) return '**' + item.loop + '** changes it again.';
     if (item.press !== undefined) {
         const to = item.to === 'main' ? ', into main' : item.to === 'visitors' ? ', to Production' : '';
@@ -1233,8 +1238,7 @@ function changeLifeItemText(item, lane, toMain) {
     if (item.build !== undefined) return '**' + item.build[0] + '**, then **' + item.build[1] + '**.';
     if (item.steps !== undefined) {
         const s = item.steps;
-        return 'Its steps ' + s.before.map((step) => '**' + step + '**').join(', ') + ' run while visitors still see ' + s.still +
-            '. At **' + s.last + '** they see ' + s.then + ', ' + s.tag + '.';
+        return 'Its steps ' + s.before.map((step) => '**' + step + '**').join(', ') + ' run while visitors still see ' + s.still + '.';
     }
     if (item.shows !== undefined) {
         if (lane === 'main') return 'main ' + (toMain ? 'now shows ' : 'shows ') + item.shows + '.';
@@ -1252,13 +1256,12 @@ function changeLifeText(variant) {
     rows.forEach((row, index) => {
         const toMain = (row.work || []).some((item) => item.to === 'main');
         const items = [];
-        const last = [];
         for (const lane of ['work', 'main', 'visitors']) {
-            for (const item of row[lane] || []) (item.last ? last : items).push(changeLifeItemText(item, lane, toMain));
+            for (const item of row[lane] || []) items.push(changeLifeItemText(item, lane, toMain));
         }
         if (row.gap) items.push(row.gap + '.');
         if (row.back) items.push(row.back.problem + ': ' + lowerFirst(row.back.request) + '.');
-        const words = items.concat(last).filter(Boolean);
+        const words = items.filter(Boolean);
         if (row.note) words.push(row.note.text);
         out.push(String(index + 1) + '. ' + words.join(' '));
     });

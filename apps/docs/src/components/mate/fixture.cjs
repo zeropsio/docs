@@ -332,6 +332,8 @@ const CARD = {
 // Each row says what shows in each lane; a note says what to take from it. The words on presses,
 // copies and steps are the Mate web's own: STOPS, Draft and Preview, Accept, Merge, Release,
 // Building, Passed, the release's steps Build, Deploy, Check it runs, then Live.
+const MAIN_PREVIEW = MATE + '\u2019s main preview';
+
 const CHANGE_LIFE = {
     lanes: {
         work: { head: '#8', line: 'what you change' },
@@ -340,7 +342,7 @@ const CHANGE_LIFE = {
     },
     variants: {
         one: [
-            { id: 'ask', work: [{ say: 'Meet at West gate' }], main: [{ shows: 'East gate' }], visitors: [{ shows: 'East gate', tag: 'v0.1.0' }] },
+            { id: 'ask', work: [{ say: 'Meet at West gate' }], main: [{ commit: '#1 merged' }], visitors: [{ shows: 'East gate', tag: 'v0.1.0' }] },
             {
                 id: 'draft',
                 work: [{ stop: 0 }, { copy: 'Draft', number: 8, shows: 'West gate' }, { loop: CARD.ask }],
@@ -352,19 +354,20 @@ const CHANGE_LIFE = {
                 note: { lane: 'work', text: 'Built onto main as it is now, the way Production builds.' },
             },
             { id: 'preview', work: [{ copy: 'Preview', number: 8, shows: 'West gate' }], note: { lane: 'work', text: 'You try the checked version.' } },
+            { id: 'merge', work: [{ press: 'Merge', by: 'anyone allowed', to: 'main' }, { stop: 2 }], main: [{ commit: '#8 merged' }] },
             {
-                id: 'merge',
-                work: [{ press: 'Merge', by: 'anyone allowed', to: 'main' }, { stop: 2 }],
-                main: [{ shows: 'West gate' }],
-                note: { lane: 'main', text: MATE + '\u2019s main preview, and Stage if you have one, redeploy from main.' },
+                id: 'main-preview',
+                feed: true,
+                work: [{ copy: MAIN_PREVIEW, shows: 'West gate', hint: 'Try it here, from ' + MATE + '\u2019s card' }, { closed: 'Preview #8 closes after Merge' }],
+                note: { lane: 'work', text: 'It redeploys from main by itself, and so does Stage if you have one.' },
             },
             { id: 'wait', gap: 'You choose when' },
             {
                 id: 'release',
-                work: [{ stop: 3, last: true }],
                 main: [{ press: 'Release', by: 'anyone allowed', to: 'visitors' }],
-                visitors: [{ steps: { before: ['Build', 'Deploy', 'Check it runs'], still: 'East gate', last: 'Live', then: 'West gate', tag: 'v0.1.1' } }],
+                visitors: [{ steps: { before: ['Build', 'Deploy', 'Check it runs'], still: 'East gate' } }],
             },
+            { id: 'live', work: [{ stop: 3 }], visitors: [{ live: { step: 'Live', then: 'West gate', tag: 'v0.1.1' } }] },
             { id: 'again', back: { problem: 'A visitor reports a problem', request: 'A new request' } },
         ],
     },

@@ -7,12 +7,13 @@ const { CHANGE_LIFE, STOPS, PEOPLE } = require('./fixture.cjs');
 
 type Lane = 'work' | 'main' | 'visitors';
 
-type Steps = { before: string[]; still: string; last: string; then: string; tag: string };
+type Steps = { before: string[]; still: string };
+
+type Live = { step: string; then: string; tag: string };
 
 type Item = {
   say?: string;
   stop?: number;
-  last?: boolean;
   copy?: string;
   number?: number;
   shows?: string;
@@ -23,6 +24,10 @@ type Item = {
   to?: Lane;
   build?: string[];
   steps?: Steps;
+  live?: Live;
+  commit?: string;
+  hint?: string;
+  closed?: string;
 };
 
 type Row = {
@@ -33,6 +38,8 @@ type Row = {
   note?: { lane: Lane; text: string };
   gap?: string;
   back?: { problem: string; request: string };
+  /** main feeds a copy in the change's lane: an arrow from main back to the left */
+  feed?: boolean;
 };
 
 const LANES: Lane[] = ['work', 'main', 'visitors'];
@@ -64,18 +71,43 @@ function ItemView({ item, arrive }: { item: Item; arrive: boolean }) {
     );
   if (item.stop !== undefined)
     return (
-      <span className={`${styles.stop} ${STOP_INK[item.stop]} ${item.last ? styles.stopLast : ''}`}>
+      <span className={`${styles.stop} ${STOP_INK[item.stop]}`}>
         <StopGlyph size={12} stop={item.stop} />
         {STOPS[item.stop]}
       </span>
     );
   if (item.copy !== undefined)
     return (
-      <span className={styles.copy}>
-        <span className={styles.copyName}>
-          {item.copy} #{item.number}
-        </span>
+      <span className={`${styles.copy} ${arrive ? styles.arriveBack : ''}`}>
+        <span className={styles.copyName}>{item.number ? `${item.copy} #${item.number}` : item.copy}</span>
         <Chip text={item.shows ?? ''} />
+        {item.hint ? <span className={styles.hint}>{item.hint}</span> : null}
+      </span>
+    );
+  if (item.commit !== undefined)
+    return (
+      <span className={`${styles.commit} ${arrive ? styles.arrive : ''}`}>
+        <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" strokeLinecap="round" strokeWidth={2} viewBox="0 0 24 24" width="12">
+          <circle cx="12" cy="12" r="3.5" />
+          <path d="M3 12h5.5M15.5 12H21" />
+        </svg>
+        {item.commit}
+      </span>
+    );
+  if (item.closed !== undefined)
+    return (
+      <span className={styles.closed}>
+        <svg aria-hidden="true" fill="none" height="11" stroke="currentColor" strokeLinecap="round" strokeWidth={2} viewBox="0 0 24 24" width="11">
+          <path d="M6 6l12 12M18 6 6 18" />
+        </svg>
+        {item.closed}
+      </span>
+    );
+  if (item.live !== undefined)
+    return (
+      <span className={`${styles.steps} ${styles.liveBox}`}>
+        <span className={`${styles.step} ${styles.stepLive}`}>{item.live.step}</span>
+        <Chip tag={item.live.tag} text={item.live.then} />
       </span>
     );
   if (item.loop !== undefined)
@@ -120,9 +152,6 @@ function ItemView({ item, arrive }: { item: Item; arrive: boolean }) {
           </span>
         ))}
         <Chip text={steps.still} />
-        <span className={styles.stepRule} />
-        <span className={`${styles.step} ${styles.stepLive}`}>{steps.last}</span>
-        <Chip tag={steps.tag} text={steps.then} />
       </span>
     );
   }
@@ -159,8 +188,8 @@ export default function ChangeLife({ variant = 'one' }: { variant?: string }) {
         const toMain = row.work?.some((item) => item.to === 'main');
         const toVisitors = row.main?.some((item) => item.to === 'visitors');
         const wire: Record<Lane, string> = {
-          work: toMain || row.back ? styles.wireFull : '',
-          main: toMain ? styles.wireIn : toVisitors ? styles.wireOut : row.back ? styles.wireFull : '',
+          work: toMain || row.back || row.feed ? styles.wireFull : '',
+          main: toMain || row.feed ? styles.wireIn : toVisitors ? styles.wireOut : row.back ? styles.wireFull : '',
           visitors: toVisitors || row.back ? styles.wireIn : '',
         };
         return (
@@ -173,7 +202,7 @@ export default function ChangeLife({ variant = 'one' }: { variant?: string }) {
                 key={lane}
               >
                 {(row[lane] ?? []).map((item, at) => (
-                  <ItemView arrive={lane === 'main' && Boolean(toMain)} item={item} key={at} />
+                  <ItemView arrive={(lane === 'main' && Boolean(toMain)) || (lane === 'work' && Boolean(row.feed) && at === 0)} item={item} key={at} />
                 ))}
                 {row.gap && lane === 'work' ? <span className={styles.gap}>{row.gap}</span> : null}
                 {row.back && lane === 'work' ? <span className={`${styles.bubble} ${styles.request} ${styles.arriveBack}`}>{row.back.request}</span> : null}
