@@ -2548,8 +2548,8 @@ module.exports = {
         },
         {
           type: 'doc',
-          id: 'mate/which-address',
-          label: 'Which address to open',
+          id: 'mate/how-it-works',
+          label: 'How Mate works',
         },
       ],
     },
@@ -2570,6 +2570,26 @@ module.exports = {
           type: 'doc',
           id: 'mate/release',
           label: 'Release to Production',
+        },
+        {
+          type: 'doc',
+          id: 'mate/team',
+          label: 'Work as a team',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Look up',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'mate/which-address',
+          label: 'Which address to open',
         },
         {
           type: 'doc',

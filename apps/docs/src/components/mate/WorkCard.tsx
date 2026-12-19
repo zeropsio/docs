@@ -3,9 +3,9 @@ import styles from './mate.module.css';
 import tokens from './tokens.module.css';
 import { Chevron, Face, StopGlyph, WaitsOnYou } from './parts';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { CARD, STOPS, CHANGES, MATES, titleOf } = require('./fixture.cjs');
+const { CARD, STOPS, CHANGES, MATES, titleOf, releaseOf } = require('./fixture.cjs');
 
-type CardState = 'draft' | 'accept' | 'review' | 'merged' | 'waits' | 'failed';
+type CardState = 'draft' | 'accept' | 'review' | 'merged' | 'waits' | 'failed' | 'live';
 
 /** A row of the four stops, as a work card draws it. */
 export function StepRow({ at, waits, reach }: { at: number; waits?: boolean; reach?: number }) {
@@ -100,7 +100,21 @@ export default function WorkCard({
             </span>
           </div>
         ) : null}
+        {facts.tile ? (
+          <div className={styles.cardDraft}>
+            <span className={styles.serviceChip}>
+              <span aria-hidden="true" className={styles.okDot} />
+              <span className={styles.serviceName}>{CARD.service}</span>
+              <span className={styles.serviceState}>{CARD.serviceState}</span>
+            </span>
+          </div>
+        ) : null}
         {facts.line === 'merged' ? <p className={styles.cardLine}>{CARD.merged}</p> : null}
+        {facts.line === 'live' ? (
+          <p className={styles.cardLine}>
+            {CARD.liveIn} <code className={styles.cardVersion}>{releaseOf(number)?.tag}</code>
+          </p>
+        ) : null}
         {facts.line === 'failed' ? (
           <p className={styles.cardCause}>
             <span className={styles.causeWords}>{CARD.failed.cause}</span>

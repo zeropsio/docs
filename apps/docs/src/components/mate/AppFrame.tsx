@@ -14,9 +14,9 @@ export function frameMarks(main: string, tasks: boolean): string[] {
   return main === 'project' ? ['menu', 'project'] : tasks ? ['menu', 'conversation', 'bar'] : ['menu', 'conversation', 'card', 'bar'];
 }
 
-/** The menu a frame shows: Pip alone for the first project's conversation, else the whole roster. */
+/** The menu a frame shows: Pip alone for the first project's conversations, else the whole roster. */
 export function frameMenu(thread: string): string {
-  return thread === 'first' ? 'first' : 'rows';
+  return thread === 'first' || thread === 'hero' ? 'first' : 'rows';
 }
 
 /**
@@ -51,7 +51,7 @@ export default function AppFrame({
   const menu = frameMenu(main === 'chat' ? thread : '');
   return (
     <figure aria-label={FRAME.caption} className={`${tokens.kit} ${styles.frame}`}>
-      <div className={`${styles.window} ${main === 'project' ? '' : styles.windowChat}`}>
+      <div className={`${styles.window} ${main === 'project' ? '' : styles.windowChat} ${main === 'chat' && thread === 'hero' ? styles.windowWhole : ''}`}>
         <nav className={styles.side}>
           <MenuBody mark={n('menu')} menu={menu} />
         </nav>

@@ -106,10 +106,10 @@ export function PlaceRows({
   );
 }
 
-/** The project's Mates, as cards: whose each is and what waits. */
-export function MateCards() {
+/** The project's Mates, as cards: whose each is and what waits; `add` ends them with the offer of one more. */
+export function MateCards({ add = false }: { add?: boolean }) {
   return (
-    <div className={styles.mateCards}>
+    <div className={`${styles.mateCards} ${add ? styles.mateCardsAdd : ''}`}>
       {Object.keys(MATES).map((id) => {
         const mate = MATES[id];
         const yours = mate.owner === 'you';
@@ -133,6 +133,17 @@ export function MateCards() {
           </div>
         );
       })}
+      {add ? (
+        <div className={`${styles.mateCard} ${styles.mateAdd}`}>
+          <span className={styles.mateAddPlus}>
+            <Icon name="plus" size={16} />
+          </span>
+          <span className={styles.sideWords}>
+            <b>{WORDS.addMate}</b>
+            <span className={styles.muted}>{WORDS.addMateLine}</span>
+          </span>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -171,20 +182,30 @@ export function ProjectBody({
  * The project page at one moment of the Night Walk example (`moment`:
  * first-done, v0.1.0, merged-8, v0.1.1), with a Stage or a copy Behind main
  * if asked. The eye notes say what Show meeting point reveals on each copy.
- * Its text twin is convertProjectPageToMarkdown.
+ * `part="mates"` draws only its Mates, with Add a Mate after them. Its text
+ * twin is convertProjectPageToMarkdown.
  */
 export default function ProjectPage({
   moment = 'merged-8',
   stage,
   behind,
   rows,
+  part,
 }: {
   moment?: string;
   stage?: string;
   behind?: string;
   rows?: string;
+  part?: string;
 }) {
   const at = MOMENTS[moment] ?? MOMENTS['merged-8'];
+  if (part === 'mates')
+    return (
+      <figure aria-label="The Mates of the Night Walk project" className={`${tokens.kit} ${styles.stage}`}>
+        <p className={`${styles.projHead} ${styles.projHeadFirst}`}>{WORDS.mates}</p>
+        <MateCards add />
+      </figure>
+    );
   return (
     <figure aria-label={`The Night Walk project page: ${at.name}`} className={`${tokens.kit} ${styles.stage}`}>
       {rows === 'only' ? (
