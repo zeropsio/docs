@@ -847,6 +847,78 @@ function resolveVarComponents(content, { data = {}, getData, siteDir, fileDir } 
     return content;
 }
 
+// ----- Zerops Mate's pictures (src/components/mate) ----------------------
+//
+// <MateFlow />, <WorkCard state="…" /> and <ChatMessage>…</ChatMessage> draw
+// what src/components/mate/content.cjs says; these write the same as text.
+
+function mateContent() {
+    // eslint-disable-next-line global-require
+    return require('../../components/mate/content.cjs');
+}
+
+// <MateFlow /> -> the four steps as a table: the press and who, what it does
+// and does not do, where to open it and which Zerops project it runs in.
+function convertMateFlowToMarkdown(content) {
+    if (!/<MateFlow\s*\/>/.test(content)) return content;
+    const { FLOW } = mateContent();
+    const rows = FLOW.steps.map((step) => {
+        const press = step.pressKind === 'chat'
+            ? step.press
+            : `**${step.press}**, by ${step.who.charAt(0).toLowerCase()}${step.who.slice(1)}` +
+              (step.first ? `. The first time it is **${step.first}**, ${step.firstNote}` : '');
+        const region = FLOW.regions[step.region];
+        return `| **${step.stop}** | ${press} | ${step.does} | ${step.doesNot} | ` +
+            `${step.place}: ${step.look} | ${region.name} (${region.note}) |`;
+    });
+    const table = [
+        `**${FLOW.caption}** (#${FLOW.number} ${FLOW.title}):`,
+        '',
+        '| Step on the card | What gets it there, and who | What it does | What it does not do | Where to open it | Where it runs |',
+        '|---|---|---|---|---|---|',
+        ...rows,
+        '',
+        `${FLOW.stage.name}: ${FLOW.stage.note} It runs in a Zerops project of its own, beside Production.`,
+    ].join('\n');
+    return content.replace(/<MateFlow\s*\/>/g, `\n${table}\n`);
+}
+
+// <WorkCard state="draft" number={8} title="…" /> -> one paragraph that says
+// what the card shows: number, title, its step, what waits on you, presses.
+function convertWorkCardToMarkdown(content) {
+    if (!/<WorkCard\b/.test(content)) return content;
+    const { CARD, STOPS } = mateContent();
+    return content.replace(/^([ \t]*)<WorkCard\b([^>]*?)\/>/gm, (match, indent, attrs) => {
+        const state = getAttr(attrs, 'state') || 'draft';
+        const facts = CARD.states[state];
+        if (!facts) return match;
+        const numberMatch = attrs.match(/\bnumber=\{\s*(\d+)\s*\}/);
+        const number = numberMatch ? Number(numberMatch[1]) : CARD.number;
+        const title = getAttr(attrs, 'title') || CARD.title;
+        const parts = [`The work card **#${number} ${title}** stands at **${STOPS[facts.at]}**` +
+            (facts.waits ? `, marked **${CARD.needsYou}**.` : '.')];
+        if (facts.service) {
+            parts.push(`It reads "${CARD.owner}" over the service **${CARD.service}**, **${CARD.serviceState}**.`);
+        }
+        if (facts.line === 'merged') parts.push(`It says "${CARD.merged}".`);
+        const presses = facts.presses.map((press) =>
+            press === 'ASK' ? `**${CARD.ask}**` : press === 'Accept ▾' ? '**Accept** with its arrow (▾)' : `**${press}**`);
+        if (presses.length === 1) parts.push(`Its one press is ${presses[0]}.`);
+        if (presses.length > 1) parts.push(`Its presses are ${presses.join(' and ')}.`);
+        if (facts.menu) {
+            const choices = CARD.accepts.map((choice) => `**${choice.label}** ("${choice.tip}")`).join(' and ');
+            parts.push(`The arrow is open: "${CARD.howFar(number)}" offers ${choices}.`);
+        }
+        return `${indent}*${parts.join(' ')}*`;
+    });
+}
+
+// <ChatMessage>text</ChatMessage> -> the message as a quote, at its own indent.
+function convertChatMessageToMarkdown(content) {
+    return content.replace(/^([ \t]*)<ChatMessage>([\s\S]*?)<\/ChatMessage>/gm, (match, indent, text) =>
+        text.trim().split('\n').map((line) => `${indent}> ${line.trim()}`).join('\n'));
+}
+
 module.exports = {
     // helpers
     getAttr,
@@ -870,6 +942,9 @@ module.exports = {
     convertVideoToMarkdown,
     convertCodingAgentsTopologyToMarkdown,
     convertIntroAgentVisualToMarkdown,
+    convertMateFlowToMarkdown,
+    convertWorkCardToMarkdown,
+    convertChatMessageToMarkdown,
     convertSectionLandscapeToMarkdown,
     convertExpandableTableToMarkdown,
     convertUnorderedCodeListStandalone,
