@@ -46,6 +46,15 @@ module.exports = {
       ],
     },
     {
+      type: 'ref',
+      id: 'mate/overview',
+      label: 'Zerops Mate',
+      customProps: {
+        sidebar_icon: 'chat-bubble-left-right',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
       type: 'html',
       value: 'Features',
       customProps: {
@@ -2501,6 +2510,41 @@ module.exports = {
           type: 'doc',
           id: 'swarm/how-to/deploy',
           label: 'Custom image & rollout',
+        },
+      ],
+    },
+  ],
+  mate: [
+    {
+      type: 'ref',
+      id: 'homepage',
+      label: 'Back to home',
+      customProps: {
+        sidebar_is_back_link: true,
+        sidebar_icon: 'back-arrow',
+      },
+    },
+    {
+      type: 'doc',
+      id: 'mate/overview',
+      label: 'Zerops Mate',
+      customProps: {
+        sidebar_is_title: true,
+        sidebar_icon: 'chat-bubble-left-right',
+      },
+    },
+    {
+      type: 'category',
+      label: 'Get started',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'mate/first-project',
+          label: 'Your first project',
         },
       ],
     },
