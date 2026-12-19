@@ -426,7 +426,10 @@ const CHANGE_LIFE = {
         work: { head: '#8', line: 'what you change' },
         main: { head: 'main', line: 'the shared code' },
         visitors: { head: 'Visitors', line: 'Production' },
+        work2: { head: '#9', line: 'Dana\u2019s change' },
     },
+    // the lanes of a variant, where it has other ones than these three
+    lanesOf: { team: ['work', 'work2', 'main', 'visitors'] },
     variants: {
         one: [
             { id: 'ask', work: [{ say: 'Meet at West gate' }], main: [{ commit: '#1 merged' }], visitors: [{ shows: 'East gate', tag: 'v0.1.0' }] },
@@ -473,6 +476,39 @@ CHANGE_LIFE.variants['main-moves'] = [
         ],
     },
     { id: 'merge', work: [{ press: 'Merge', by: 'anyone allowed', to: 'main' }, { stop: 2 }], main: [{ commit: '#8 merged' }] },
+];
+
+// Work as a team: Pip's #8 and Dana's #9 side by side, each from its own Mate's project, both merged into
+// the one main; one release takes both.
+CHANGE_LIFE.variants.team = [
+    {
+        id: 'ask',
+        work: [{ say: 'Meet at West gate' }],
+        work2: [{ say: 'Add a map', who: 'teammate' }],
+        main: [{ commit: '#1 merged' }],
+        visitors: [{ shows: 'East gate', tag: 'v0.1.0' }],
+    },
+    {
+        id: 'drafts',
+        work: [{ stop: 0 }, { copy: 'Draft', number: 8, shows: 'West gate' }],
+        work2: [{ stop: 0 }, { copy: 'Draft', number: 9, shows: 'Map' }],
+        note: { lane: 'work2', text: 'Each Draft runs in its own Mate\u2019s project: #8 in Pip\u2019s, #9 in Rook\u2019s.' },
+    },
+    { id: 'accept', work: [{ stop: 1 }, { build: ['Building', 'Passed'] }], work2: [{ stop: 1 }, { build: ['Building', 'Passed'] }] },
+    { id: 'merge-9', work2: [{ press: 'Merge', by: 'Dana', to: 'main' }, { stop: 2 }], main: [{ commit: '#9 merged' }] },
+    {
+        id: 'merge-8',
+        work: [{ press: 'Merge', by: 'you', to: 'main' }, { stop: 2 }],
+        main: [{ commit: '#8 merged' }],
+        note: { lane: 'main', text: 'Both meet in the one shared code.' },
+    },
+    { id: 'wait', gap: 'Someone allowed chooses when' },
+    {
+        id: 'release',
+        main: [{ press: 'Release', by: 'anyone allowed', goes: 'What goes out: #8, #9', to: 'visitors' }],
+        visitors: [{ steps: { before: ['Build', 'Deploy', 'Check it runs'], still: 'East gate' } }],
+    },
+    { id: 'live', work: [{ stop: 3 }], work2: [{ stop: 3 }], visitors: [{ live: { step: 'Live', then: 'West gate', tag: 'v0.1.1' } }] },
 ];
 
 // Change a live app: the same life, with Dana's #9 already in main, so the release carries both.

@@ -1247,8 +1247,11 @@ function convertMergingDialogToMarkdown(content) {
 // One item of a ChangeLife row as words, in the lane it sits in.
 function changeLifeItemText(item, lane, toMain) {
     const { STOPS } = mateContent();
-    if (item.say !== undefined) return 'You ask: "' + item.say + '".';
-    if (item.stop !== undefined) return 'The change is **' + STOPS[item.stop] + '**.';
+    if (item.say !== undefined) {
+        const { PEOPLE } = mateContent();
+        return (item.who ? PEOPLE[item.who].name + ' asks' : 'You ask') + ': "' + item.say + '".';
+    }
+    if (item.stop !== undefined) return mateContent().CHANGE_LIFE.lanes[lane].head + ' is **' + STOPS[item.stop] + '**.';
     if (item.copy !== undefined) {
         return '**' + item.copy + (item.number ? ' #' + item.number : '') + '** shows ' + item.shows + '.' + (item.hint ? ' ' + item.hint + '.' : '');
     }
@@ -1276,12 +1279,13 @@ function changeLifeItemText(item, lane, toMain) {
 function changeLifeText(variant) {
     const { CHANGE_LIFE } = mateContent();
     const rows = CHANGE_LIFE.variants[variant] || CHANGE_LIFE.variants.one;
-    const lanes = ['work', 'main', 'visitors'].map((lane) => '**' + CHANGE_LIFE.lanes[lane].head + '**, ' + CHANGE_LIFE.lanes[lane].line);
-    const out = ['*One change\u2019s life, top to bottom, in three lanes: ' + lanes.join('; ') + '.*', ''];
+    const order = CHANGE_LIFE.lanesOf[variant] || ['work', 'main', 'visitors'];
+    const lanes = order.map((lane) => '**' + CHANGE_LIFE.lanes[lane].head + '**, ' + CHANGE_LIFE.lanes[lane].line);
+    const out = ['*' + (order.length > 3 ? 'Two changes\u2019 lives' : 'One change\u2019s life') + ', top to bottom, in ' + (order.length > 3 ? 'four' : 'three') + ' lanes: ' + lanes.join('; ') + '.*', ''];
     rows.forEach((row, index) => {
-        const toMain = (row.work || []).some((item) => item.to === 'main');
+        const toMain = ['work', 'work2'].some((lane) => (row[lane] || []).some((item) => item.to === 'main'));
         const items = [];
-        for (const lane of ['work', 'main', 'visitors']) {
+        for (const lane of order) {
             for (const item of row[lane] || []) items.push(changeLifeItemText(item, lane, toMain));
         }
         if (row.gap) items.push(row.gap + '.');
