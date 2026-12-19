@@ -1,6 +1,6 @@
 ---
 title: Operate and recover your app
-description: Keep a live app healthy with Zerops Mate. Check which release each service runs, recover from a release where one service failed, roll back and know what it does not undo, change values and secrets, add a domain and read what it costs.
+description: Verify a release on Zerops, recover from a failed deployment, roll back code, manage secrets and connect a domain.
 ---
 
 import ChatMessage from '@site/src/components/mate/ChatMessage';
@@ -10,97 +10,90 @@ import ReleaseResult from '@site/src/components/mate/ReleaseResult';
 import RollbackSheet from '@site/src/components/mate/RollbackSheet';
 import VaultAsk from '@site/src/components/mate/VaultAsk';
 
-If a user reports a problem, find out which address they visited and when. Check the release and the services at that address. Your Mate can inspect Production logs and prepare a fix in its own development environment.
+Open **Production** on the project page to see what your users are running. If a user reports a problem, start with the URL they visited, the time and the action that failed.
 
-For a failed deployment, [check the affected service](#failed-release). If a new version introduced a problem, [review what a rollback would change](#roll-back) before you decide.
+| What happened? | Where to start |
+| --- | --- |
+| The release says **Live**, but a feature is broken. | [Check the public app and logs](#verify) |
+| One service failed during a release. | [Find the failed step](#failed-release) |
+| Users need the previous version back. | [Check whether you can roll back](#roll-back) |
+| A key changed or a service still uses the old value. | [Check the Vault and restarts](#values) |
 
-## Check the release {#verify}
+These steps cover Production on Zerops. For a [Git deployment](/mate/release#elsewhere), check the rollout and recovery options in your deployment system.
 
-Open **Production** from the project page.
+## Verify a release {#verify}
 
-- **Releases** lists every version with its changes; the one running says **Live**.
-- **Addresses** holds the address your visitors use. It opens in a new tab.
-- **Services** lists what runs there and what it costs.
+1. In **Releases**, find the version marked **Live**. Open it to see which changes it includes.
+2. In **Addresses**, open the URL your users visit. Repeat the action the release changed. For Night Walk v0.1.1, check both the meeting point and the map.
+3. If either check fails, inspect the release’s deployment steps and the affected **Services**.
 
-<Figure variant="object" caption="Production's releases, newest first. The earlier one offers the way back.">
+<Figure variant="object" caption="Compare the release time with the first report of the problem. An earlier release may still have been running then.">
   <ProductionPage part="releases" />
 </Figure>
 
-**Live** says the release went out. It does not prove the app works; pressing the button on the real address does.
+Your Mate can read Production logs with your access. Give it a specific action to investigate.
 
-To find the cause of a problem, ask your Mate. It reads Production with your access and never deploys there:
-
-<ChatMessage>A visitor says Show meeting point does nothing on Production. Read Production's logs, find out why, and fix it in a new change.</ChatMessage>
+<ChatMessage>On Night Walk v0.1.1, Show meeting point reveals West gate but the map stays blank. Check the Production logs for web and maps. Explain what you find before changing any code.</ChatMessage>
 
 ## Recover a failed deployment {#failed-release}
 
-A release goes out service by service: each one builds, deploys, checks that it runs and then goes live on its own. So a release can end with some services live and one failed.
+Open the failed release and find the service and step that failed. A release rolls out service by service. Some users may already be running part of the update.
 
-<Figure variant="object" caption="web went live with v0.1.1; maps failed at its deploy, so Production has no map yet.">
+<Figure variant="object" caption="The website went live before the map failed to deploy. Check whether visitors can still find the meeting point.">
   <ReleaseResult />
 </Figure>
 
-- Read which step failed and why: the sheet names the service and the step.
-- **Run again** builds and deploys the same commit again. Use it when the cause was passing, such as a platform hiccup.
-- **Ask Pip to fix it** sends Pip the failure. The fix comes back as a new change; merge it and release again. That is fixing forward.
-- If the new web without its map breaks your visitors, [roll back](#roll-back) while the fix is made.
+- **Temporary failure.** Choose **Run again** to rebuild and deploy the same Git commit.
+- **Code or setup problem.** Choose **Ask Pip to fix it** to give your Mate the failure details. Review the fix, merge it and [release the update](/mate/release#next).
+- **Users can’t complete a critical action.** Check whether the previous version can run with today’s data and settings before you roll back.
 
-## Roll back {#roll-back}
+## Roll back to an earlier release {#roll-back}
 
-A roll back runs an earlier release's code again, as a new version.
+A rollback deploys the earlier code as a **new release**. Your database, settings and Vault values stay as they are. If the latest version changed the database schema, check that the earlier code can still read and write it.
 
-1. On Production's page, under **Releases**, point at the earlier release and press **Roll back to v0.1.0**.
-2. The sheet lists what **Leaves production** and what **Comes back**. Read both, and read every service it stops.
-3. Press **Roll back to v0.1.0** in the sheet.
+1. In **Production → Releases**, find the last version that worked. Choose **Roll back to** that version.
+2. Review **Leaves production**, **Comes back** and the list of services that will stop.
+3. Confirm **Roll back to v0.1.0** (or your chosen version), then [verify the result](#verify) at the public URL.
 
-<Figure variant="object" caption="Rolling back to v0.1.0 takes #8 and #9 off Production. maps did not exist in v0.1.0, so it is stopped, not deleted.">
+<Figure variant="object" caption="Returning to v0.1.0 also restores East gate. If only the map is broken, weigh that consequence before rolling back both changes.">
   <RollbackSheet />
 </Figure>
 
-What a roll back does not undo:
+In this example, Mate records the rollback as v0.1.2. It stops the **maps** service because v0.1.0 didn’t use it. The service stays in the project and starts again when a later release deploys to it.
 
-- **Data, settings and Vault values stay** as they are now. Check that the earlier code can work with today's data before you roll back.
-- **A service the earlier release does not have is stopped, never deleted.** Its row says "stopped by rollback to v0.1.0". The next release that has it starts it again.
-- **The changes stay merged.** They are still in main, and the next release carries them again, so ask Pip for the fix first.
-- A project whose production is a Git repository cannot be rolled back.
+Changes #8 and #9 remain merged in `main`. Fix the problem before releasing from `main` again, or you could put the same bug back into Production.
 
-Roll back needs the same right as a release; without it, the sheet offers **Ask to roll back**.
+Rollback requires [release permission](/mate/release#rights). If you see **Ask to roll back**, you can request help from a teammate who has it.
 
 ## Values and secrets {#values}
 
-When Pip needs a value only you have, such as an API key, it asks with a card in the conversation. The value goes into a Vault, never into the conversation, and the card says which one:
+Open **Production → Vault** to manage configuration values. If your Mate asks for a key in the conversation, use the masked field on its request card. Check the destination first. Each Mate, Stage and Production environment has its own Vault.
 
-- **Save to vault** keeps it in Pip's project, for Drafts and Previews.
-- **Save to** a Stage's name keeps it in that Stage.
-- **Save to Production** or **Save and restart …** writes it to Production at once.
+Use test credentials in development and on Stage. For a provider-issued key, enter the value from the provider. Keep secrets out of messages, attachments and screenshots. If you shared one, [rotate the secret](/features/env-variables#rotating-secrets).
 
-Read where the card will save the value. Use test credentials in Pip's project and Stage. For Production, check that the card names Production and read which services will restart. Paste a provider-issued key from that provider. Generate a value only when your app needs a new random secret.
-
-<Figure variant="object" caption="The card names the value and where it goes, hides what you type, and its one press is red because it acts on Production at once.">
+<Figure variant="object" caption="Saving this key affects two live services immediately, even if you have no release planned.">
   <VaultAsk />
 </Figure>
 
-A save to Production does not wait for a release. It is written at once, with your access, and the services that read the value restart one after another. Read which services the press names before you save.
+**Saving to Production takes effect immediately.** Mate restarts the running services that use the value, one at a time. A stopped service reads it the next time it starts.
 
-<Figure variant="object" caption="Saved, but one restart failed: maps keeps the old value until it restarts.">
+<Figure variant="object" caption="The Vault already has the new key. Only the remaining restarts need attention.">
   <VaultAsk failed />
 </Figure>
 
-If a restart fails, the value is saved but that service keeps the old one until it restarts. **Try again** restarts it; **Finish without restart** leaves it until its next start.
+If a restart fails, choose **Try again** to resume the sequence. **Finish without restart** leaves the remaining services on the previous value until they restart. Check that the affected feature works before you close the issue.
 
-- To see or change Production's values, open **Production** from the project page, then **Vault**.
-- Never put a value in Chat, an attachment or a screenshot. If one got there, treat it as leaked: get a new one where it was issued and save that in the Vault ([rotating secrets](/features/env-variables#rotating-secrets)).
+## Connect a domain {#domain}
 
-## Use your own domain {#domain}
+1. Open **Production → Addresses → Add a domain…** and enter your domain.
+2. If you see **Opens**, choose the service that should receive visitors, such as **web**. Confirm the domain name on the **Add** button.
+3. Copy the [DNS records](/references/networking/dns#dns-configuration) shown in Mate to the provider that manages your domain’s DNS.
+4. Follow the setup status in **Addresses**. Once the domain is live, open it and repeat the same check you used on the original Production URL.
 
-In Production's **Addresses**, press **Add a domain…**, type your domain, choose under **Opens** which service it leads to and press **Add domain**. Set the DNS records the page shows where you bought the domain ([DNS records](/references/networking/dns#dns-configuration)). The page follows each stage until **Domain goes live**; then repeat the button check on your domain.
+## Check costs {#costs}
 
-## What it costs {#costs}
+- **Spend** on the project page covers the last 30 days of Zerops compute across the project’s environments. It also includes available token cost estimates for automated Mates using the organization’s key.
+- **Billing** shows the organization’s Zerops balance and spending to Owners and Admins.
+- **Usage** reports AI consumption. Its API-equivalent estimate can differ from what you pay under a personal subscription. See [Usage and limits](/mate/usage).
 
-Three figures in Mate count different things:
-
-- **Spend**, on the project page: this project's Zerops compute, Production included.
-- **Billing**, in the account menu: the organization's Zerops balance and spending.
-- **Usage**, in the account menu: an estimate of AI use by your Mates, not a bill.
-
-To pause spending on a Mate, use **Stop** in its menu. Before you delete one, read [what deleting a Mate removes](/mate/team#mates).
+To pause development, choose **Stop** in your Mate’s menu. This stops its computer and development services. Production and any Stages keep running in their own Zerops projects.

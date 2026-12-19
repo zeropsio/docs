@@ -260,7 +260,7 @@ const CARD = {
         asked: { at: 0, line: 'making', presses: [] },
         draft: { at: 0, waits: true, service: 'running', presses: ['Accept ▾', 'ASK'] },
         accept: { at: 0, waits: true, crop: true, presses: ['Accept ▾', 'ASK'], menu: true },
-        'review-building': { at: 1, service: 'building', presses: ['Merge off'] },
+        'review-building': { at: 1, service: 'building', presses: [] },
         'review-passed': { at: 1, waits: true, service: 'running', presses: ['Merge'] },
         review: { at: 1, waits: true, service: 'running', presses: ['Merge'] },
         merged: { at: 2, waits: true, presses: ['Put it live'] },
@@ -292,13 +292,13 @@ const MAIN_PREVIEW_POP = {
 };
 
 // Every copy at one moment, just after #8's Merge (Places and addresses). Words on screen: Up to date
-// (MAIN_PREVIEW_WORDS), Add stage (StageMissing.tsx), Opens in a new tab (MateBrowser.tsx), Anyone with
+// (MAIN_PREVIEW_WORDS), Add a Stage (StageMissing.tsx), Opens in a new tab (MateBrowser.tsx), Anyone with
 // the link can open it (AddressesZerops.tsx).
 const PLACES_NOW = {
     rows: [
         { kind: 'draft', name: 'Draft #11', title: 'Photo gallery', stop: 0, stopWord: 'In progress', where: MATE + '\u2019s work, in ' + MATE + '\u2019s project', open: 'its card' },
         { kind: 'main', name: MATE + '\u2019s main preview', status: 'Up to date', shows: 'West gate', runs: 'Everything merged, #8 and #9 included', open: 'Main preview on ' + MATE + '\u2019s card' },
-        { kind: 'stage', name: 'Stage', add: 'Add stage', line: 'Optional: a shared test environment with its own services and data.' },
+        { kind: 'stage', name: 'Stage', add: 'Add a Stage', line: 'Optional: a shared test environment with its own services and data.' },
         { kind: 'production', name: 'Production', tag: 'v0.1.0', shows: 'East gate', runs: 'The last release', open: 'Production, then Addresses', newTab: 'Opens in a new tab' },
     ],
     anyone: 'Anyone with the link can open it',
@@ -329,10 +329,59 @@ const SIDE_BROWSER = {
     versions: 'The switch lists every copy you can open here, such as Draft #8 and, after Accept, Preview #8.',
 };
 
+// A simplified walk through #8. In this example the Stage follows main automatically.
+// Both the in-page walkthrough and its Markdown version read these snapshots.
+const TOUR = {
+    request: 'Move the meeting point from East gate to West gate.',
+    number: 8,
+    steps: [
+        {
+            label: 'Draft',
+            main: CHANGES[1].shows,
+            heading: 'Try the change',
+            message: 'I changed the meeting point in Draft #8. Try the page and tell me if you want to adjust it.',
+            copy: 'Draft #8',
+            action: 'Accept',
+            effect: 'Build a Preview with the project’s shared code.',
+            release: RELEASES['v0.1.0'],
+        },
+        {
+            label: 'Preview',
+            main: CHANGES[1].shows,
+            heading: 'Review the result',
+            message: 'The build passed. Check the meeting point in the Preview before merging the change.',
+            copy: 'Preview #8',
+            action: 'Merge',
+            effect: 'Add change #8 to main, the shared Git branch.',
+            release: RELEASES['v0.1.0'],
+        },
+        {
+            label: 'Merged',
+            main: CHANGES[8].shows,
+            heading: 'Check the release',
+            message: 'The new location is now on main. Our shared test site, Stage, has updated. Visitors still see East gate.',
+            copy: 'Stage',
+            action: 'Release',
+            effect: 'Deploy the merged changes to Production.',
+            release: RELEASES['v0.1.0'],
+        },
+        {
+            label: 'Live',
+            main: CHANGES[8].shows,
+            heading: 'Verify the live site',
+            message: 'The release is live. Visitors now see West gate. You can keep working on the next change.',
+            copy: 'Stage',
+            action: 'Replay',
+            effect: 'Return to the first step of this example.',
+            release: RELEASES['v0.1.1'],
+        },
+    ],
+};
+
 // Where things are on Mate's screen (Build your first app): the conversation with your message, #1's card
 // and its service, the message box, and the side browser beside it (z3 MateBrowser.tsx, Composer).
 const ORIENTATION = {
-    message: 'Build a page for our night walk. Show East gate when someone taps Meeting point.',
+    message: 'Build a single web page called Night Walk with a night sky background. Add a button labeled Meeting point. When someone clicks it, reveal the words East gate. Try it in your browser and tell me what you saw.',
     reply: 'The page is ready. I tried the button and saw East gate.',
     number: 1,
     title: 'Night Walk page',
@@ -343,23 +392,19 @@ const ORIENTATION = {
     shows: 'East gate',
 };
 
-// What runs behind one project (Under the hood): the layers, and who writes to each Zerops project.
-const LAYERS = {
-    bands: [
-        { head: 'You and your team', line: 'Signed in with your Zerops accounts' },
-        { head: 'Mate', line: 'Conversations, the Board, reviews and releases, in your browser' },
-    ],
-    mate: { head: MATE + '\u2019s computer', line: 'An AI agent with ZCP, a browser and full control of its own project' },
-    service: { head: 'Mate\u2019s shared service', line: 'The code and main, the numbered changes, who may do what, every release' },
-    zerops: 'Zerops, in your organization',
-    targets: [
-        { name: MATE + '\u2019s project', writes: [MATE + ' builds and runs Drafts, Previews and its main preview'] },
-        { name: 'Stage', optional: 'optional', writes: ['Mate\u2019s shared service deploys what the Stage follows'], reads: MATE + ' reads' },
-        { name: 'Production', writes: ['Mate\u2019s shared service deploys, on a person\u2019s release', 'A person\u2019s Vault save, written at once'], reads: MATE + ' reads' },
-    ],
-};
+// Night Walk's example registration form uses a database in each environment.
+const LAYERS = [
+    { title: 'Pip', mate: 'pip', purpose: 'Your development services', data: 'Pip’s database',
+        example: 'A registration in your Draft can appear in another Preview on Pip if both use the same database.' },
+    { title: 'Rook', mate: 'rook', purpose: 'Dana’s development services', data: 'Rook’s database',
+        example: 'Dana can change the form and test a registration without adding a record to Pip’s database.' },
+    { title: 'Stage', purpose: 'Shared testing', data: 'Test database',
+        example: 'The team can test registration together. Deploying the code to Production leaves these test entries here.' },
+    { title: 'Production', purpose: 'The live website', data: 'Live database',
+        example: 'Visitors register here. Releasing another version of the form does not copy registrations to development.' },
+];
 
-// The first page's picture: what you try in Mate and what your visitors use, at the same moment.
+// Working copy and public site at the same moment.
 const TWO_ANSWERS = {
     change: 8,
     title: 'West gate',
@@ -367,102 +412,47 @@ const TWO_ANSWERS = {
     visitors: { head: 'Your visitors', line: 'Production', address: PROJECT.address, shows: 'East gate', tag: 'v0.1.0' },
 };
 
-// One change's life, the picture on How Mate works: three lanes, one per question a reader
-// asks (what am I changing, what is the shared code, what do visitors use), time running down.
-// Each row says what shows in each lane; a note says what to take from it. The words on presses,
-// copies and steps are the Mate web's own: STOPS, Draft and Preview, Accept, Merge, Release,
-// Building, Passed, the release's steps Build, Deploy, Check it runs, then Live.
-const MAIN_PREVIEW = MATE + '\u2019s main preview';
-
+// Points in the same row are parallel paths or alternatives.
 const CHANGE_LIFE = {
-    lanes: {
-        work: { head: '#8', line: 'what you change' },
-        main: { head: 'main', line: 'the shared code' },
-        visitors: { head: 'Visitors', line: 'Production' },
-        work2: { head: '#9', line: 'Dana\u2019s change' },
-    },
-    // the lanes of a variant, where it has other ones than these three
-    lanesOf: { team: ['work', 'work2', 'main', 'visitors'] },
-    variants: {
-        one: [
-            { id: 'ask', work: [{ say: 'Meet at West gate' }], main: [{ commit: '#1 merged' }], visitors: [{ shows: 'East gate', tag: 'v0.1.0' }] },
-            {
-                id: 'draft',
-                work: [{ stop: 0 }, { copy: 'Draft', number: 8, shows: 'West gate' }, { loop: CARD.ask }],
-                note: { lane: 'work', text: 'A running copy in ' + MATE + '\u2019s project. Anyone with the link can open it.' },
-            },
-            {
-                id: 'accept',
-                work: [{ press: 'Accept', by: 'its author' }, { stop: 1 }, { build: ['Building', 'Passed'] }],
-                note: { lane: 'work', text: 'A trial merge with main as it is now, built the way Production builds. main itself does not change.' },
-            },
-            { id: 'preview', work: [{ copy: 'Preview', number: 8, shows: 'West gate' }], note: { lane: 'work', text: 'You try the checked version.' } },
-            { id: 'merge', work: [{ press: 'Merge', by: 'anyone allowed', to: 'main' }, { stop: 2 }], main: [{ commit: '#8 merged' }] },
-            {
-                id: 'main-preview',
-                feed: true,
-                work: [{ copy: MAIN_PREVIEW, shows: 'West gate', hint: 'Try it here, from ' + MATE + '\u2019s card' }, { closed: 'Preview #8 closes after Merge' }],
-                note: { lane: 'work', text: 'It normally updates from main after each merge. A Stage, if you have one, follows its own rule.' },
-            },
-            { id: 'wait', gap: 'You choose when' },
-            {
-                id: 'release',
-                main: [{ press: 'Release', by: 'anyone allowed', to: 'visitors' }],
-                visitors: [{ steps: { before: ['Build', 'Deploy', 'Check it runs'], still: 'East gate' } }],
-            },
-            { id: 'live', work: [{ stop: 3 }], visitors: [{ live: { step: 'Live', then: 'West gate', tag: 'v0.1.1' } }] },
-            { id: 'again', back: { problem: 'A visitor reports a problem', request: 'A new request' } },
+    one: [
+        [{ phase: 0, title: 'Draft #8', detail: 'Pip edits a branch. You try West gate in the Draft.' }],
+        [{ phase: 1, title: 'Accept → Preview #8', detail: 'Test the branch together with main. The shared code still says East gate.' }],
+        [{ phase: 2, title: 'Merge → main', detail: 'The shared code now says West gate. Visitors still see East gate.' }],
+        [{ phase: 3, title: 'Release → Production', detail: 'After deployment, visitors see West gate in v0.1.1.' }],
+    ],
+    team: [
+        [
+            { mate: 'pip', title: 'You and Pip', detail: '#8 changes the meeting point.' },
+            { mate: 'rook', title: 'Dana and Rook', detail: '#9 adds a map.' },
         ],
-    },
+        [{ phase: 2, title: 'Both changes on main', detail: 'Check the location on the page against the map pin.' }],
+        [{ phase: 3, title: 'One release · v0.1.1', detail: 'Visitors get the new location and the map.' }],
+    ],
+    crew: [
+        [{ title: 'Lead', detail: 'Plan one task to let walkers sign up for Night Walk.' }],
+        [
+            { title: 'Form builder', detail: 'Collect an email address and show a confirmation.' },
+            { title: 'API builder', detail: 'Save the address and handle duplicate sign-ups.' },
+        ],
+        [{ mate: 'pip', title: 'One Draft on Pip', detail: 'Submit the form twice. Check that the database has just one registration.' }],
+    ],
+    automation: [
+        [{ title: 'Monday schedule', detail: 'A new task appears on the Night Walk Task Board.' }],
+        [{ title: 'Automated Mate', detail: 'Open the page and check the meeting point button.' }],
+        [
+            { title: 'Button works', detail: 'Read the report on the task. No code changed.' },
+            { title: 'Button fixed', detail: 'Try the fix in a Preview. You decide whether to merge.' },
+        ],
+    ],
+    'main-moves': [
+        [{ phase: 1, title: 'Preview #8 passes', detail: 'West gate is ready for review. The map is still on a separate branch.' }],
+        [{ phase: 2, title: 'Dana merges #9', detail: 'The map is now on main. What happens to Preview #8?' }],
+        [
+            { title: 'Build once', detail: 'The Preview still has no map. Update it to try both changes.' },
+            { title: 'Follow main', detail: 'Mate rebuilds the Preview with the map. Merge waits for the build.' },
+        ],
+    ],
 };
-
-// Review and merge: Dana's #9 reaches main after #8 passed its check and before #8's Merge. What
-// happens next is the project's After Accept setting (z3 apps/web/src/zerops/follow.logic.ts).
-CHANGE_LIFE.variants['main-moves'] = [
-    ...CHANGE_LIFE.variants.one.filter((row) => ['ask', 'draft', 'accept', 'preview'].includes(row.id)),
-    { id: 'dana', main: [{ commit: '#9 merged' }], note: { lane: 'main', text: 'Dana merges #9. #8 was checked on main without it.' } },
-    {
-        id: 'after-accept',
-        fork: [
-            { head: 'Build once', tag: 'default', text: 'Nothing builds again by itself. When main changes, the passing Preview still counts for Merge.' },
-            { head: 'Follow main', text: 'The Preview builds again each time main changes. Merge waits until it passes.' },
-        ],
-    },
-    { id: 'merge', work: [{ press: 'Merge', by: 'anyone allowed', to: 'main' }, { stop: 2 }], main: [{ commit: '#8 merged' }] },
-];
-
-// Work as a team: Pip's #8 and Dana's #9 side by side, each from its own Mate's project, both merged into
-// the one main; one release takes both.
-CHANGE_LIFE.variants.team = [
-    {
-        id: 'ask',
-        work: [{ say: 'Meet at West gate' }],
-        work2: [{ say: 'Add a map', who: 'teammate' }],
-        main: [{ commit: '#1 merged' }],
-        visitors: [{ shows: 'East gate', tag: 'v0.1.0' }],
-    },
-    {
-        id: 'drafts',
-        work: [{ stop: 0 }, { copy: 'Draft', number: 8, shows: 'West gate' }],
-        work2: [{ stop: 0 }, { copy: 'Draft', number: 9, shows: 'Map' }],
-        note: { lane: 'work2', text: 'Each Draft runs in its own Mate\u2019s project: #8 in Pip\u2019s, #9 in Rook\u2019s.' },
-    },
-    { id: 'accept', work: [{ stop: 1 }, { build: ['Building', 'Passed'] }], work2: [{ stop: 1 }, { build: ['Building', 'Passed'] }] },
-    { id: 'merge-9', work2: [{ press: 'Merge', by: 'Dana', to: 'main' }, { stop: 2 }], main: [{ commit: '#9 merged' }] },
-    {
-        id: 'merge-8',
-        work: [{ press: 'Merge', by: 'you', to: 'main' }, { stop: 2 }],
-        main: [{ commit: '#8 merged' }],
-        note: { lane: 'main', text: 'Both meet in the one shared code.' },
-    },
-    { id: 'wait', gap: 'Someone allowed chooses when' },
-    {
-        id: 'release',
-        main: [{ press: 'Release', by: 'anyone allowed', goes: 'What goes out: #8, #9', to: 'visitors' }],
-        visitors: [{ steps: { before: ['Build', 'Deploy', 'Check it runs'], still: 'East gate' } }],
-    },
-    { id: 'live', work: [{ stop: 3 }], work2: [{ stop: 3 }], visitors: [{ live: { step: 'Live', then: 'West gate', tag: 'v0.1.1' } }] },
-];
 
 // The release that took a change live, by the change's number.
 const releaseOf = (number) => Object.values(RELEASES).find((release) => release.carries.includes(number));
@@ -471,7 +461,7 @@ const releaseOf = (number) => Object.values(RELEASES).find((release) => release.
 const titleOf = (number) => (CHANGES[number] ? CHANGES[number].title : CARD.title);
 
 module.exports = {
-    MATE, STOPS, PEOPLE, MATES, PROJECT, CHANGES, RELEASES, WORDS,
+    MATE, STOPS, PEOPLE, MATES, PROJECT, CHANGES, RELEASES, WORDS, TOUR,
     TASKS, RELEASE, CARD, titleOf, releaseOf,
     PRODUCTION, VAULT_ASK, NEW_PROJECT, CONTEXT, WAKE, ACCESS, MERGING, CHANGE_LIFE, TWO_ANSWERS, MAIN_PREVIEW_POP, PLACES_NOW, SHARED_PREVIEW, PUT_LIVE, RELEASE_RESULT, ROLLBACK, SIDE_BROWSER, LAYERS, ORIENTATION,
 };

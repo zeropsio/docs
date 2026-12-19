@@ -636,3 +636,27 @@ test('convertUnorderedListToMarkdown: renders the data items, nested arrays as o
     assert.equal(C.convertUnorderedListToMarkdown('<UnorderedList data={data.java.base} />', getData).trim(), '- java@21, java@latest\n- java@17');
     assert.equal(C.convertUnorderedListToMarkdown('<UnorderedList data={data.java.readable}/>', getData).trim(), '- 21\n- 17');
 });
+
+test('Mate walkthrough keeps the public site unchanged until Release', () => {
+    const out = C.convertMateKitToMarkdown('<ChangeTour />');
+    const rows = out.split('\n').filter((line) => /^\| (Draft|Preview|Merged|Live) /.test(line));
+    assert.equal(rows.length, 4);
+    assert.match(rows[1], /Preview #8 · West gate \| East gate \| East gate/);
+    assert.match(rows[2], /Stage · West gate \| West gate \| East gate/);
+    assert.match(rows[3], /Stage · West gate \| West gate \| West gate/);
+    assert.match(out, /\*\*Accept\*\*[\s\S]*\*\*Merge\*\*[\s\S]*\*\*Release\*\*/);
+});
+
+test('Mate infrastructure includes the data boundary of all four environments', () => {
+    const out = C.convertMateKitToMarkdown('<Layers />');
+    for (const text of ['Pip’s database', 'Rook’s database', 'Test database', 'Live database']) {
+        assert.ok(out.includes(text), text);
+    }
+});
+
+test('Mate diagrams preserve parallel work and the two Preview policies', () => {
+    const team = C.convertMateKitToMarkdown('<ChangeLife variant="team" />');
+    assert.match(team, /You and Pip.*Dana and Rook.*\n2\. .*Both changes on main/);
+    const review = C.convertMateKitToMarkdown('<ChangeLife variant="main-moves" />');
+    assert.match(review, /Build once.*Follow main/);
+});

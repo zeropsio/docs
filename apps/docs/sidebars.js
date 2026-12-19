@@ -2539,9 +2539,9 @@ module.exports = {
       collapsible: false,
       customProps: { sidebar_is_group_headline: true },
       items: [
+        { type: 'doc', id: 'mate/first-project', label: 'Quickstart' },
+        { type: 'doc', id: 'mate/existing-project', label: 'Start from existing code' },
         { type: 'doc', id: 'mate/workspace', label: 'The workspace' },
-        { type: 'doc', id: 'mate/how-it-works', label: 'How changes reach users' },
-        { type: 'doc', id: 'mate/first-project', label: 'Build your first app' },
       ],
     },
     {
@@ -2550,9 +2550,21 @@ module.exports = {
       collapsible: false,
       customProps: { sidebar_is_group_headline: true },
       items: [
+        { type: 'doc', id: 'mate/how-it-works', label: 'From Draft to Production' },
         { type: 'doc', id: 'mate/working-with-your-mate', label: 'Work with your Mate' },
         { type: 'doc', id: 'mate/review-changes', label: 'Review and merge' },
+        { type: 'doc', id: 'mate/git', label: 'Git and GitHub' },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Teams and automation',
+      collapsible: false,
+      customProps: { sidebar_is_group_headline: true },
+      items: [
         { type: 'doc', id: 'mate/team', label: 'Teams and permissions' },
+        { type: 'doc', id: 'mate/crews', label: 'Agent crews' },
+        { type: 'doc', id: 'mate/automated-mates', label: 'Automated Mates' },
       ],
     },
     {
@@ -2573,7 +2585,8 @@ module.exports = {
       collapsible: false,
       customProps: { sidebar_is_group_headline: true },
       items: [
-        { type: 'doc', id: 'mate/under-the-hood', label: 'Architecture, Git and ZCP' },
+        { type: 'doc', id: 'mate/under-the-hood', label: 'Cloud infrastructure' },
+        { type: 'doc', id: 'mate/usage', label: 'Usage and limits' },
         { type: 'doc', id: 'mate/troubleshooting', label: 'Troubleshooting' },
       ],
     },

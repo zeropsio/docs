@@ -1,59 +1,68 @@
-import React from 'react';
-import styles from './figures.module.css';
+import React, { useState } from 'react';
 import { Face } from './parts';
+import styles from './figures.module.css';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { LAYERS, MATES } = require('./fixture.cjs');
+const { LAYERS, MATES, PROJECT } = require('./fixture.cjs');
 
-type Band = { head: string; line: string };
-type Target = { name: string; optional?: string; writes: string[]; reads?: string };
+type Environment = {
+  title: string;
+  mate?: 'pip' | 'rook';
+  purpose: string;
+  data: string;
+  example: string;
+};
 
-/**
- * What runs behind one project, top to bottom: you and your team, Mate's screens, then Pip's
- * computer with ZCP beside Mate's shared service, then the Zerops projects. Each Zerops project
- * says who writes to it and who only reads it. Its text twin is convertLayersToMarkdown.
- */
 export default function Layers() {
-  const l = LAYERS;
+  const [selected, setSelected] = useState(0);
+  const target: Environment = LAYERS[selected];
   return (
     <div className={styles.layers}>
-      {l.bands.map((band: Band) => (
-        <div className={styles.band} key={band.head}>
-          <span className={styles.bandHead}>{band.head}</span>
-          <span className={styles.muted}>{band.line}</span>
-        </div>
-      ))}
-      <div className={styles.split}>
-        <div className={styles.band}>
-          <span className={styles.bandHead}>
-            <Face shape={MATES.pip.shape} size={14} tint={MATES.pip.tint} />
-            {l.mate.head}
-          </span>
-          <span className={styles.muted}>{l.mate.line}</span>
-        </div>
-        <div className={styles.band}>
-          <span className={styles.bandHead}>{l.service.head}</span>
-          <span className={styles.muted}>{l.service.line}</span>
-        </div>
-      </div>
-      <div className={`${styles.band} ${styles.zerops}`}>
-        <span className={styles.bandHead}>{l.zerops}</span>
-        <div className={styles.targets}>
-          {l.targets.map((target: Target) => (
-            <div className={styles.target} key={target.name}>
-              <span className={styles.bandHead}>
-                {target.name}
-                {target.optional ? <span className={styles.forkTag}>({target.optional})</span> : null}
+      <strong>{PROJECT.name} · Shared Git repositories</strong>
+      <div
+        className={styles.environments}
+        role="group"
+        aria-label="Select a Zerops project"
+      >
+        {LAYERS.map(
+          ({ title, purpose, mate, data }: Environment, i: number) => (
+            <button
+              type="button"
+              aria-pressed={i === selected}
+              key={title}
+              onClick={() => setSelected(i)}
+            >
+              <strong>
+                {mate ? (
+                  <Face
+                    tint={MATES[mate].tint}
+                    shape={MATES[mate].shape}
+                    size={18}
+                  />
+                ) : null}
+                {title}
+              </strong>
+              <span>{purpose}</span>
+              <span className={styles.database}>
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  aria-hidden="true"
+                >
+                  <ellipse cx="10" cy="5" rx="7" ry="3" />
+                  <path d="M3 5v10a7 3 0 0 0 14 0V5M3 10a7 3 0 0 0 14 0" />
+                </svg>
+                {data}
               </span>
-              {target.writes.map((who) => (
-                <span className={styles.writes} key={who}>
-                  {'\u2193 '}
-                  {who}
-                </span>
-              ))}
-              {target.reads ? <span className={styles.reads}>{target.reads}</span> : null}
-            </div>
-          ))}
-        </div>
+            </button>
+          )
+        )}
+      </div>
+      <div className={styles.answer} aria-live="polite" aria-atomic="true">
+        <strong>{target.title}</strong> · {target.example}
       </div>
     </div>
   );
