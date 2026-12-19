@@ -1003,22 +1003,13 @@ function convertVaultAskToMarkdown(content) {
         : '*' + MATE + '\u2019s card **' + v.title + '**: "' + v.why + '" A hidden field, "' + v.note + '", and the confirmation button **' + v.save + '**.*');
 }
 
-// The interactive example is also a complete walk when read without JavaScript.
+// Keep the full film readable without the player.
 function convertChangeTourToMarkdown(content) {
     if (!/<ChangeTour\b/.test(content)) return content;
-    const { TOUR, PROJECT, CHANGES, MATE } = mateContent();
-    return replaceMateTag(content, 'ChangeTour', () => [
-        '**' + PROJECT.name + ' · #' + TOUR.number + '**',
-        '',
-        '> You to ' + MATE + ': ' + TOUR.request,
-        '',
-        '| Step | Working copy | Main branch | Visitors |',
-        '| --- | --- | --- | --- |',
-        ...TOUR.steps.map((step) => '| ' + step.label + ' | ' + step.copy + ' · ' + CHANGES[TOUR.number].shows +
-            ' | ' + step.main + ' | ' + step.release.shows + ' (' + step.release.tag + ') |'),
-        '',
-        ...TOUR.steps.slice(0, -1).map((step) => '- **' + step.action + '** — ' + step.effect),
-    ].join('\n'));
+    const { TOUR } = mateContent();
+    return replaceMateTag(content, 'ChangeTour', () => TOUR.map((scene, i) =>
+        (i + 1) + '. **' + scene.title + '.** ' + (scene.request ? '“' + scene.request + '” ' : '') +
+        scene.caption).join('\n'));
 }
 
 // <Orientation /> -> where things are on Mate's screen, in one paragraph.
@@ -1050,7 +1041,9 @@ function convertLayersToMarkdown(content) {
     if (!/<Layers\b/.test(content)) return content;
     const { LAYERS, PROJECT } = mateContent();
     return replaceMateTag(content, 'Layers', () => [
-        '**' + PROJECT.name + ' · Shared Git repositories**',
+        '**' + PROJECT.name + ' · Booking demo**',
+        '',
+        'All four databases start with 0 bookings. Reserve one spot on Pip. Its count becomes 1 while Rook, Stage and Production stay at 0.',
         '',
         ...LAYERS.map((place) => '- **' + place.title + '** (' + place.purpose + ') — ' + place.data + '. ' + place.example),
     ].join('\n'));
@@ -1162,10 +1155,10 @@ function convertTwoAnswersToMarkdown(content) {
     if (!/<TwoAnswers\b/.test(content)) return content;
     const { TWO_ANSWERS: t } = mateContent();
     return replaceMateTag(content, 'TwoAnswers', () => [
-        '*Two windows at the same moment.*',
+        '*One project, two meeting points at the same time.*',
         '',
-        '- **' + t.mate.head + '** (' + t.mate.line + '): **' + t.mate.address + '** shows ' + t.mate.shows + '.',
-        '- **' + t.visitors.head + '** (' + t.visitors.line + ', ' + t.visitors.tag + '): **' + t.visitors.address + '** shows ' + t.visitors.shows + '.',
+        '- **' + t.mate.head + '** · ' + t.mate.line + ' shows **' + t.mate.shows + '** (new location).',
+        '- **' + t.visitors.head + '** · ' + t.visitors.line + ' ' + t.visitors.tag + ' still shows **' + t.visitors.shows + '**.',
     ].join('\n'));
 }
 
@@ -1197,10 +1190,10 @@ function convertPlacesNowToMarkdown(content) {
 function convertSharedPreviewToMarkdown(content) {
     if (!/<SharedPreview\b/.test(content)) return content;
     const { SHARED_PREVIEW: s } = mateContent();
-    const list = (parts) => parts.map((part) => part.name + ' (' + part.line + ')').join(', ');
     return replaceMateTag(content, 'SharedPreview', () => [
-        '- **' + s.mate.head + '**: ' + list(s.mate.previews) + ' both call ' + list(s.mate.main) + '.',
-        '- **' + s.production.head + '**, a project of its own: ' + list(s.production.parts) + ' call ' + list(s.production.data) + '. The Previews in this example use separate test data.',
+        '- **' + s.mate.head + '** · Both websites (' + s.mate.previews.map((p) => p.line).join(' and ') +
+        ') call the API in the main preview. The shared test database holds 1 booking. Both show **11 spots left**.',
+        '- **' + s.production.head + '** · The live website calls its own API. The live database holds 0 bookings. Visitors see **12 spots left**.',
     ].join('\n'));
 }
 

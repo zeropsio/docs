@@ -329,54 +329,57 @@ const SIDE_BROWSER = {
     versions: 'The switch lists every copy you can open here, such as Draft #8 and, after Accept, Preview #8.',
 };
 
-// A simplified walk through #8. In this example the Stage follows main automatically.
-// Both the in-page walkthrough and its Markdown version read these snapshots.
-const TOUR = {
-    request: 'Move the meeting point from East gate to West gate.',
-    number: 8,
-    steps: [
-        {
-            label: 'Draft',
-            main: CHANGES[1].shows,
-            heading: 'Try the change',
-            message: 'I changed the meeting point in Draft #8. Try the page and tell me if you want to adjust it.',
-            copy: 'Draft #8',
-            action: 'Accept',
-            effect: 'Build a Preview with the project’s shared code.',
-            release: RELEASES['v0.1.0'],
-        },
-        {
-            label: 'Preview',
-            main: CHANGES[1].shows,
-            heading: 'Review the result',
-            message: 'The build passed. Check the meeting point in the Preview before merging the change.',
-            copy: 'Preview #8',
-            action: 'Merge',
-            effect: 'Add change #8 to main, the shared Git branch.',
-            release: RELEASES['v0.1.0'],
-        },
-        {
-            label: 'Merged',
-            main: CHANGES[8].shows,
-            heading: 'Check the release',
-            message: 'The new location is now on main. Our shared test site, Stage, has updated. Visitors still see East gate.',
-            copy: 'Stage',
-            action: 'Release',
-            effect: 'Deploy the merged changes to Production.',
-            release: RELEASES['v0.1.0'],
-        },
-        {
-            label: 'Live',
-            main: CHANGES[8].shows,
-            heading: 'Verify the live site',
-            message: 'The release is live. Visitors now see West gate. You can keep working on the next change.',
-            copy: 'Stage',
-            action: 'Replay',
-            effect: 'Return to the first step of this example.',
-            release: RELEASES['v0.1.1'],
-        },
-    ],
-};
+// One clock for the film, chapter menu, transcript and Markdown export.
+// Durations are seconds of screen time, not deployment estimates.
+const TOUR = [
+    {
+        id: 'start', duration: 8, title: 'Start a project',
+        caption: 'Name the app Night Walk. Pip, your AI developer, gets a cloud computer in a separate Zerops project you control.',
+    },
+    {
+        id: 'site', duration: 8, title: 'Ask for a working page',
+        request: 'Build a site for Night Walk. We meet at East gate.',
+        caption: 'Pip writes the code, sets up a web service and runs a working copy called a Draft.',
+    },
+    {
+        id: 'signup', duration: 9, title: 'Add reservations',
+        request: 'Let 12 walkers reserve spots. Save bookings in PostgreSQL.',
+        caption: 'Pip adds a database, connects the form to it and updates the Draft. The page now has 12 bookable spots.',
+    },
+    {
+        id: 'inspect', duration: 9, title: 'Open your cloud services',
+        caption: 'Select web in Pip’s Services to inspect the running server in Zerops. With Full access you can also open a terminal on Pip’s computer.',
+    },
+    {
+        id: 'accept', duration: 9, title: 'Check the code before merging',
+        caption: 'Choose Accept. Mate builds the saved version of your code, called a commit, together with the shared branch, main. Then you can try the Preview.',
+    },
+    {
+        id: 'booking', duration: 10, title: 'See where the booking goes',
+        caption: 'Book one test spot in the Preview. Open Data to see the saved row in the development database. Reload the page. Eleven spots remain.',
+    },
+    {
+        id: 'merge', duration: 7, title: 'Merge the reviewed change',
+        caption: 'Merge adds the reviewed code to main in your private Git repository. The app is ready to release.',
+    },
+    {
+        id: 'deploy', duration: 10, title: 'Publish the first version',
+        caption: 'Choose Put it live. Zerops creates a separate Production project with its own database. All 12 spots are available.',
+    },
+    {
+        id: 'visitor', duration: 8, title: 'Stop development for the night',
+        caption: 'Stop Pip to pause development. Production keeps running. A visitor books a spot, leaving 11 available.',
+    },
+    {
+        id: 'change', duration: 11, title: 'Update the app while it’s live',
+        request: 'Move the meeting point to West gate.',
+        caption: 'Start Pip again. Try the new location, check the Preview and merge. Visitors still see East gate.',
+    },
+    {
+        id: 'release', duration: 10, title: 'Release the update',
+        caption: 'Release v0.1.1 and check the public site. Visitors now see West gate. The original booking is still there.',
+    },
+];
 
 // Where things are on Mate's screen (Build your first app): the conversation with your message, #1's card
 // and its service, the message box, and the side browser beside it (z3 MateBrowser.tsx, Composer).
@@ -408,7 +411,7 @@ const LAYERS = [
 const TWO_ANSWERS = {
     change: 8,
     title: 'West gate',
-    mate: { head: 'You, in Mate', line: MATE + '\u2019s Draft of change #8', address: 'Draft #8 \u00b7 web', shows: 'West gate' },
+    mate: { head: 'You in Mate', line: 'Draft #8', address: 'Draft #8 \u00b7 web', shows: 'West gate' },
     visitors: { head: 'Your visitors', line: 'Production', address: PROJECT.address, shows: 'East gate', tag: 'v0.1.0' },
 };
 
@@ -438,10 +441,10 @@ const CHANGE_LIFE = {
     ],
     automation: [
         [{ title: 'Monday schedule', detail: 'A new task appears on the Night Walk Task Board.' }],
-        [{ title: 'Automated Mate', detail: 'Open the page and check the meeting point button.' }],
+        [{ title: 'Automated Mate', detail: 'Check the Production page and report what the button shows.' }],
         [
             { title: 'Button works', detail: 'Read the report on the task. No code changed.' },
-            { title: 'Button fixed', detail: 'Try the fix in a Preview. You decide whether to merge.' },
+            { title: 'Button broken', detail: 'Read the report and file a separate task for the fix.' },
         ],
     ],
     'main-moves': [
