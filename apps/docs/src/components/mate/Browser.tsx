@@ -1,20 +1,55 @@
 import React from 'react';
 import styles from './figures.module.css';
+import { Chevron, Icon } from './parts';
 
 /**
- * A plain browser window at the docs scale: its address, then the Night Walk page with its one
- * button and what the button reveals there. `tag` names the version a copy runs, where it matters.
+ * A browser window at the docs scale: its address, then the Night Walk page with its one button and
+ * what the button reveals there. `tag` names the version a copy runs, where it matters. `version`
+ * draws Mate's side browser instead: its version switch, reload and Open in new tab in place of the
+ * address. Its text twin is the picture's own (TwoAnswers, SideBrowser).
  */
-export default function Browser({ address, shows, tag, button = 'Show meeting point' }: { address: string; shows: string; tag?: string; button?: string }) {
+export default function Browser({
+  address,
+  shows,
+  tag,
+  version,
+  button = 'Show meeting point',
+}: {
+  address?: string;
+  shows: string;
+  tag?: string;
+  version?: string;
+  button?: string;
+}) {
   return (
     <div className={styles.browser}>
       <div className={styles.browserBar}>
-        <span aria-hidden="true" className={styles.dots}>
-          <i />
-          <i />
-          <i />
-        </span>
-        <span className={styles.address}>{address}</span>
+        {version ? (
+          <>
+            <span className={styles.switch}>
+              {version}
+              <Chevron />
+            </span>
+            <span className={styles.spring} />
+            <span aria-label="Reload" className={styles.barIcon}>
+              <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" strokeLinecap="round" strokeWidth={2} viewBox="0 0 24 24" width="12">
+                <path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5" />
+              </svg>
+            </span>
+            <span aria-label="Open in new tab" className={styles.barIcon}>
+              <Icon name="open" size={13} />
+            </span>
+          </>
+        ) : (
+          <>
+            <span aria-hidden="true" className={styles.dots}>
+              <i />
+              <i />
+              <i />
+            </span>
+            <span className={styles.address}>{address}</span>
+          </>
+        )}
         {tag ? <code className={styles.tag}>{tag}</code> : null}
       </div>
       <div className={styles.page}>

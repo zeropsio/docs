@@ -1145,6 +1145,14 @@ function convertVaultAskToMarkdown(content) {
         : '*' + MATE + '\u2019s card **' + v.title + '**: "' + v.why + '" A hidden field, "' + v.note + '", and one red press, **' + v.save + '**.*');
 }
 
+// <SideBrowser /> -> the side browser's bar and page in one paragraph.
+function convertSideBrowserToMarkdown(content) {
+    if (!/<SideBrowser\b/.test(content)) return content;
+    const { SIDE_BROWSER: s } = mateContent();
+    return replaceMateTag(content, 'SideBrowser', () => '*Mate\u2019s side browser: its version switch reads **' + s.version +
+        '**, then Reload and **Open in new tab**. The page shows ' + s.shows + '. ' + s.versions + '*');
+}
+
 // <ReleaseResult /> -> each service's steps and the way out.
 function convertReleaseResultToMarkdown(content) {
     if (!/<ReleaseResult\b/.test(content)) return content;
@@ -1358,6 +1366,7 @@ function convertMateKitToMarkdown(content) {
     out = convertServiceWakeToMarkdown(out);
     out = convertVaultAskToMarkdown(out);
     out = convertReleaseResultToMarkdown(out);
+    out = convertSideBrowserToMarkdown(out);
     out = convertRollbackSheetToMarkdown(out);
     out = convertProductionPageToMarkdown(out);
     out = convertNewProjectFormToMarkdown(out);

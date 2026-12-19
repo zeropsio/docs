@@ -2935,6 +2935,421 @@ module.exports = {
     },
     {
       type: 'category',
+      label: 'Start here',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'mate/how-it-works',
+          label: 'How Mate works',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Build and review',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'mate/first-project',
+          label: 'Build your first app',
+        },
+        {
+          type: 'doc',
+          id: 'mate/working-with-your-mate',
+          label: 'Work with your Mate',
+        },
+        {
+          type: 'doc',
+          id: 'mate/review-changes',
+          label: 'Review and merge changes',
+        },
+        {
+          type: 'doc',
+          id: 'mate/which-address',
+          label: 'Places and addresses',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Release and run',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'mate/release',
+          label: 'Release to Production',
+        },
+        {
+          type: 'doc',
+          id: 'mate/change-a-live-app',
+          label: 'Change a live app',
+        },
+        {
+          type: 'doc',
+          id: 'mate/running-your-app',
+          label: 'Run and recover your app',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'People and depth',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'mate/team',
+          label: 'Work as a team',
+        },
+        {
+          type: 'doc',
+          id: 'mate/troubleshooting',
+          label: 'Troubleshooting',
+        },
+      ],
+    },
+  ],
+  zbox: [
+    {
+      type: 'ref',
+      id: 'homepage',
+      label: 'Back to home',
+      customProps: {
+        sidebar_is_back_link: true,
+        sidebar_icon: 'back-arrow',
+      },
+    },
+    {
+      type: 'doc',
+      id: 'zbox/overview',
+      label: 'Zerops Box',
+      customProps: {
+        sidebar_is_title: true,
+        sidebar_icon: 'zerops-box',
+      },
+    },
+    {
+      type: 'category',
+      label: 'Start here',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'mate/how-it-works',
+          label: 'How Mate works',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Build and review',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'mate/first-project',
+          label: 'Build your first app',
+        },
+        {
+          type: 'doc',
+          id: 'mate/review-changes',
+          label: 'Review and merge changes',
+        },
+        {
+          type: 'doc',
+          id: 'mate/which-address',
+          label: 'Places and addresses',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Release and run',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'mate/release',
+          label: 'Release to Production',
+        },
+        {
+          type: 'doc',
+          id: 'mate/change-a-live-app',
+          label: 'Change a live app',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'People and depth',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'mate/team',
+          label: 'Work as a team',
+        },
+        {
+          type: 'doc',
+          id: 'mate/troubleshooting',
+          label: 'Troubleshooting',
+        },
+      ],
+    },
+  ],
+  zbox: [
+    {
+      type: 'ref',
+      id: 'homepage',
+      label: 'Back to home',
+      customProps: {
+        sidebar_is_back_link: true,
+        sidebar_icon: 'back-arrow',
+      },
+    },
+    {
+      type: 'doc',
+      id: 'zbox/overview',
+      label: 'Zerops Box',
+      customProps: {
+        sidebar_is_title: true,
+        sidebar_icon: 'zerops-box',
+      },
+    },
+    {
+      type: 'category',
+      label: 'Start here',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'mate/how-it-works',
+          label: 'How Mate works',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Build and review',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'mate/first-project',
+          label: 'Build your first app',
+        },
+        {
+          type: 'doc',
+          id: 'mate/review-changes',
+          label: 'Review and merge changes',
+        },
+        {
+          type: 'doc',
+          id: 'mate/which-address',
+          label: 'Places and addresses',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Release and run',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'mate/release',
+          label: 'Release to Production',
+        },
+        {
+          type: 'doc',
+          id: 'mate/change-a-live-app',
+          label: 'Change a live app',
+        },
+        {
+          type: 'doc',
+          id: 'mate/running-your-app',
+          label: 'Run and recover your app',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'People and depth',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'mate/team',
+          label: 'Work as a team',
+        },
+        {
+          type: 'doc',
+          id: 'mate/troubleshooting',
+          label: 'Troubleshooting',
+        },
+      ],
+    },
+  ],
+  zbox: [
+    {
+      type: 'ref',
+      id: 'homepage',
+      label: 'Back to home',
+      customProps: {
+        sidebar_is_back_link: true,
+        sidebar_icon: 'back-arrow',
+      },
+    },
+    {
+      type: 'doc',
+      id: 'zbox/overview',
+      label: 'Zerops Box',
+      customProps: {
+        sidebar_is_title: true,
+        sidebar_icon: 'zerops-box',
+      },
+    },
+    {
+      type: 'category',
+      label: 'Start here',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'mate/how-it-works',
+          label: 'How Mate works',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Build and review',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'mate/first-project',
+          label: 'Build your first app',
+        },
+        {
+          type: 'doc',
+          id: 'mate/review-changes',
+          label: 'Review and merge changes',
+        },
+        {
+          type: 'doc',
+          id: 'mate/which-address',
+          label: 'Places and addresses',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Release and run',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'mate/release',
+          label: 'Release to Production',
+        },
+        {
+          type: 'doc',
+          id: 'mate/change-a-live-app',
+          label: 'Change a live app',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'People and depth',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'mate/team',
+          label: 'Work as a team',
+        },
+        {
+          type: 'doc',
+          id: 'mate/troubleshooting',
+          label: 'Troubleshooting',
+        },
+      ],
+    },
+  ],
+  zbox: [
+    {
+      type: 'ref',
+      id: 'homepage',
+      label: 'Back to home',
+      customProps: {
+        sidebar_is_back_link: true,
+        sidebar_icon: 'back-arrow',
+      },
+    },
+    {
+      type: 'doc',
+      id: 'zbox/overview',
+      label: 'Zerops Box',
+      customProps: {
+        sidebar_is_title: true,
+        sidebar_icon: 'zerops-box',
+      },
+    },
+    {
+      type: 'category',
       label: 'Get started',
       collapsible: false,
       customProps: {

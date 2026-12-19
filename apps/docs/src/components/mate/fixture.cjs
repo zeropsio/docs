@@ -398,6 +398,14 @@ const SHARED_PREVIEW = {
     calls: '\u2193 calls',
 };
 
+// Mate's side browser (z3 components/zerops/mateBrowser/MateBrowser.tsx; a version's name is its
+// tab's, as appAddresses.ts siteTab names it: Draft #8, Preview #8).
+const SIDE_BROWSER = {
+    version: 'Draft #8',
+    shows: 'West gate',
+    versions: 'The switch lists every copy you can open here, such as Draft #8 and, after Accept, Preview #8.',
+};
+
 // The first page's picture: what you try in Mate and what your visitors use, at the same moment.
 const TWO_ANSWERS = {
     change: 8,
@@ -483,5 +491,5 @@ const titleOf = (number) => (CHANGES[number] ? CHANGES[number].title : CARD.titl
 module.exports = {
     MATE, STOPS, PEOPLE, MATES, CREW, PROJECT, CHANGES, RELEASES, MOMENTS, WORDS,
     THREADS, MENU, TASKS, RELEASE, PLACES, FRAME, CARD, titleOf, releaseOf,
-    PRODUCTION, VAULT_ASK, NEW_PROJECT, CONTEXT, WAKE, ACCESS, MERGING, CHANGE_LIFE, TWO_ANSWERS, MAIN_PREVIEW_POP, PLACES_NOW, SHARED_PREVIEW, PUT_LIVE, RELEASE_RESULT, ROLLBACK,
+    PRODUCTION, VAULT_ASK, NEW_PROJECT, CONTEXT, WAKE, ACCESS, MERGING, CHANGE_LIFE, TWO_ANSWERS, MAIN_PREVIEW_POP, PLACES_NOW, SHARED_PREVIEW, PUT_LIVE, RELEASE_RESULT, ROLLBACK, SIDE_BROWSER,
 };
