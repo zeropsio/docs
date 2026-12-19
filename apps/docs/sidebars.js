@@ -2546,6 +2546,36 @@ module.exports = {
           id: 'mate/first-project',
           label: 'Your first project',
         },
+        {
+          type: 'doc',
+          id: 'mate/which-address',
+          label: 'Which address to open',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Work on your app',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'mate/review-changes',
+          label: 'Review and merge changes',
+        },
+        {
+          type: 'doc',
+          id: 'mate/release',
+          label: 'Release to Production',
+        },
+        {
+          type: 'doc',
+          id: 'mate/troubleshooting',
+          label: 'Troubleshooting',
+        },
       ],
     },
   ],
