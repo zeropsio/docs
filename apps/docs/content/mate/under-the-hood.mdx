@@ -1,0 +1,51 @@
+---
+title: 'Under the hood: Mate, ZCP and Zerops'
+description: What actually runs behind a Zerops Mate project. Zerops runs the projects, ZCP gives each Mate full control of its own project, and Mate's shared service keeps the code, the changes, the rights and the releases and alone deploys to Stage and Production.
+---
+
+import Figure from '@site/src/components/mate/Figure';
+import Layers from '@site/src/components/mate/Layers';
+
+Mate is built from parts you can also use on their own. Zerops runs the projects and services. [ZCP](/zcp/overview) gives a coding agent full control of one Zerops project; a Mate is that agent with a computer, a conversation and a Zerops project of its own. Mate's shared service keeps each project's code, its changes, who may do what and its releases, and it is the only part that deploys to Stage and Production.
+
+<Figure caption="Pip has full control only of its own project. Stage and Production change through Mate's shared service, on a person's press, or through a Vault value a person saves.">
+  <Layers />
+</Figure>
+
+## Can an agent break my production? {#production}
+
+Not by deploying to it. Your Mate's reach is:
+
+- **Its own Zerops project, in full.** It creates services and databases, runs your app, opens a browser, breaks and repairs. That is why it asks no permission there: what it can break is its own project.
+- **Stage and Production, read only**, with its owner's access. It reads their state and logs to find a cause, and never deploys there.
+- **Secrets only through a person.** A value only you have reaches Production when you save it on a Vault card. That save is written at once, with your access, and restarts the services that read the value.
+
+Code reaches Production only in a release a person slides, and Mate's shared service is what deploys it.
+
+## What happens when I press Accept? {#accept-traced}
+
+Follow one press, Accept on #8:
+
+1. The card sends your Accept to Mate's shared service, which records exactly which version you accepted.
+2. It asks Pip to build that version onto main in Pip's project, the way Production builds: a Preview service for each part the change touches, and for each part that calls one of them.
+3. Every other part the Preview calls is Pip's main preview of that part, already running in the same project. No Preview reaches another change's Preview, and nothing reaches Production.
+4. Pip's project reports the build. Mate's shared service records the pass, and the card shows **In review** with the Preview to open.
+
+If the build fails, Pip repairs it and Accept runs again for you, up to the third failure in a row.
+
+## Why do I see several Zerops projects? {#projects}
+
+One project in Mate is several Zerops projects in your organization: one for each Mate, a Stage if you added one, and Production. **Open in Platform**, the Zerops app, shows each of them, and each is billed like any other Zerops project. Your Zerops role on each one decides what you may do there in Mate.
+
+## Where does my code live? {#code}
+
+- **main is kept by Mate's shared service.** Your Mate works on its own copy and hands each version over; Merge is what moves main.
+- **On a project mirrored to GitHub**, a passing Accept opens a pull request for each mirrored repository the change touches. Merges land on GitHub squashed by default; a person's own branch merges with a merge commit where the repository allows one. Your Mate itself never pushes to GitHub.
+- **A production that is a Git repository** gets each release as a push. There, **Live** means the push succeeded; what visitors see depends on what deploys from that repository. Such a production cannot be rolled back from Mate.
+
+## How do I map this onto Git and CI? {#git-map}
+
+- A **Draft** is a working branch your Mate edits and runs.
+- **Accept** is CI on one exact commit: a build onto main, the way Production builds, with a running Preview.
+- **Merge** is the merge into main. By default it needs no new build, even if main moved since the pass; the project's **After Accept** setting can make it wait for one ([when main moves](/mate/review-changes#main-moves)).
+- A **release** is the deploy: a numbered version, service by service, with a roll back to an earlier one.

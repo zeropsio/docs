@@ -406,6 +406,22 @@ const SIDE_BROWSER = {
     versions: 'The switch lists every copy you can open here, such as Draft #8 and, after Accept, Preview #8.',
 };
 
+// What runs behind one project (Under the hood): the layers, and who writes to each Zerops project.
+const LAYERS = {
+    bands: [
+        { head: 'You and your team', line: 'Signed in with your Zerops accounts' },
+        { head: 'Mate', line: 'Conversations, the Board, reviews and releases, in your browser' },
+    ],
+    mate: { head: MATE + '\u2019s computer', line: 'An AI agent with ZCP, a browser and full control of its own project' },
+    service: { head: 'Mate\u2019s shared service', line: 'The code and main, the numbered changes, who may do what, every release' },
+    zerops: 'Zerops, in your organization',
+    targets: [
+        { name: MATE + '\u2019s project', writes: [MATE + ' builds and runs Drafts, Previews and its main preview'] },
+        { name: 'Stage', optional: 'optional', writes: ['Mate\u2019s shared service deploys main'], reads: MATE + ' reads' },
+        { name: 'Production', writes: ['Mate\u2019s shared service deploys, on a person\u2019s release', 'A person\u2019s Vault save, written at once'], reads: MATE + ' reads' },
+    ],
+};
+
 // The first page's picture: what you try in Mate and what your visitors use, at the same moment.
 const TWO_ANSWERS = {
     change: 8,
@@ -527,5 +543,5 @@ const titleOf = (number) => (CHANGES[number] ? CHANGES[number].title : CARD.titl
 module.exports = {
     MATE, STOPS, PEOPLE, MATES, CREW, PROJECT, CHANGES, RELEASES, MOMENTS, WORDS,
     THREADS, MENU, TASKS, RELEASE, PLACES, FRAME, CARD, titleOf, releaseOf,
-    PRODUCTION, VAULT_ASK, NEW_PROJECT, CONTEXT, WAKE, ACCESS, MERGING, CHANGE_LIFE, TWO_ANSWERS, MAIN_PREVIEW_POP, PLACES_NOW, SHARED_PREVIEW, PUT_LIVE, RELEASE_RESULT, ROLLBACK, SIDE_BROWSER,
+    PRODUCTION, VAULT_ASK, NEW_PROJECT, CONTEXT, WAKE, ACCESS, MERGING, CHANGE_LIFE, TWO_ANSWERS, MAIN_PREVIEW_POP, PLACES_NOW, SHARED_PREVIEW, PUT_LIVE, RELEASE_RESULT, ROLLBACK, SIDE_BROWSER, LAYERS,
 };
