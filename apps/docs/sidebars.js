@@ -2535,17 +2535,12 @@ module.exports = {
     },
     {
       type: 'category',
-      label: 'Get started',
+      label: 'Start here',
       collapsible: false,
       customProps: {
         sidebar_is_group_headline: true,
       },
       items: [
-        {
-          type: 'doc',
-          id: 'mate/first-project',
-          label: 'Your first project',
-        },
         {
           type: 'doc',
           id: 'mate/how-it-works',
@@ -2555,12 +2550,17 @@ module.exports = {
     },
     {
       type: 'category',
-      label: 'Work on your app',
+      label: 'Build and review',
       collapsible: false,
       customProps: {
         sidebar_is_group_headline: true,
       },
       items: [
+        {
+          type: 'doc',
+          id: 'mate/first-project',
+          label: 'Build your first app',
+        },
         {
           type: 'doc',
           id: 'mate/review-changes',
@@ -2568,19 +2568,14 @@ module.exports = {
         },
         {
           type: 'doc',
-          id: 'mate/release',
-          label: 'Release to Production',
-        },
-        {
-          type: 'doc',
-          id: 'mate/team',
-          label: 'Work as a team',
+          id: 'mate/which-address',
+          label: 'Places and addresses',
         },
       ],
     },
     {
       type: 'category',
-      label: 'Look up',
+      label: 'Release and run',
       collapsible: false,
       customProps: {
         sidebar_is_group_headline: true,
@@ -2588,8 +2583,23 @@ module.exports = {
       items: [
         {
           type: 'doc',
-          id: 'mate/which-address',
-          label: 'Which address to open',
+          id: 'mate/release',
+          label: 'Release to Production',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'People and depth',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'mate/team',
+          label: 'Work as a team',
         },
         {
           type: 'doc',
