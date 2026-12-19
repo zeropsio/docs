@@ -885,7 +885,7 @@ function workCardText(state, number, title) {
     if (facts.line === 'making') parts.push('It says "' + CARD.making.line + ' ' + CARD.making.next + '"');
     if (facts.service === 'running') parts.push('Its tile **' + CARD.service + '**, **' + CARD.running + '**, opens the copy.');
     if (facts.service === 'building') parts.push('Its tile says **' + CARD.building + '**; there is nothing to open yet.');
-    if (facts.line === 'live') parts.push('It says "' + CARD.liveIn + ' ' + releaseOf(number).tag + '".');
+    if (facts.line === 'live') parts.push('It folds to one line: "' + CARD.mergedLive(number, releaseOf(number).tag) + '".');
     if (facts.line === 'failed') parts.push('It says "' + CARD.failed.cause + '", then, after ' + MATE + '\u2019s face, "' + CARD.failed.fixing + '".');
     if (facts.line === 'waits') {
         const base = (CHANGES[number] && CHANGES[number].builtOn) || 8;
@@ -893,7 +893,7 @@ function workCardText(state, number, title) {
         parts.push('It says "' + words.line + '" and **' + CARD.builtOn + '** #' + base + ' ' + titleOf(base) + '. Where **Merge** would stand it reads **' + words.word + '**.');
     }
     const presses = facts.presses.map((press) =>
-        press === 'ASK' ? '**' + CARD.ask + '**' : press === 'Accept ▾' ? '**Accept** with its arrow (▾)' : '**' + press + '**');
+        press === 'ASK' ? '**' + CARD.ask + '**' : press === 'Merge off' ? '**Merge**, greyed until the check passes' : press === 'Accept ▾' ? '**Accept** with its arrow (▾)' : '**' + press + '**');
     if (presses.length === 1) parts.push('Its press is ' + presses[0] + '.');
     if (presses.length > 1) parts.push('Its presses are ' + presses.join(' and ') + '.');
     if (facts.menu) {
@@ -953,7 +953,7 @@ function releaseText(kind) {
             index < service.at ? step[2] : index === service.at ? '**' + step[1] + '**' : step[0]).join(', ')).join('; ');
         return head + ' Its steps per service: ' + services + '.*';
     }
-    return head + ' Below it the slide, **' + r.slide + '**, and **' + r.all + '**.*';
+    return head + ' Below it the slide, **' + r.slide + '**, and **' + r.all + '**. A gear beside the title opens **' + r.settings + '**.*';
 }
 
 // <PutLiveSheet /> -> the sheet in one paragraph.
@@ -978,7 +978,7 @@ function tasksText() {
         '**, with **' + WORDS.taskBoard + '** beside it for the whole project. The way a task goes: ' + way + '.*', ''];
     for (const group of TASKS.groups) {
         out.push('- **' + group.name + '**: ' + group.rows.map((row) => '#' + row.number + ' ' + CHANGES[row.number].title +
-            (row.note ? ', ' + row.note : '') + ' (**' + row.press + '**)').join('; '));
+            (row.note ? ', ' + row.note : '') + (row.press ? ' (**' + row.press + '**)' : '')).join('; '));
     }
     return out.join('\n');
 }
@@ -1049,7 +1049,7 @@ function convertRollbackSheetToMarkdown(content) {
 function productionReleasesText() {
     const { PRODUCTION } = mateContent();
     return PRODUCTION.releases.map((release) => '- **' + release.tag + '** ' + release.title + (release.live ? ', marked **' + PRODUCTION.live + '**' : '') +
-        ': ' + release.line + (release.rollBack ? '. Pointed at, it offers **' + PRODUCTION.rollBack(release.tag) + '**' : '') + '.').join('\n');
+        ': ' + release.line + ', ' + release.at + (release.rollBack ? '. Pointed at, it offers **' + PRODUCTION.rollBack(release.tag) + '**' : '') + '.').join('\n');
 }
 
 // <ProductionPage part="releases" /> -> Production's page, or its Releases, as a list.

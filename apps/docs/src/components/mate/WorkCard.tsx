@@ -90,7 +90,7 @@ export default function WorkCard({
       ) : null}
       {facts.line === 'live' ? (
         <p className={styles.cardLine}>
-          {CARD.liveIn} <code className={styles.tag}>{releaseOf(number)?.tag}</code>
+          {CARD.merged(number)} · {CARD.liveIn} <code className={styles.tag}>{releaseOf(number)?.tag}</code>
         </p>
       ) : null}
       {facts.line === 'failed' ? (
@@ -122,8 +122,12 @@ export default function WorkCard({
                 {CARD.ask}
               </span>
             ) : (
-              <span className={press === 'Merge' ? styles.press : styles.pressQuiet} key={press}>
-                {press}
+              <span
+                aria-disabled={press === 'Merge off' ? true : undefined}
+                className={press === 'Merge' ? styles.press : press === 'Merge off' ? styles.pressOff : styles.pressQuiet}
+                key={press}
+              >
+                {press === 'Merge off' ? 'Merge' : press}
               </span>
             ),
           )}

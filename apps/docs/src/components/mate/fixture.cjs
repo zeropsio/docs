@@ -14,7 +14,7 @@ const STOPS = ['In progress', 'In review', 'Merged', 'Live'];
 
 // People: you, one teammate with a Mate of their own, and two more with access to the project.
 const PEOPLE = {
-    you: { name: 'Karlos', initial: 'K', org: 'Lantern', role: 'Owner', balance: '$25' },
+    you: { name: 'Kit', initial: 'K', org: 'Lantern', role: 'Owner', balance: '$25' },
     teammate: { name: 'Dana', initial: 'D' },
     ada: { name: 'Ada', initial: 'A' },
     sam: { name: 'Sam', initial: 'S' },
@@ -45,7 +45,7 @@ const CHANGES = {
 
 const RELEASES = {
     'v0.1.0': { tag: 'v0.1.0', carries: [1], shows: 'East gate', since: 'Dec 18' },
-    'v0.1.1': { tag: 'v0.1.1', carries: [8], shows: 'West gate', since: 'Dec 19' },
+    'v0.1.1': { tag: 'v0.1.1', carries: [8, 9], shows: 'West gate', since: 'Dec 19' },
 };
 
 // The words of the screens, as the Mate web writes them.
@@ -85,14 +85,14 @@ const TASKS = {
     title: 'Tasks to review',
     way: [
         { name: MATE, kind: 'mate' },
-        { name: 'Drafts', count: 2 },
-        { name: 'PRs', count: 1 },
+        { name: 'Drafts', count: 1 },
+        { name: 'PRs', count: 2 },
         { name: 'Merged', kind: 'main' },
         { name: 'Live', kind: 'live' },
     ],
     groups: [
-        { name: 'Drafts to approve', rows: [{ number: 11, press: 'Accept' }, { number: 10, press: 'Accept', note: 'Built on #8' }] },
-        { name: 'Ready to merge', rows: [{ number: 8, press: 'Merge' }] },
+        { name: 'Drafts to approve', rows: [{ number: 11, press: 'Accept' }] },
+        { name: 'Ready to merge', rows: [{ number: 8, press: 'Merge' }, { number: 10, note: 'Waits for #8' }] },
     ],
 };
 
@@ -107,6 +107,8 @@ const RELEASE = {
         effects: ['Production gets maps.'],
         slide: 'slide to release v0.1.1',
         all: 'Show all releases',
+        settings: 'Release settings',
+        version: 'Version number',
         tag: 'v0.1.1',
         steps: [['Build', 'Building', 'Built'], ['Deploy', 'Deploying', 'Deployed'], ['Check it runs', 'Checking it runs', 'Runs'], ['Live', 'Live', 'Live']],
         services: [{ name: 'web', at: 1 }, { name: 'maps', at: 0 }],
@@ -131,10 +133,9 @@ const PRODUCTION = {
     title: 'Production',
     live: 'Live',
     platform: 'Open in Platform',
-    at: 'Dec 19 10:42 AM',
     releases: [
-        { tag: 'v0.1.1', title: 'West gate', live: true, line: '1 change · released by Karlos', at: 'Dec 19 10:41 AM' },
-        { tag: 'v0.1.0', title: 'Night Walk page', line: '1 change · released by Karlos', at: 'Dec 18 4:05 PM', rollBack: true },
+        { tag: 'v0.1.1', title: 'West gate', live: true, line: '2 changes · released by Kit', at: 'Dec 19 10:42 AM' },
+        { tag: 'v0.1.0', title: 'Night Walk page', line: '1 change · released by Kit', at: 'Dec 18 4:05 PM', rollBack: true },
     ],
     rollBack: (tag) => 'Roll back to ' + tag,
     open: 'Open',
@@ -146,14 +147,14 @@ const PRODUCTION = {
 // A value only you have, asked for on a card in the conversation, for Production (z3
 // components/zerops/vault/vaultRequest.logic.ts, readerRestarts.ts, VaultAsk.tsx).
 const VAULT_ASK = {
-    key: 'STRIPE_KEY',
-    title: 'Add STRIPE_KEY',
-    why: 'Checkout needs your Stripe secret key to take payments.',
+    key: 'MAPS_API_KEY',
+    title: 'Add MAPS_API_KEY',
+    why: 'The map needs the API key your maps provider issued.',
     note: 'Goes to Production, not the chat',
-    save: 'Save and restart web and api',
-    restarts: ['web', 'api'],
-    failed: "It's saved in Production, but api didn't restart: the container did not start",
-    left: 'api runs the previous value until it restarts',
+    save: 'Save and restart web and maps',
+    restarts: ['web', 'maps'],
+    failed: "It's saved in Production, but maps didn't restart: the container did not start",
+    left: 'maps runs the previous value until it restarts',
     again: 'Try again',
     finish: 'Finish without restart',
 };
@@ -163,10 +164,10 @@ const RELEASE_RESULT = {
     title: 'Release v0.1.1',
     services: [
         { name: 'web', steps: ['Built', 'Deployed', 'Runs', 'Live'] },
-        { name: 'api', steps: ['Built', 'Deploy failed'], failed: true },
+        { name: 'maps', steps: ['Built', 'Deploy failed'], failed: true },
     ],
     runAgain: 'Run again',
-    line: "Production's release v0.1.1 failed at api.",
+    line: "Production's release v0.1.1 failed at maps.",
     ask: 'Ask Pip to fix it',
 };
 
@@ -259,7 +260,7 @@ const CARD = {
         asked: { at: 0, line: 'making', presses: [] },
         draft: { at: 0, waits: true, service: 'running', presses: ['Accept ▾', 'ASK'] },
         accept: { at: 0, waits: true, crop: true, presses: ['Accept ▾', 'ASK'], menu: true },
-        'review-building': { at: 1, service: 'building', presses: [] },
+        'review-building': { at: 1, service: 'building', presses: ['Merge off'] },
         'review-passed': { at: 1, waits: true, service: 'running', presses: ['Merge'] },
         review: { at: 1, waits: true, service: 'running', presses: ['Merge'] },
         merged: { at: 2, waits: true, presses: ['Put it live'] },
@@ -268,7 +269,10 @@ const CARD = {
         failed: { at: 1, line: 'failed', presses: [] },
         live: { at: 3, line: 'live', presses: [] },
     },
+    // The merged and live card folds to one line (z3 ChangeWorkCard.tsx MergedLiveLine).
+    merged: (number) => 'Merged #' + number,
     liveIn: 'Live in',
+    mergedLive: (number, tag) => 'Merged #' + number + ' \u00b7 Live in ' + tag,
     builtOn: 'Built on',
     waitsOn: (number) => ({ line: 'It passed its check, and can be merged once #' + number + ' is', word: 'Waits for #' + number }),
     failed: { cause: 'The check failed', fixing: MATE + ' is fixing it' },
@@ -292,9 +296,9 @@ const MAIN_PREVIEW_POP = {
 // the link can open it (AddressesZerops.tsx).
 const PLACES_NOW = {
     rows: [
-        { kind: 'draft', name: 'Draft #9', title: 'Map of the walk', stop: 0, stopWord: 'In progress', where: 'Dana\u2019s work, in her Mate Rook\u2019s project', open: 'its card' },
-        { kind: 'main', name: MATE + '\u2019s main preview', status: 'Up to date', shows: 'West gate', runs: 'Everything merged, #8 included', open: 'Main preview on ' + MATE + '\u2019s card' },
-        { kind: 'stage', name: 'Stage', add: 'Add stage', line: 'Optional: a shared copy with its own services and data that follows main.' },
+        { kind: 'draft', name: 'Draft #11', title: 'Photo gallery', stop: 0, stopWord: 'In progress', where: MATE + '\u2019s work, in ' + MATE + '\u2019s project', open: 'its card' },
+        { kind: 'main', name: MATE + '\u2019s main preview', status: 'Up to date', shows: 'West gate', runs: 'Everything merged, #8 and #9 included', open: 'Main preview on ' + MATE + '\u2019s card' },
+        { kind: 'stage', name: 'Stage', add: 'Add stage', line: 'Optional: a shared test environment with its own services and data.' },
         { kind: 'production', name: 'Production', tag: 'v0.1.0', shows: 'East gate', runs: 'The last release', open: 'Production, then Addresses', newTab: 'Opens in a new tab' },
     ],
     anyone: 'Anyone with the link can open it',
@@ -445,13 +449,6 @@ CHANGE_LIFE.variants.team = [
     },
     { id: 'live', work: [{ stop: 3 }], work2: [{ stop: 3 }], visitors: [{ live: { step: 'Live', then: 'West gate', tag: 'v0.1.1' } }] },
 ];
-
-// Change a live app: the same life, with Dana's #9 already in main, so the release carries both.
-CHANGE_LIFE.variants.live = CHANGE_LIFE.variants.one.map((row) => {
-    if (row.id === 'ask') return { ...row, main: [{ commit: '#9 merged' }], note: { lane: 'main', text: 'Dana merged #9 yesterday. It waits in main for the next release.' } };
-    if (row.id === 'release') return { ...row, main: [{ press: 'Release', by: 'anyone allowed', goes: 'What goes out: #8, #9', to: 'visitors' }] };
-    return row;
-});
 
 // The release that took a change live, by the change's number.
 const releaseOf = (number) => Object.values(RELEASES).find((release) => release.carries.includes(number));

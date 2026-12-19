@@ -48,12 +48,9 @@ function Releases() {
               {release.live ? <span className={styles.livePill}>{PRODUCTION.live}</span> : null}
             </span>
             <span className={styles.releaseLine}>{release.line}</span>
+            <span className={styles.releaseLine}>{release.at}</span>
           </span>
-          {release.rollBack ? (
-            <span className={styles.secondary}>{PRODUCTION.rollBack(release.tag)}</span>
-          ) : (
-            <span className={styles.releaseAt}>{release.at}</span>
-          )}
+          {release.rollBack ? <span className={styles.secondary}>{PRODUCTION.rollBack(release.tag)}</span> : null}
         </div>
       ))}
     </Section>
@@ -107,7 +104,7 @@ export default function ProductionPage({ part, tag }: { part?: string; tag?: str
               </p>
               <p className={styles.placeVersion}>
                 <code className={styles.releaseTag}>{live.tag}</code>
-                <span className={styles.muted}>· {PRODUCTION.at}</span>
+                <span className={styles.muted}>· {live.at}</span>
               </p>
               <p className={styles.placeQuote}>“{live.title}”</p>
             </div>
