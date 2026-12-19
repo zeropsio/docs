@@ -41,6 +41,8 @@ type Row = {
   back?: { problem: string; request: string };
   /** main feeds a copy in the change's lane: an arrow from main back to the left */
   feed?: boolean;
+  /** two endings side by side, across the change's lane and main's: what each setting does next */
+  fork?: { head: string; tag?: string; text: string }[];
 };
 
 const LANES: Lane[] = ['work', 'main', 'visitors'];
@@ -194,6 +196,23 @@ export default function ChangeLife({ variant = 'one' }: { variant?: string }) {
           main: toMain || row.feed ? styles.wireIn : toVisitors ? styles.wireOut : row.back ? styles.wireFull : '',
           visitors: toVisitors || row.back ? styles.wireIn : '',
         };
+        if (row.fork)
+          return (
+            <div className={styles.row} key={row.id}>
+              <div className={`${styles.cell} ${styles.forkCell}`}>
+                {row.fork.map((end) => (
+                  <span className={styles.fork} key={end.head}>
+                    <span className={styles.forkHead}>
+                      {end.head}
+                      {end.tag ? <span className={styles.forkTag}>{end.tag}</span> : null}
+                    </span>
+                    {end.text}
+                  </span>
+                ))}
+              </div>
+              <div className={[styles.cell, styles.visitors, lastRow ? styles.lineEnd : ''].filter(Boolean).join(' ')} />
+            </div>
+          );
         return (
           <div className={`${styles.row} ${row.gap ? styles.gapRow : ''}`} key={row.id}>
             {LANES.map((lane) => (
