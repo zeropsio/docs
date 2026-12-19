@@ -38,7 +38,7 @@ export default function AccessPanel() {
               </p>
               {group.people.map((id) => (
                 <p className={styles.accessPerson} key={id}>
-                  <Initial letter={PEOPLE[id].initial} size={20} />
+                  <Initial letter={PEOPLE[id].initial} size={16} />
                   <span>{PEOPLE[id].name}</span>
                   {id === 'you' ? <span className={styles.countTag}>{ACCESS.you}</span> : null}
                   <span className={styles.spring} />
