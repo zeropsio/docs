@@ -1010,10 +1010,17 @@ function convertVaultAskToMarkdown(content) {
 // <Orientation /> -> where things are on Mate's screen, in one paragraph.
 function convertOrientationToMarkdown(content) {
     if (!/<Orientation\b/.test(content)) return content;
-    const { ORIENTATION: o } = mateContent();
-    return replaceMateTag(content, 'Orientation', () => '*Mate\u2019s screen. On the left, the **' + o.conversation + '**: your message ("' + o.message +
-        '"), then the card of **#' + o.number + ' ' + o.title + '** at **In progress** with its service **web**, and at the bottom the message box ("' + o.box +
-        '", mode **' + o.mode + '**). On the right, the **' + o.browser + '**: its switch reads **' + o.version + '**, and the page shows ' + o.shows + '. ' + o.opens + '*');
+    const { ORIENTATION: o, PROJECT, MATE } = mateContent();
+    return replaceMateTag(content, 'Orientation', () => [
+        '**' + PROJECT.name + ' · ' + MATE + '**',
+        '',
+        '> You: ' + o.message,
+        '>',
+        '> ' + MATE + ': ' + o.reply,
+        '',
+        'Open **' + PROJECT.service + '** on **#' + o.number + ' ' + o.title + '**. The side browser shows **' + o.version +
+            '**. Select **' + o.button + '** to reveal **' + o.shows + '**.',
+    ].join('\n'));
 }
 
 // <SideBrowser /> -> the side browser's bar and page in one paragraph.
@@ -1194,8 +1201,7 @@ function convertTwoAnswersToMarkdown(content) {
     return replaceMateTag(content, 'TwoAnswers', () => [
         '*Two windows at the same moment.*',
         '',
-        '- **' + t.mate.head + '** (' + t.mate.line + '): ' + workCardText('draft', t.change, t.title).replace(/ Its presses.*$/, '') +
-            ' Its copy, **' + t.mate.address + '**, shows ' + t.mate.shows + ' when you press Show meeting point.',
+        '- **' + t.mate.head + '** (' + t.mate.line + '): **' + t.mate.address + '** shows ' + t.mate.shows + '.',
         '- **' + t.visitors.head + '** (' + t.visitors.line + ', ' + t.visitors.tag + '): **' + t.visitors.address + '** shows ' + t.visitors.shows + '.',
     ].join('\n'));
 }

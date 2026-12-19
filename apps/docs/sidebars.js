@@ -50,7 +50,7 @@ module.exports = {
       id: 'mate/overview',
       label: 'Zerops Mate',
       customProps: {
-        sidebar_icon: 'chat-bubble-left-right',
+        sidebar_icon: 'mate',
       },
       className: 'homepage-sidebar-item',
     },
@@ -2530,102 +2530,51 @@ module.exports = {
       label: 'Zerops Mate',
       customProps: {
         sidebar_is_title: true,
-        sidebar_icon: 'chat-bubble-left-right',
+        sidebar_icon: 'mate',
       },
     },
     {
       type: 'category',
-      label: 'Start here',
+      label: 'Get started',
       collapsible: false,
-      customProps: {
-        sidebar_is_group_headline: true,
-      },
+      customProps: { sidebar_is_group_headline: true },
       items: [
-        {
-          type: 'doc',
-          id: 'mate/how-it-works',
-          label: 'How Mate works',
-        },
+        { type: 'doc', id: 'mate/workspace', label: 'The workspace' },
+        { type: 'doc', id: 'mate/how-it-works', label: 'How changes reach users' },
+        { type: 'doc', id: 'mate/first-project', label: 'Build your first app' },
       ],
     },
     {
       type: 'category',
-      label: 'Build and review',
+      label: 'Development',
       collapsible: false,
-      customProps: {
-        sidebar_is_group_headline: true,
-      },
+      customProps: { sidebar_is_group_headline: true },
       items: [
-        {
-          type: 'doc',
-          id: 'mate/first-project',
-          label: 'Build your first app',
-        },
-        {
-          type: 'doc',
-          id: 'mate/working-with-your-mate',
-          label: 'Work with your Mate',
-        },
-        {
-          type: 'doc',
-          id: 'mate/review-changes',
-          label: 'Review and merge changes',
-        },
-        {
-          type: 'doc',
-          id: 'mate/which-address',
-          label: 'Places and addresses',
-        },
+        { type: 'doc', id: 'mate/working-with-your-mate', label: 'Work with your Mate' },
+        { type: 'doc', id: 'mate/review-changes', label: 'Review and merge' },
+        { type: 'doc', id: 'mate/team', label: 'Teams and permissions' },
       ],
     },
     {
       type: 'category',
-      label: 'Release and run',
+      label: 'Deployment and operations',
       collapsible: false,
-      customProps: {
-        sidebar_is_group_headline: true,
-      },
+      customProps: { sidebar_is_group_headline: true },
       items: [
-        {
-          type: 'doc',
-          id: 'mate/release',
-          label: 'Release to Production',
-        },
-        {
-          type: 'doc',
-          id: 'mate/change-a-live-app',
-          label: 'Change a live app',
-        },
-        {
-          type: 'doc',
-          id: 'mate/running-your-app',
-          label: 'Run and recover your app',
-        },
+        { type: 'doc', id: 'mate/which-address', label: 'Environments and URLs' },
+        { type: 'doc', id: 'mate/release', label: 'Release to Production' },
+        { type: 'doc', id: 'mate/change-a-live-app', label: 'Update a live app' },
+        { type: 'doc', id: 'mate/running-your-app', label: 'Operate and recover' },
       ],
     },
     {
       type: 'category',
-      label: 'People and depth',
+      label: 'Reference',
       collapsible: false,
-      customProps: {
-        sidebar_is_group_headline: true,
-      },
+      customProps: { sidebar_is_group_headline: true },
       items: [
-        {
-          type: 'doc',
-          id: 'mate/team',
-          label: 'Work as a team',
-        },
-        {
-          type: 'doc',
-          id: 'mate/under-the-hood',
-          label: 'Under the hood',
-        },
-        {
-          type: 'doc',
-          id: 'mate/troubleshooting',
-          label: 'Troubleshooting',
-        },
+        { type: 'doc', id: 'mate/under-the-hood', label: 'Architecture, Git and ZCP' },
+        { type: 'doc', id: 'mate/troubleshooting', label: 'Troubleshooting' },
       ],
     },
   ],

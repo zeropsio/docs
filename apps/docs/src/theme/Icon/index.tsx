@@ -151,6 +151,7 @@ import IconKafka from './Kafka';
 import IconValkey from './Valkey';
 import IconAlpine from './Alpine';
 import IconFirewall from './Firewall';
+import IconMate from './Mate';
 import IconZerops from './Zerops';
 import IconDatabase from './Database';
 import IconCloudOk from './CloudOk';
@@ -330,6 +331,7 @@ export default {
   kafka: IconKafka,
   valkey: IconValkey,
   alpine: IconAlpine,
+  mate: IconMate,
   zerops: IconZerops,
   database: IconDatabase,
   cloudok: IconCloudOk,
