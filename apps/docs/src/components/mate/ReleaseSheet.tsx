@@ -1,188 +1,73 @@
 import React from 'react';
-import styles from './kit.module.css';
 import tokens from './tokens.module.css';
-import { Chevron, Face, Icon, Initial, StopGlyph } from './parts';
+import styles from './figures.module.css';
+import { Face, Icon } from './parts';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { RELEASE, CHANGES, PROJECT, MATES, PEOPLE } = require('./fixture.cjs');
+const { RELEASE, CHANGES, MATES } = require('./fixture.cjs');
 
-function GoesOut({ words, changes }: { words: string; changes: number[] }) {
-  const pip = MATES.pip;
+/** One step of a release on one service, as it stands: done, running now, or still ahead. */
+function Step({ word, state }: { word: string; state: 'done' | 'now' | 'ahead' }) {
   return (
-    <div className={styles.goesOut}>
-      <p className={styles.goesHead}>
-        {words} <span className={styles.countTag}>{changes.length}</span>
-      </p>
-      {changes.map((number) => (
-        <p className={styles.goesRow} key={number}>
-          <StopGlyph size={14} stop={2} />
-          <span className={styles.goesNumber}>#{number}</span>
-          <span className={styles.changeTitle}>{CHANGES[number].title}</span>
-          <Face shape={pip.shape} size={16} tint={pip.tint} />
-        </p>
-      ))}
-    </div>
-  );
-}
-
-/** The slide that releases: nothing goes out before it reaches its end. */
-function Slide({ tag }: { tag: string }) {
-  return (
-    <div className={styles.slide}>
-      <span className={styles.slideKnob}>
-        <Icon name="slide" size={15} />
-      </span>
-      <span className={styles.slideWords}>{RELEASE.next.slide(tag)}</span>
-      <span aria-hidden="true" className={styles.slideDots}>
-        ······
-      </span>
-      <Icon name="globe" size={15} />
-    </div>
-  );
-}
-
-/** The release card the Release button opens: what goes out and the slide. */
-function NextRelease() {
-  const words = RELEASE.next;
-  return (
-    <div className={styles.relAnchor}>
-      <span className={`${styles.secondary} ${styles.relButton}`}>
-        Release <Icon name="up" size={13} />
-      </span>
-      <div className={styles.relCard}>
-        <p className={styles.relTitle}>{words.title}</p>
-        <p className={styles.relHost}>
-          <span aria-hidden="true" className={styles.okDot} />
-          {PROJECT.address}
-        </p>
-        <GoesOut changes={words.changes} words={words.whatGoesOut} />
-        <Slide tag={words.tag} />
-        <p className={styles.relFoot}>
-          {words.all} <Icon name="arrow" size={13} />
-        </p>
-      </div>
-    </div>
-  );
-}
-
-/** A sheet's head: the project it belongs to, its title and its close. */
-function SheetHead({ title }: { title: string }) {
-  return (
-    <>
-      <p className={styles.trail}>
-        {PROJECT.name} <Icon name="right" size={13} />
-      </p>
-      <p className={styles.sheetHead}>
-        <span className={styles.sheetTitle}>{title}</span>
-        <Icon name="close" size={16} />
-      </p>
-    </>
-  );
-}
-
-/** The steps the platform takes after your press, each a ring still ahead. */
-function StepsAhead({ steps, tag }: { steps: string[]; tag: string }) {
-  return (
-    <ol className={styles.process}>
-      {steps.map((step) => (
-        <li className={styles.processStep} key={step}>
-          <span aria-hidden="true" className={styles.ring} />
-          <span>{step}</span>
-          {step === 'Set up Production' ? <span className={styles.partTag}>{PROJECT.service}</span> : null}
-          {step === 'Deploy' ? (
-            <>
-              <span className={styles.spring} />
-              <code className={styles.stepTag}>{tag}</code>
-            </>
-          ) : null}
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-/** What goes out at a sheet's foot: its count, then each change with the service it changes. */
-function SheetGoesOut({ words, changes }: { words: string; changes: number[] }) {
-  return (
-    <div className={styles.sheetGoes}>
-      <p className={styles.sheetGoesHead}>
-        <Chevron />
-        <b>{words}</b>
-        <span className={styles.countTag}>{changes.length}</span>
-      </p>
-      {changes.map((number) => (
-        <p className={styles.sheetGoesRow} key={number}>
-          <span className={styles.number}>#{number}</span>
-          <span className={styles.changeTitle}>{CHANGES[number].title}</span>
-          <span className={styles.spring} />
-          <span className={styles.partTag}>{PROJECT.service}</span>
-        </p>
-      ))}
-    </div>
-  );
-}
-
-/** The Put it live sheet: who it is for, your press, the steps that set up Production, what goes out. */
-function PutItLive() {
-  const words = RELEASE.first;
-  return (
-    <div className={styles.sheet}>
-      <SheetHead title={words.title} />
-      <div className={styles.askStep}>
-        <p className={styles.askHead}>
-          <span aria-hidden="true" className={styles.askDot} />
-          <b>{words.ask}</b>
-        </p>
-        <div className={styles.choices}>
-          {words.choices.map((choice: { title: string; figures: string }) => (
-            <span className={styles.choice} key={choice.title}>
-              <b>{choice.title}</b>
-              <span className={styles.muted}>{choice.figures}</span>
-            </span>
-          ))}
-        </div>
-      </div>
-      <div className={styles.yourStep}>
-        <Initial letter={PEOPLE.you.initial} size={24} />
-        <span className={styles.held}>{words.title}</span>
-      </div>
-      <StepsAhead steps={words.steps} tag={words.tag} />
-      <SheetGoesOut changes={words.changes} words={words.whatGoesOut} />
-    </div>
-  );
-}
-
-/** The sheet the words Next release open: Release vN, your slide, the steps after it, what goes out. */
-function ReleaseVersion() {
-  const words = RELEASE.sheet;
-  return (
-    <div className={styles.sheet}>
-      <SheetHead title={words.title(words.tag)} />
-      <div className={styles.yourStep}>
-        <Initial letter={PEOPLE.you.initial} size={24} />
-        <span className={styles.yourSlide}>
-          <Slide tag={words.tag} />
-          <span className={styles.another}>{words.another}</span>
-        </span>
-      </div>
-      <StepsAhead steps={words.steps} tag={words.tag} />
-      <SheetGoesOut changes={words.changes} words={words.whatGoesOut} />
-    </div>
+    <span className={`${styles.stopItem} ${state === 'now' ? styles.stopHere : ''}`}>
+      <span aria-hidden="true" className={state === 'done' ? styles.okDot : state === 'now' ? styles.busyDot : styles.offDot} />
+      {word}
+    </span>
   );
 }
 
 /**
- * A release, three ways: `kind="next"`, the card the Release button opens
- * (What goes out, then slide to release vN); `kind="sheet"`, the sheet the
- * words Next release open, titled Release vN; `kind="first"`, the Put it live
- * sheet that sets up Production (Who is it for?). Its text twin is
- * convertReleaseSheetToMarkdown.
+ * The release card that Release in a conversation's top bar opens, at the docs scale: what goes
+ * live (every merged change, whoever made it), what the release does to Production besides its
+ * deploys, and the slide (`kind="next"`); or the same release on its way, its steps per service
+ * (`kind="releasing"`). Its text twin is convertReleaseSheetToMarkdown.
  */
-export default function ReleaseSheet({ kind = 'next' }: { kind?: string }) {
-  const label =
-    kind === 'first' ? 'The Put it live sheet' : kind === 'sheet' ? 'The release sheet' : 'The release card';
+export default function ReleaseSheet({ kind = 'next' }: { kind?: 'next' | 'releasing' }) {
+  const r = RELEASE.next;
+  const going = kind === 'releasing';
   return (
-    <figure aria-label={label} className={`${tokens.kit} ${styles.stage} ${styles.relStage}`}>
-      {kind === 'first' ? <PutItLive /> : kind === 'sheet' ? <ReleaseVersion /> : <NextRelease />}
-    </figure>
+    <div className={`${tokens.kit} ${styles.card}`} role="group" aria-label={going ? r.releasing : r.title}>
+      <div className={styles.cardHead}>
+        <span className={styles.cardTitle}>{going ? r.releasing : r.title}</span>
+      </div>
+      <div className={styles.sheetPart}>
+        <span className={styles.sheetHeading}>{r.goes}</span>
+        {r.changes.map((change: { number: number; mate: string }) => (
+          <span className={styles.goesRow} key={change.number}>
+            <span className={styles.number}>#{change.number}</span>
+            <span>{CHANGES[change.number].title}</span>
+            <Face shape={MATES[change.mate].shape} size={14} tint={MATES[change.mate].tint} />
+            <span className={styles.muted}>{MATES[change.mate].name}</span>
+          </span>
+        ))}
+      </div>
+      {r.effects.map((words: string) => (
+        <p className={styles.cardLine} key={words}>
+          {words}
+        </p>
+      ))}
+      {going ? (
+        <div className={styles.sheetPart}>
+          {r.services.map((service: { name: string; at: number }) => (
+            <span className={styles.serviceSteps} key={service.name}>
+              <b>{service.name}</b>
+              {r.steps.map((step: string[], index: number) => (
+                <Step key={step[0]} state={index < service.at ? 'done' : index === service.at ? 'now' : 'ahead'} word={index < service.at ? step[2] : index === service.at ? step[1] : step[0]} />
+              ))}
+            </span>
+          ))}
+        </div>
+      ) : (
+        <div className={styles.slide}>
+          <span className={styles.slideKnob}>
+            <Icon name="slide" size={13} />
+          </span>
+          <span>{r.slide}</span>
+        </div>
+      )}
+      <div className={styles.popRow}>
+        <span>{r.all}</span>
+        <Icon name="arrow" size={12} />
+      </div>
+    </div>
   );
 }

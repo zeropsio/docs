@@ -156,38 +156,33 @@ const TASKS = {
     ],
 };
 
-// The release, from the Release button (next) or the first time, Put it live (first).
+// The release card that Release in a conversation's top bar opens (z3 components/zerops/review/ReleaseCard.tsx
+// RELEASE_CARD_WORDS; effects as phaseWords.ts creationSaid; steps as phaseWords.ts: next, now, done).
 const RELEASE = {
     next: {
         title: 'Release to production',
-        goes: (count) => count + (count === 1 ? ' change goes live' : ' changes go live'),
-        whatGoesOut: 'What goes out',
-        slide: (tag) => 'slide to release ' + tag,
+        releasing: 'Releasing to production',
+        goes: '2 changes from 2 mates go live',
+        changes: [{ number: 8, mate: 'pip' }, { number: 9, mate: 'rook' }],
+        effects: ['Production gets api.'],
+        slide: 'slide to release v0.1.1',
         all: 'Show all releases',
-        changes: [8],
         tag: 'v0.1.1',
+        steps: [['Build', 'Building', 'Built'], ['Deploy', 'Deploying', 'Deployed'], ['Check it runs', 'Checking it runs', 'Runs'], ['Live', 'Live', 'Live']],
+        services: [{ name: 'web', at: 1 }, { name: 'api', at: 0 }],
     },
-    first: {
-        title: 'Put it live',
-        ask: 'Who is it for?',
-        choices: [
-            { title: 'Trying it out', figures: '1 copy · free' },
-            { title: 'For real customers', figures: '2 copies · paid' },
-        ],
-        steps: ['Set up Production', 'Build', 'Deploy', 'Check it runs', 'Live at its own address'],
-        whatGoesOut: 'What goes out',
-        changes: [1],
-        tag: 'v0.1.0',
-    },
-    // The sheet the words Next release open: titled by the version it makes.
-    sheet: {
-        title: (tag) => 'Release ' + tag,
-        steps: ['Build', 'Deploy', 'Check it runs', 'Live at its own address'],
-        another: 'Change version number',
-        whatGoesOut: 'What goes out',
-        changes: [8],
-        tag: 'v0.1.1',
-    },
+};
+
+// The Put it live sheet (z3 apps/web/src/zerops/putLive.logic.ts putLiveShapes, PutLiveSheet.tsx).
+const PUT_LIVE = {
+    title: 'Put it live',
+    ask: 'Who is it for?',
+    choices: [
+        { title: 'Trying it out', figures: '1 copy \u00b7 free' },
+        { title: 'For real customers', figures: '2 copies \u00b7 paid' },
+    ],
+    whatGoesOut: 'What goes out',
+    count: 1,
 };
 
 // Production's page: its version, Releases, Addresses, Services, Vault.
@@ -436,5 +431,5 @@ const titleOf = (number) => (CHANGES[number] ? CHANGES[number].title : CARD.titl
 module.exports = {
     MATE, STOPS, PEOPLE, MATES, CREW, PROJECT, CHANGES, RELEASES, MOMENTS, WORDS,
     THREADS, MENU, TASKS, RELEASE, PLACES, FRAME, CARD, titleOf, releaseOf,
-    PRODUCTION, VAULT_ASK, NEW_PROJECT, CONTEXT, WAKE, ACCESS, MERGING, CHANGE_LIFE, TWO_ANSWERS, MAIN_PREVIEW_POP, PLACES_NOW, SHARED_PREVIEW,
+    PRODUCTION, VAULT_ASK, NEW_PROJECT, CONTEXT, WAKE, ACCESS, MERGING, CHANGE_LIFE, TWO_ANSWERS, MAIN_PREVIEW_POP, PLACES_NOW, SHARED_PREVIEW, PUT_LIVE,
 };

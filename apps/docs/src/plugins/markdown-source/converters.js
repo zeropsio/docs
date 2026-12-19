@@ -1027,24 +1027,25 @@ function convertProjectPageToMarkdown(content) {
 }
 
 function releaseText(kind) {
-    const { RELEASE, CHANGES, PROJECT, MATE } = mateContent();
-    const goes = (words) => '**' + words.whatGoesOut + '** (' + words.changes.length + '): ' +
-        words.changes.map((number) => '#' + number + ' ' + CHANGES[number].title + ', by ' + MATE).join('; ') + '.';
-    const steps = (words) => words.steps.map((step) => (step === 'Deploy' ? step + ' ' + words.tag : step)).join(', ');
-    if (kind === 'first') {
-        const words = RELEASE.first;
-        const choices = words.choices.map((choice) => '**' + choice.title + '** (' + choice.figures + ')').join(' or ');
-        return '*The **' + words.title + '** sheet for ' + PROJECT.name + '. Its first step asks **' + words.ask + '**: ' + choices +
-            '. Your press, **' + words.title + '**, waits until you answer. After it come ' + steps(words) + '. ' + goes(words) + '*';
+    const { RELEASE, CHANGES, MATES } = mateContent();
+    const r = RELEASE.next;
+    const rows = r.changes.map((change) => '#' + change.number + ' ' + CHANGES[change.number].title + ' (' + MATES[change.mate].name + ')').join(', ');
+    const head = '*The card **' + (kind === 'releasing' ? r.releasing : r.title) + '**: "' + r.goes + '": ' + rows + '. Then "' + r.effects.join(' ') + '"';
+    if (kind === 'releasing') {
+        const services = r.services.map((service) => '**' + service.name + '** ' + r.steps.map((step, index) =>
+            index < service.at ? step[2] : index === service.at ? '**' + step[1] + '**' : step[0]).join(', ')).join('; ');
+        return head + ' Its steps per service: ' + services + '.*';
     }
-    if (kind === 'sheet') {
-        const words = RELEASE.sheet;
-        return '*The sheet **' + words.title(words.tag) + '** for ' + PROJECT.name + '. Your step is the slide, **' +
-            RELEASE.next.slide(words.tag) + '**, with **' + words.another + '** under it. After it come ' + steps(words) + '. ' + goes(words) + '*';
-    }
-    const words = RELEASE.next;
-    return '*The card the **Release** button opens: **' + words.title + '**, at ' + PROJECT.address + '. ' + goes(words) +
-        ' Below it the slide, **' + words.slide(words.tag) + '**, and **' + words.all + '**.*';
+    return head + ' Below it the slide, **' + r.slide + '**, and **' + r.all + '**.*';
+}
+
+// <PutLiveSheet /> -> the sheet in one paragraph.
+function convertPutLiveSheetToMarkdown(content) {
+    if (!/<PutLiveSheet\b/.test(content)) return content;
+    const { PUT_LIVE: p } = mateContent();
+    return replaceMateTag(content, 'PutLiveSheet', () => '*The sheet **' + p.title + '** asks **' + p.ask + '**: ' +
+        p.choices.map((choice) => '**' + choice.title + '** (' + choice.figures + ')').join(' or ') + '. Under it, **' + p.whatGoesOut +
+        '** (' + p.count + ') is folded, then the press **' + p.title + '**.*');
 }
 
 // <ReleaseSheet kind="next|first" /> -> one paragraph: what goes out and the press.
@@ -1343,6 +1344,7 @@ function convertMateKitToMarkdown(content) {
     out = convertChatThreadToMarkdown(out);
     out = convertProjectPageToMarkdown(out);
     out = convertReleaseSheetToMarkdown(out);
+    out = convertPutLiveSheetToMarkdown(out);
     out = convertPlacesStripToMarkdown(out);
     out = convertTasksPanelToMarkdown(out);
     out = convertWorkCardToMarkdown(out);
