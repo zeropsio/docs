@@ -10,7 +10,7 @@ function FormFace() {
   const pip = MATES.pip;
   return (
     <span className={styles.formFace}>
-      <Face shape={pip.shape} size={64} tint={pip.tint} />
+      <Face shape={pip.shape} size={40} tint={pip.tint} />
       <span className={styles.formPencil}>
         <Icon name="pencil" size={11} />
       </span>

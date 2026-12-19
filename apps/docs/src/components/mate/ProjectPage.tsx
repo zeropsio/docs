@@ -14,7 +14,7 @@ export function MateCards({ add = false }: { add?: boolean }) {
         const yours = mate.owner === 'you';
         return (
           <div className={styles.mateCard} key={id}>
-            <Face shape={mate.shape} size={34} tint={mate.tint} />
+            <Face shape={mate.shape} size={26} tint={mate.tint} />
             <span className={styles.sideWords}>
               <span className={styles.sideFirst}>
                 <b>{mate.name}</b>
