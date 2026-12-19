@@ -1292,6 +1292,29 @@ function convertMainPreviewPopToMarkdown(content) {
     });
 }
 
+// <PlacesNow /> -> each copy as a list item: what it is, what it runs, where to open it, who can.
+function convertPlacesNowToMarkdown(content) {
+    if (!/<PlacesNow\b/.test(content)) return content;
+    const { PLACES_NOW: p } = mateContent();
+    return replaceMateTag(content, 'PlacesNow', () => p.rows.map((row) => {
+        if (row.kind === 'stage') return '- **' + row.name + '**: no Stage yet, so it offers **' + row.add + '**. ' + row.line;
+        const facts = [row.stopWord, row.status, row.runs, row.where, row.shows ? 'shows ' + row.shows : null,
+            row.open ? 'open it from ' + row.open : null, row.newTab, row.kind === 'production' ? p.visitors : p.anyone].filter(Boolean);
+        return '- **' + row.name + '**' + (row.title ? ' ' + row.title : '') + (row.tag ? ', ' + row.tag : '') + ': ' + facts.join('; ') + '.';
+    }).join('\n'));
+}
+
+// <SharedPreview /> -> the two projects and what calls what.
+function convertSharedPreviewToMarkdown(content) {
+    if (!/<SharedPreview\b/.test(content)) return content;
+    const { SHARED_PREVIEW: s } = mateContent();
+    const list = (parts) => parts.map((part) => part.name + ' (' + part.line + ')').join(', ');
+    return replaceMateTag(content, 'SharedPreview', () => [
+        '- **' + s.mate.head + '**: ' + list(s.mate.previews) + ' both call ' + list(s.mate.main) + '.',
+        '- **' + s.production.head + '**, a project of its own: ' + list(s.production.parts) + ' call ' + list(s.production.data) + '. Nothing in ' + s.mate.head + ' reaches it.',
+    ].join('\n'));
+}
+
 // <Figure caption="…">…</Figure> -> what is inside, already as text, then the caption in italics.
 // The caption is read whole (it may hold an apostrophe), so it must not hold a double quote.
 function convertFigureToMarkdown(content) {
@@ -1327,6 +1350,8 @@ function convertMateKitToMarkdown(content) {
     out = convertChangeLifeToMarkdown(out);
     out = convertTwoAnswersToMarkdown(out);
     out = convertMainPreviewPopToMarkdown(out);
+    out = convertPlacesNowToMarkdown(out);
+    out = convertSharedPreviewToMarkdown(out);
     out = convertFigureToMarkdown(out);
     return out;
 }

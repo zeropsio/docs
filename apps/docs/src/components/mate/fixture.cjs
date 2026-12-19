@@ -343,6 +343,36 @@ const MAIN_PREVIEW_POP = {
     tasks: MATE + "'s tasks",
 };
 
+// Every copy at one moment, just after #8's Merge (Places and addresses). Words on screen: Up to date
+// (MAIN_PREVIEW_WORDS), Add stage (StageMissing.tsx), Opens in a new tab (MateBrowser.tsx), Anyone with
+// the link can open it (AddressesZerops.tsx).
+const PLACES_NOW = {
+    rows: [
+        { kind: 'draft', name: 'Draft #9', title: 'Map of the walk', stop: 0, stopWord: 'In progress', where: 'Dana\u2019s work, in her Mate Rook\u2019s project', open: 'its card' },
+        { kind: 'main', name: MATE + '\u2019s main preview', status: 'Up to date', shows: 'West gate', runs: 'Everything merged, #8 included', open: 'Main preview on ' + MATE + '\u2019s card' },
+        { kind: 'stage', name: 'Stage', add: 'Add stage', line: 'Optional: a shared copy with its own services and data that follows main.' },
+        { kind: 'production', name: 'Production', tag: 'v0.1.0', shows: 'East gate', runs: 'The last release', open: 'Production, then Addresses', newTab: 'Opens in a new tab' },
+    ],
+    anyone: 'Anyone with the link can open it',
+    visitors: 'Your visitors\u2019 address',
+};
+
+// What a Preview reaches (Places and addresses): changed parts run as the change's own, every
+// other part at its main preview in the same Mate's project (mate-hq spec/changes.md Preview builds).
+const SHARED_PREVIEW = {
+    mate: {
+        head: MATE + '\u2019s project',
+        previews: [{ name: 'web', line: 'Preview #8' }, { name: 'web', line: 'Preview #11' }],
+        main: [{ name: 'api', line: 'main preview' }, { name: 'test sign-ups', line: 'main preview\u2019s data', data: true }],
+    },
+    production: {
+        head: 'Production',
+        parts: [{ name: 'web', line: 'v0.1.0' }, { name: 'api', line: 'v0.1.0' }],
+        data: [{ name: 'sign-ups', line: 'your visitors\u2019 data', data: true }],
+    },
+    calls: '\u2193 calls',
+};
+
 // The first page's picture: what you try in Mate and what your visitors use, at the same moment.
 const TWO_ANSWERS = {
     change: 8,
@@ -406,5 +436,5 @@ const titleOf = (number) => (CHANGES[number] ? CHANGES[number].title : CARD.titl
 module.exports = {
     MATE, STOPS, PEOPLE, MATES, CREW, PROJECT, CHANGES, RELEASES, MOMENTS, WORDS,
     THREADS, MENU, TASKS, RELEASE, PLACES, FRAME, CARD, titleOf, releaseOf,
-    PRODUCTION, VAULT_ASK, NEW_PROJECT, CONTEXT, WAKE, ACCESS, MERGING, CHANGE_LIFE, TWO_ANSWERS, MAIN_PREVIEW_POP,
+    PRODUCTION, VAULT_ASK, NEW_PROJECT, CONTEXT, WAKE, ACCESS, MERGING, CHANGE_LIFE, TWO_ANSWERS, MAIN_PREVIEW_POP, PLACES_NOW, SHARED_PREVIEW,
 };
