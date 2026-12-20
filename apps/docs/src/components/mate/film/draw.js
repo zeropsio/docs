@@ -623,8 +623,8 @@ function workspace(surface, prints, compact) {
           -232,
           175,
           464,
-          ['Build with Claude Code. Review with Codex.'],
-          pulse(11.51, 13.67, 0.25),
+          ['Use any combination of supported agents.'],
+          pulse(11.23, 13.72, 0.2),
           90
         );
       },

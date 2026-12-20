@@ -1237,6 +1237,10 @@ function convertFigureToMarkdown(content) {
 // Every Mate picture to text, in one pass the page converter calls.
 function convertMateKitToMarkdown(content) {
     let out = convertFigureToMarkdown(content);
+    out = replaceMateTag(out, 'MateScreen', (attrs) => {
+        const description = attrs.match(/\balt="([^"]+)"/);
+        return description ? '*' + description[1] + '*' : null;
+    });
     out = convertServiceWakeToMarkdown(out);
     out = convertVaultAskToMarkdown(out);
     out = convertReleaseResultToMarkdown(out);

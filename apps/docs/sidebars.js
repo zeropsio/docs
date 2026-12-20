@@ -2542,16 +2542,15 @@ module.exports = {
         { type: 'doc', id: 'mate/first-project', label: 'Quickstart' },
         { type: 'doc', id: 'mate/existing-project', label: 'Start from existing code' },
         { type: 'doc', id: 'mate/workspace', label: 'The workspace' },
-        { type: 'doc', id: 'mate/under-the-hood', label: 'Cloud infrastructure' },
+        { type: 'doc', id: 'mate/how-it-works', label: 'From Draft to Production' },
       ],
     },
     {
       type: 'category',
-      label: 'Development',
+      label: 'Build and review',
       collapsible: false,
       customProps: { sidebar_is_group_headline: true },
       items: [
-        { type: 'doc', id: 'mate/how-it-works', label: 'From Draft to Production' },
         { type: 'doc', id: 'mate/working-with-your-mate', label: 'Work with your Mate' },
         { type: 'doc', id: 'mate/review-changes', label: 'Review and merge' },
         { type: 'doc', id: 'mate/git', label: 'Git and GitHub' },
@@ -2574,6 +2573,7 @@ module.exports = {
       collapsible: false,
       customProps: { sidebar_is_group_headline: true },
       items: [
+        { type: 'doc', id: 'mate/under-the-hood', label: 'Cloud infrastructure' },
         { type: 'doc', id: 'mate/which-address', label: 'Environments and URLs' },
         { type: 'doc', id: 'mate/release', label: 'Release to Production' },
         { type: 'doc', id: 'mate/change-a-live-app', label: 'Update a live app' },

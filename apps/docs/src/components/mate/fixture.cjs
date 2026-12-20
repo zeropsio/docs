@@ -181,8 +181,8 @@ const NEW_PROJECT = {
     name: 'Night Walk',
     start: 'Start a project',
     rights: 'Ask an Owner or Admin to let you create projects.',
-    limit: "This Zerops organization isn't verified, so Zerops lets it hold only 3 projects. It holds 3, so Zerops will refuse this one. Verify it by buying $10 in credits, which also adds $50 in promo credits.",
-    credit: 'Add credit in HQ',
+    limit: "This organization holds 3 of the free tier's 3: each Mate, Stage and Production takes one. Top up $10 to unlock the paid tier and get $50 of promo credit.",
+    credit: 'Top up in HQ',
 };
 
 // The ring at the composer's foot and the popover it opens.
@@ -321,8 +321,8 @@ const SHARED_PREVIEW = {
     calls: '\u2193 calls',
 };
 
-// Mate's side browser (z3 components/zerops/mateBrowser/MateBrowser.tsx; a version's name is its
-// tab's, as appAddresses.ts siteTab names it: Draft #8, Preview #8).
+// The conversation tab keeps the change number and title. The address menu
+// distinguishes the Draft from the merged copy (MateBrowser.tsx).
 const SIDE_BROWSER = {
     version: '#8 West gate',
     shows: 'West gate',
@@ -341,7 +341,7 @@ const TOUR = [
     {
         id: 'connect', duration: 7, cue: 7.23, title: 'Connect your coding agents',
         guide: { label: 'Switch coding agents', to: '/mate/working-with-your-mate#agents' },
-        caption: 'Connect your own coding agents with a supported subscription or API key. Here you sign in to Claude Code and use Opus. In your Mate’s settings, go to Agents → Sign in another agent to connect Codex too. You can switch agents for a second opinion.',
+        caption: 'Connect any combination of supported coding agents with your own subscriptions or API keys. Here you sign in to Claude Code and use Opus. In your Mate’s settings, go to Agents → Sign in another agent to connect Codex too. You can switch agents for a second opinion.',
     },
     {
         id: 'request', duration: 7, cue: 13.93, title: 'Describe the first version',
@@ -443,7 +443,7 @@ const TOUR = [
     {
         id: 'demo', duration: 7, cue: 183, title: 'Keep a demo ready',
         guide: { label: 'Set up a Stage', to: '/mate/which-address#need-stage' },
-        caption: 'For a stable demo address, choose Add a Stage… on the project page. Open Options and name it Demo. Build from main, choose Only manually and use sample data. The Stage runs in a separate Zerops project and incurs its own charges.',
+        caption: 'For a stable demo address, choose Add a Stage… on the project page. Name it Demo and open Options. Build from main, choose Only manually and use sample data. The Stage runs in a separate Zerops project and incurs its own charges.',
     },
     {
         id: 'recap', duration: 5, cue: 190, title: 'Keep building after release',

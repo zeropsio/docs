@@ -779,3 +779,45 @@ test('Every Mate page has a text equivalent for each embedded component', () => 
         assert.doesNotMatch(out, /<\/?[A-Z]\w*\b|\bundefined\b|\[object Object\]/, file);
     }
 });
+
+test('Mate captions cover each spoken chapter verbatim and cannot overlap', () => {
+    const { TOUR } = require('../../../components/mate/fixture.cjs');
+    const { CAPTIONS } = require('../../../components/mate/captions.cjs');
+    const transcript = fs.readFileSync(path.resolve(__dirname, '../../../../static/audio/mate/night-walk.txt'), 'utf8');
+    const chapters = transcript.trim().split(/\r?\n\r?\n/).slice(1);
+    assert.equal(chapters.length, TOUR.length);
+    let elapsed = 0;
+    let index = 0;
+    for (const [i, scene] of TOUR.entries()) {
+        const [heading, ...lines] = chapters[i].split(/\r?\n/);
+        const endOfChapter = elapsed + scene.duration;
+        const words = [];
+        while (index < CAPTIONS.length && CAPTIONS[index][0] < endOfChapter) {
+            const [start, end, text] = CAPTIONS[index];
+            assert.ok(start >= elapsed && end > start && end <= endOfChapter, heading);
+            assert.ok(index === 0 || start >= CAPTIONS[index - 1][1], heading);
+            words.push(text);
+            index++;
+        }
+        assert.equal(words.join(' '), lines.join(' '), heading);
+        elapsed = endOfChapter;
+    }
+    assert.equal(index, CAPTIONS.length);
+});
+
+test('Mate screenshots have both sizes and export the same instructions without JSX', () => {
+    const root = path.resolve(__dirname, '../../../..');
+    const folder = path.join(root, 'content/mate');
+    const tags = fs.readdirSync(folder).filter(file => file.endsWith('.mdx'))
+        .flatMap(file => fs.readFileSync(path.join(folder, file), 'utf8').match(/<MateScreen\b[^>]+\/>/g) || []);
+    assert.ok(tags.length);
+    for (const tag of tags) {
+        const [, name] = tag.match(/name="([\w-]+)"/);
+        const [, alt] = tag.match(/alt="([^"]+)"/);
+        for (const suffix of ['', '-small']) {
+            const image = path.join(root, 'static/img/mate/screens', name + suffix + '.png');
+            assert.ok(fs.statSync(image).size > 0, image);
+        }
+        assert.equal(C.convertMateKitToMarkdown(tag), '*' + alt + '*');
+    }
+});

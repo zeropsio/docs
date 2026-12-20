@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import Link from '@docusaurus/Link';
 import delivery from './delivery.module.css';
 import sample from './firstAction.module.css';
 import tokens from './tokens.module.css';
@@ -128,6 +129,7 @@ export default function WorkCard({
   const merged = decision === 'auto' || decision === 'merge';
   const at = merged ? 2 : decision === 'accept' ? 1 : facts.at;
   const waits = active && facts.waits;
+  const previewId = `preview-${number}`;
 
   // Targeting a change leaves it in review. Only sending withdraws Accept.
   function compose(open: boolean) {
@@ -161,6 +163,8 @@ export default function WorkCard({
 
   return (
     <div
+      id={state === 'review-passed' ? previewId : undefined}
+      style={{ scrollMarginTop: 'calc(var(--ifm-navbar-height) + 1rem)' }}
       data-diagram={exercise ? 'work' : undefined}
       className={exercise ? delivery.demo : undefined}
     >
@@ -196,8 +200,13 @@ export default function WorkCard({
                     ? `Fen updated Draft #${number}.`
                     : `Preview #${number} is ready.`}
               </strong>
-              {decision === 'accept' &&
-                'The build passed. Try the Preview below before deciding whether to merge.'}
+              {decision === 'accept' && (
+                <span>
+                  The build passed.{' '}
+                  <Link to={`#${previewId}`}>Try Preview #{number}</Link> before
+                  deciding whether to merge.
+                </span>
+              )}
               {draft &&
                 'Open web and try Show gate and time. Accept builds a new Preview.'}
               {decision === 'rechecked' &&
@@ -395,7 +404,7 @@ export default function WorkCard({
         {canTry && preview !== null && (
           <div hidden={!preview}>
             <Browser
-              version={`${place} #${number} · ${name}`}
+              version={`#${number} ${name}`}
               button={changed ? 'Show gate and time' : undefined}
               shows={changed ? `${change.shows} · 7 pm` : change.shows}
               showMap={number === TWO_ANSWERS.change}
