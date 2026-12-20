@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import Link from '@docusaurus/Link';
+import useBaseUrl from '@docusaurus/useBaseUrl';
 import {
   ArrowsPointingOut,
   ChevronLeft,
@@ -10,31 +12,35 @@ import {
   XMark,
 } from '@medusajs/icons';
 import { TOUR } from './fixture.cjs';
-import TourScenes from './TourScenes';
 import s from './tour.module.css';
 
+const filmPath = '/vids/mate/night-walk.mp4';
 const chapters = TOUR.map((scene, i) => ({
   ...scene,
   start: TOUR.slice(0, i).reduce((t, part) => t + part.duration, 0),
 }));
 const duration = chapters.reduce((t, part) => t + part.duration, 0);
 const clock = (v: number) =>
-  Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0');
+  Math.floor(v / 60) + ':' + String(Math.floor(v % 60)).padStart(2, '0');
 
 export default function ChangeTour() {
-  // A single, local playback position drives every service, action and version.
-  // Seeking never submits a booking, contacts a backend or starts a deployment.
+  const film = useBaseUrl(filmPath);
+  const poster = useBaseUrl('/vids/mate/night-walk.webp');
+  const player = useRef<HTMLDivElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const selectedChapter = useRef<HTMLButtonElement>(null);
+  const pendingSeek = useRef<number | null>(null);
   const [time, setTime] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
+  const [waiting, setWaiting] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [menu, setMenu] = useState(false);
   const [large, setLarge] = useState(false);
-  const player = useRef<HTMLDivElement>(null);
   const [canExpand, setCanExpand] = useState(false);
-  const selectedChapter = useRef<HTMLButtonElement>(null);
-  const menuButton = useRef<HTMLButtonElement>(null);
-  const showPoster = time === null;
+  const showPoster = time === null && !playing;
   const now = time ?? 0;
-  const ended = now === duration;
+  const ended = now >= duration;
   const current = Math.max(
     0,
     chapters.filter((part) => part.start <= now).length - 1
@@ -42,97 +48,122 @@ export default function ChangeTour() {
   const part = chapters[current];
 
   useEffect(() => {
-    if (!playing) {
-      return;
-    }
-    if (ended) {
-      setPlaying(false);
-      return;
-    }
-    const tick = window.setTimeout(() => setTime(now + 1), 1000);
-    return () => window.clearTimeout(tick);
-  }, [now, playing, ended]);
-
-  useEffect(() => {
+    const media = video.current!;
     const onHide = () => {
       if (document.hidden) {
-        setPlaying(false);
+        media.pause();
       }
     };
+    const changed = () =>
+      setLarge(document.fullscreenElement === player.current);
+    setCanExpand(document.fullscreenEnabled);
     document.addEventListener('visibilitychange', onHide);
+    document.addEventListener('fullscreenchange', changed);
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) {
-        setPlaying(false);
+        media.pause();
       }
     });
     observer.observe(player.current!);
     return () => {
       observer.disconnect();
       document.removeEventListener('visibilitychange', onHide);
+      document.removeEventListener('fullscreenchange', changed);
     };
-  }, []);
-
-  useEffect(() => {
-    setCanExpand(document.fullscreenEnabled);
-    const changed = () =>
-      setLarge(document.fullscreenElement === player.current);
-    document.addEventListener('fullscreenchange', changed);
-    return () => document.removeEventListener('fullscreenchange', changed);
   }, []);
 
   useEffect(() => {
     if (menu) {
       selectedChapter.current?.focus({ preventScroll: true });
+      selectedChapter.current?.scrollIntoView({ block: 'nearest' });
     }
   }, [menu]);
 
   function focusScreen() {
-    if (!player.current) {
+    if (large || !player.current) {
       return;
     }
     const rect = player.current.getBoundingClientRect();
     if (rect.top < 56 || rect.bottom > window.innerHeight) {
-      player.current!.scrollIntoView({ block: 'center' });
+      player.current.scrollIntoView({ block: 'center' });
     }
-  }
-  function play() {
-    if (!playing) {
-      window.requestAnimationFrame(focusScreen);
-    }
-    setMenu(false);
-    if (ended || showPoster) {
-      setTime(0);
-    }
-    setPlaying(ended || !playing);
-  }
-  function jump(index: number) {
-    window.requestAnimationFrame(focusScreen);
-    setMenu(false);
-    setTime(chapters[index].start);
-    setPlaying(true);
   }
 
-  const action = ended
-    ? 'Replay'
-    : playing
-      ? 'Pause'
-      : showPoster
-        ? 'Play tour'
-        : 'Play';
+  function seek(t: number) {
+    const media = video.current!;
+    setMenu(false);
+    setTime(t);
+    // The poster costs one image. A first seek, including while paused, loads
+    // the movie and applies the most recent selection once it has a timeline.
+    if (!media.readyState) {
+      pendingSeek.current = t;
+      if (media.preload === 'none') {
+        media.preload = 'auto';
+        media.load();
+      }
+      return;
+    }
+    media.currentTime = t;
+  }
+
+  function fail() {
+    pendingSeek.current = null;
+    setMenu(false);
+    setFailed(true);
+    setPlaying(false);
+    setWaiting(false);
+  }
+
+  function play(from?: number) {
+    const media = video.current!;
+    focusScreen();
+    setMenu(false);
+    if (failed) {
+      setFailed(false);
+      setTime(null);
+      media.load();
+    } else if (from != null) {
+      seek(from);
+    } else if (media.ended || ended) {
+      seek(0);
+    }
+    void media.play().catch((err) => {
+      // Pausing before the play promise resolves is an ordinary interaction.
+      if (err.name !== 'AbortError') {
+        fail();
+      }
+    });
+  }
+
+  function toggle() {
+    if (video.current!.paused || failed) {
+      play();
+    } else {
+      video.current!.pause();
+    }
+  }
+
+  function jump(index: number) {
+    play(chapters[index].start);
+  }
+
+  const action = failed
+    ? 'Retry'
+    : ended
+      ? 'Replay'
+      : playing
+        ? 'Pause'
+        : showPoster
+          ? 'Play tour'
+          : 'Play';
   return (
     <section
       className={s.tour}
-      aria-label="Demo of how to build and release an app with Zerops Mate"
+      aria-label="Build and release Night Walk in Zerops Mate"
     >
       <div
         ref={player}
         className={s.player}
-        style={
-          {
-            '--chapters': chapters.length,
-            '--rows': Math.ceil(chapters.length / 2),
-          } as React.CSSProperties
-        }
         data-playing={playing}
         data-scene={showPoster ? 'poster' : part.id}
         onKeyDown={(e) => {
@@ -144,9 +175,86 @@ export default function ChangeTour() {
         }}
       >
         <div className={s.screen}>
-          <TourScenes part={part} at={now - part.start} teaser={showPoster} />
+          <video
+            ref={video}
+            src={film}
+            poster={showPoster || failed ? poster : undefined}
+            muted
+            playsInline
+            preload="none"
+            aria-label="Night Walk, a silent screen recording of Zerops Mate"
+            onLoadedMetadata={(e) => {
+              if (pendingSeek.current !== null) {
+                e.currentTarget.currentTime = pendingSeek.current;
+                pendingSeek.current = null;
+              }
+            }}
+            onTimeUpdate={(e) => {
+              if (pendingSeek.current === null) {
+                setTime(Math.min(duration, e.currentTarget.currentTime));
+              }
+            }}
+            onPlay={() => setPlaying(true)}
+            onPlaying={() => setWaiting(false)}
+            onWaiting={() => setWaiting(true)}
+            onSeeked={() => setWaiting(false)}
+            onPause={() => {
+              setWaiting(false);
+              setPlaying(false);
+            }}
+            onEnded={() => {
+              setTime(duration);
+              setPlaying(false);
+            }}
+            onError={fail}
+          />
+          {!menu && (
+            <button
+              type="button"
+              className={s.screenAction}
+              aria-label={
+                showPoster && !playing && !failed
+                  ? 'Play video'
+                  : action + ' video'
+              }
+              onClick={toggle}
+              onKeyDown={(e) => {
+                if (
+                  !failed &&
+                  (e.key === 'ArrowLeft' || e.key === 'ArrowRight')
+                ) {
+                  e.preventDefault();
+                  seek(
+                    Math.max(
+                      0,
+                      Math.min(duration, now + (e.key === 'ArrowLeft' ? -5 : 5))
+                    )
+                  );
+                }
+              }}
+            >
+              {(failed || showPoster) && (
+                <span>
+                  {failed ? (
+                    <ReplaySolid viewBox="0 0 20 20" />
+                  ) : (
+                    <PlaySolid viewBox="0 0 20 20" />
+                  )}
+                </span>
+              )}
+            </button>
+          )}
           {menu && (
-            <div className={s.menu} role="group" aria-label="Choose a chapter">
+            <div
+              className={s.menu}
+              role="group"
+              aria-label="Choose a chapter"
+              style={
+                {
+                  '--rows': Math.ceil(chapters.length / 2),
+                } as React.CSSProperties
+              }
+            >
               {chapters.map(({ id, start, title }, i) => (
                 <button
                   key={id}
@@ -168,18 +276,45 @@ export default function ChangeTour() {
           )}
         </div>
         <div className={s.controls}>
+          <div className={s.caption} aria-live="polite" aria-atomic="true">
+            <div aria-hidden={!showPoster || failed}>
+              <strong>Night Walk · From first request to second release</strong>
+              Watch Fen build a booking page, fix a failed check and update the
+              live site.
+            </div>
+            {chapters.map((ch, index) => (
+              <div
+                key={ch.id}
+                aria-hidden={failed || showPoster || current !== index}
+              >
+                <strong>
+                  <span>
+                    {index + 1} / {chapters.length}
+                  </span>{' '}
+                  {ch.title}
+                </strong>
+                {ch.caption}
+              </div>
+            ))}
+            {failed && (
+              <div>
+                <strong>The recording couldn’t play.</strong>
+                <Link to={'pathname://' + filmPath}>Open the video</Link> or
+                read the transcript below.
+              </div>
+            )}
+          </div>
           <div className={s.progress}>
             <input
               type="range"
               min="0"
               max={duration}
+              step="any"
               value={now}
+              disabled={failed}
               aria-label="Tour position"
               aria-valuetext={clock(now) + ' · ' + part.title}
-              onChange={(e) => {
-                setTime(Number(e.target.value));
-                setMenu(false);
-              }}
+              onChange={(e) => seek(Number(e.target.value))}
               style={
                 {
                   '--progress': (100 * now) / duration + '%',
@@ -197,63 +332,68 @@ export default function ChangeTour() {
             <button
               type="button"
               className={s.play}
-              onClick={play}
+              onClick={toggle}
               aria-label={action}
             >
-              {ended ? (
-                <ReplaySolid />
+              {ended || failed ? (
+                <ReplaySolid viewBox="0 0 20 20" />
               ) : playing ? (
-                <PauseSolid />
+                <PauseSolid viewBox="0 0 20 20" />
               ) : (
-                <PlaySolid />
+                <PlaySolid viewBox="0 0 20 20" />
               )}
               <span>{action}</span>
             </button>
             <span className={s.clock}>
-              {showPoster ? clock(duration) : clock(now)}{' '}
-              {!showPoster && <span>/ {clock(duration)}</span>}
+              {clock(now)} <span>/ {clock(duration)}</span>
             </span>
-            {showPoster && (
-              <span className={s.topic}>From first request to live app</span>
+            {waiting && playing && (
+              <span role="status" className={s.waiting}>
+                Loading…
+              </span>
             )}
             <button
               type="button"
               title="Previous chapter"
               aria-label="Previous chapter"
-              disabled={showPoster}
-              onClick={() => jump(Math.max(0, current - 1))}
+              disabled={failed || showPoster || current === 0}
+              onClick={() => jump(current - 1)}
             >
-              <ChevronLeft />
+              <ChevronLeft viewBox="0 0 20 20" />
             </button>
             <button
               type="button"
               title="Next chapter"
               aria-label="Next chapter"
-              disabled={current === chapters.length - 1}
+              disabled={failed || current === chapters.length - 1}
               onClick={() => jump(showPoster ? 0 : current + 1)}
             >
-              <ChevronRight />
+              <ChevronRight viewBox="0 0 20 20" />
             </button>
             <button
               ref={menuButton}
               type="button"
+              disabled={failed}
               aria-expanded={menu}
               className={s.chapters}
               aria-label="Chapters"
               title="Chapters"
               onClick={() => {
                 focusScreen();
-                setPlaying(false);
+                video.current?.pause();
                 setMenu(!menu);
               }}
             >
-              {menu ? <XMark /> : <ListBullet />}
+              {menu ? (
+                <XMark viewBox="0 0 20 20" />
+              ) : (
+                <ListBullet viewBox="0 0 20 20" />
+              )}
               <span>Chapters</span>
             </button>
             {canExpand && (
               <button
                 type="button"
-                className={s.expand}
                 aria-label={large ? 'Exit full screen' : 'Full screen'}
                 title={large ? 'Exit full screen' : 'Full screen'}
                 onClick={() => {
@@ -266,7 +406,11 @@ export default function ChangeTour() {
                   }
                 }}
               >
-                {large ? <XMark /> : <ArrowsPointingOut />}
+                {large ? (
+                  <XMark viewBox="0 0 20 20" />
+                ) : (
+                  <ArrowsPointingOut viewBox="0 0 20 20" />
+                )}
               </button>
             )}
           </div>
@@ -275,12 +419,21 @@ export default function ChangeTour() {
       <details className={s.transcript}>
         <summary>Read the demo transcript</summary>
         <p>
-          This is a simulation with sample data. Project setup, builds and
-          releases are shown at a faster pace.
+          Edited from a real Mate project. We shortened waits, combined
+          close-ups and added pointer cues. The project name and booking details
+          are examples.
         </p>
         <ol>
-          {chapters.map((ch) => (
+          {chapters.map((ch, index) => (
             <li key={ch.id}>
+              <button
+                type="button"
+                className={s.timecode}
+                aria-label={'Play ' + ch.title + ' at ' + clock(ch.start)}
+                onClick={() => jump(index)}
+              >
+                {clock(ch.start)}
+              </button>{' '}
               <strong>{ch.title}.</strong>
               {ch.request && ' “' + ch.request + '”'} {ch.caption}
             </li>

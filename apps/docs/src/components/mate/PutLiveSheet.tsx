@@ -1,55 +1,88 @@
-import React from 'react';
-import tokens from './tokens.module.css';
-import styles from './figures.module.css';
-import { Chevron, Face } from './parts';
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const { PUT_LIVE, CHANGES, MATE } = require('./fixture.cjs');
+import React, { useState } from 'react';
+import { Check } from '@medusajs/icons';
+import {
+  Changes,
+  Practice,
+  ProductionTarget,
+  Timeline,
+  useRollout,
+} from './ReleaseSheet';
+import { Icon, Initial } from './parts';
+import { PEOPLE, PROJECT, PUT_LIVE, ROLLBACK } from './fixture.cjs';
+import s from './delivery.module.css';
 
-/**
- * The Put it live sheet at the docs scale: Who is it for? with its two answers, each with how many
- * copies Production runs and whether they are paid, What goes out open, and the press that
- * creates Production and makes its first release. Its text twin is convertPutLiveSheetToMarkdown.
- */
 export default function PutLiveSheet() {
-  const p = PUT_LIVE;
+  const [selected, setSelected] = useState(0);
+  const rollout = useRollout(true);
+  const title = rollout.live
+    ? ROLLBACK.to + ' is live'
+    : rollout.started
+      ? 'Putting it live'
+      : PUT_LIVE.title;
+
   return (
-    <div
-      className={`${tokens.kit} ${styles.card}`}
-      role="group"
-      aria-label={p.title}
-    >
-      <div className={styles.cardHead}>
-        <span className={styles.cardTitle}>{p.title}</span>
-      </div>
-      <span className={styles.sheetHeading}>{p.ask}</span>
-      <div className={styles.choices}>
-        {p.choices.map(
-          (choice: { title: string; figures: string }, index: number) => (
-            <span
-              className={`${styles.choice} ${index === 0 ? styles.choiceOn : ''}`}
-              key={choice.title}
-            >
-              <span aria-hidden="true" className={styles.radio} />
-              <span>
-                <b>{choice.title}</b>
-                <span className={styles.muted}>{choice.figures}</span>
-              </span>
-            </span>
-          )
+    <div className={s.demo}>
+      <Practice
+        reset={() => {
+          setSelected(0);
+          rollout.reset();
+        }}
+      />
+      <div className={s.sheet} role="group" aria-label={title}>
+        <div className={s.project}>
+          {PROJECT.name}
+          <Icon name="right" size={12} />
+        </div>
+        <div className={s.title}>
+          <b>{title}</b>
+        </div>
+        {rollout.live && <ProductionTarget />}
+        {!rollout.started && (
+          <div className={s.optional}>
+            Stage <span className={s.muted}>· Optional</span>
+          </div>
         )}
-      </div>
-      <span className={styles.fold}>
-        {p.whatGoesOut} <span className={styles.number}>{p.count}</span>
-        <Chevron />
-      </span>
-      <div className={styles.goesRow}>
-        <span className={styles.number}>#1</span>
-        <Face size={16} />
-        <span>{MATE}</span>
-        <b>{CHANGES[1].title}</b>
-      </div>
-      <div className={styles.cardRow}>
-        <span className={styles.press}>{p.title}</span>
+        <div className={s.step} data-state="done">
+          <span className={s.point} aria-hidden="true">
+            <Check viewBox="0 0 20 20" />
+          </span>
+          {PUT_LIVE.ask}
+        </div>
+        <div className={s.plans} role="group" aria-label={PUT_LIVE.ask}>
+          {PUT_LIVE.choices.map(
+            (
+              { title, figures }: { title: string; figures: string },
+              index: number
+            ) => (
+              <button
+                type="button"
+                key={title}
+                aria-pressed={selected === index}
+                disabled={rollout.started}
+                onClick={() => setSelected(index)}
+              >
+                <b>{title}</b>
+                <span className={s.muted}>{figures}</span>
+              </button>
+            )
+          )}
+        </div>
+        {!rollout.started && (
+          <div className={s.action}>
+            <Initial letter={PEOPLE.you.initial} />
+            <button type="button" onClick={rollout.start}>
+              {PUT_LIVE.title}
+            </button>
+          </div>
+        )}
+        {rollout.live && <div className={s.address}>{PROJECT.address}</div>}
+        <Timeline rollout={rollout} />
+        {!rollout.live && (
+          <Changes
+            heading={PUT_LIVE.whatGoesOut}
+            changes={[{ number: 1, mate: 'pip' }]}
+          />
+        )}
       </div>
     </div>
   );

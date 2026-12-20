@@ -640,8 +640,20 @@ test('convertUnorderedListToMarkdown: renders the data items, nested arrays as o
 test('Mate film export preserves the test booking, fresh Production and later update', () => {
     const out = C.convertMateKitToMarkdown('<ChangeTour />');
     const steps = out.split('\n');
+    assert.equal(steps.length, 12);
+    assert.match(out, /#3[\s\S]*check failed[\s\S]*fresh Draft \(#5\)[\s\S]*Preview #6[\s\S]*v0\.1\.1/);
     assert.ok(steps.every((step, i) => step.startsWith((i + 1) + '. ')));
     assert.match(out, /test spot[\s\S]*Put it live[\s\S]*12 spots[\s\S]*visitor books[\s\S]*West gate[\s\S]*original booking/);
+});
+
+test('Mate release demos export the review sheet and rollback controls', () => {
+    const first = C.convertMateKitToMarkdown('<PutLiveSheet />');
+    assert.match(first, /Set up Production.*db and web.*What goes out.*#1.*Put it live/);
+    const update = C.convertMateKitToMarkdown('<ReleaseSheet />');
+    assert.match(update, /Release v0\.1\.1.*What goes out.*#8.*#9.*Change version number.*slide to release v0\.1\.1/);
+    assert.doesNotMatch(update, /gear|undefined/);
+    const rollback = C.convertMateKitToMarkdown('<RollbackSheet />');
+    assert.match(rollback, /Leaves production.*#8.*#9.*Code.*roll back to v0\.1\.0.*Saved as v0\.1\.2/);
 });
 
 test('Two Previews share a test booking without affecting Production', () => {

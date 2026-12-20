@@ -877,12 +877,12 @@ function workCardText(state, number, title) {
     const name = title || titleOf(number);
     const parts = [facts.crop
         ? 'The work card **#' + number + ' ' + name + '**, its Accept arrow open.'
-        : 'The work card **#' + number + ' ' + name + '** is **' + STOPS[facts.at] + '**' + (facts.waits ? '. Your input is needed.' : '.')];
+        : 'The work card **#' + number + ' ' + name + '** is **' + STOPS[facts.at] + '**' + (facts.waits ? '. Look for **Needs you**.' : '.')];
     if (facts.line === 'making') parts.push('It says "' + CARD.making.line + ' ' + CARD.making.next + '"');
     if (facts.service === 'running') parts.push('Select **' + CARD.service + '** beside the green dot to open this copy.');
     if (facts.service === 'building') parts.push('Its tile says **' + CARD.building + '**; there is nothing to open yet.');
     if (facts.line === 'live') parts.push('It folds to one line: "' + CARD.mergedLive(number, releaseOf(number).tag) + '".');
-    if (facts.line === 'failed') parts.push('It says "' + CARD.failed.cause + '", then, after ' + MATE + '\u2019s face, "' + CARD.failed.fixing + '".');
+    if (facts.line === 'failed') parts.push('**' + CARD.failed.cause + '** appears beside the service. **Merge** is disabled while ' + MATE + ' checks the failure.');
     if (facts.line === 'waits') {
         const base = (CHANGES[number] && CHANGES[number].builtOn) || 8;
         const words = CARD.waitsOn(base);
@@ -939,32 +939,26 @@ function convertProjectPageToMarkdown(content) {
     return replaceMateTag(content, 'ProjectPage', () => matesPartText());
 }
 
-function releaseText(kind) {
-    const { RELEASE, CHANGES, MATES } = mateContent();
-    const r = RELEASE.next;
-    const rows = r.changes.map((change) => '#' + change.number + ' ' + CHANGES[change.number].title + ' (' + MATES[change.mate].name + ')').join(', ');
-    const head = '*The card **' + (kind === 'releasing' ? r.releasing : r.title) + '**: "' + r.goes + '": ' + rows + '. Then "' + r.effects.join(' ') + '"';
-    if (kind === 'releasing') {
-        const services = r.services.map((service) => '**' + service.name + '** ' + r.steps.map((step, index) =>
-            index < service.at ? step[2] : index === service.at ? '**' + step[1] + '**' : step[0]).join(', ')).join('; ');
-        return head + ' Its steps per service: ' + services + '.*';
-    }
-    return head + ' Below it the slide, **' + r.slide + '**, and **' + r.all + '**. A gear beside the title opens **' + r.settings + '**.*';
-}
-
-// <PutLiveSheet /> -> the sheet in one paragraph.
+// <PutLiveSheet /> -> the plan, services and change included in the first release.
 function convertPutLiveSheetToMarkdown(content) {
     if (!/<PutLiveSheet\b/.test(content)) return content;
     const { PUT_LIVE: p, CHANGES } = mateContent();
-    return replaceMateTag(content, 'PutLiveSheet', () => '*The sheet **' + p.title + '** asks **' + p.ask + '**: ' +
-        p.choices.map((choice) => '**' + choice.title + '** (' + choice.figures + ')').join(' or ') + '. Under it, **' + p.whatGoesOut +
-        '** (' + p.count + ') shows #1 ' + CHANGES[1].title + ' above the button **' + p.title + '**.*');
+    return replaceMateTag(content, 'PutLiveSheet', () => '**' + p.ask + '** ' +
+        p.choices.map((choice) => '**' + choice.title + '** (' + choice.figures + ')').join(' or ') +
+        '. **Set up Production** lists db and web. **' + p.whatGoesOut + '** shows #1 ' + CHANGES[1].title +
+        '. Choose **' + p.title + '** to set up the services, build, deploy and check the app.');
 }
 
-// <ReleaseSheet kind="next|first" /> -> one paragraph: what goes out and the press.
+// <ReleaseSheet /> -> the full sheet reached from Review release.
 function convertReleaseSheetToMarkdown(content) {
     if (!/<ReleaseSheet\b/.test(content)) return content;
-    return replaceMateTag(content, 'ReleaseSheet', (attrs) => releaseText(getAttr(attrs, 'kind') || 'next'));
+    const { RELEASE, CHANGES, MATES } = mateContent();
+    const r = RELEASE.next;
+    const rows = r.changes.map((change) => '#' + change.number + ' ' + CHANGES[change.number].title +
+        ' (' + MATES[change.mate].name + ')').join(' and ');
+    return replaceMateTag(content, 'ReleaseSheet', () => '**Release ' + r.tag + '**. **What goes out** lists ' + rows +
+        '. ' + r.effects.join(' ') + ' Choose **Change version number** below the slider to edit the version. ' +
+        'Confirm with **slide to release ' + r.tag + '**. Wait for **Live in production**.');
 }
 
 function tasksText() {
@@ -1033,7 +1027,7 @@ function convertSideBrowserToMarkdown(content) {
     if (!/<SideBrowser\b/.test(content)) return content;
     const { SIDE_BROWSER: s } = mateContent();
     return replaceMateTag(content, 'SideBrowser', () => '*Mate\u2019s side browser: its version switch reads **' + s.version +
-        '**, then Reload and **Open in new tab**. The page shows ' + s.shows + '. ' + s.versions + '*');
+        '**. The toolbar also has **Reload**, **Copy address** and **Open in new tab**. The page shows ' + s.shows + '. ' + s.versions + '*');
 }
 
 // Four Zerops projects with separate data, as configured for this example.
@@ -1058,13 +1052,13 @@ function convertReleaseResultToMarkdown(content) {
         '. "' + r.line + '" Available action: **' + r.ask + '**.*');
 }
 
-// <RollbackSheet /> -> what leaves, what comes back, what stops.
+// <RollbackSheet /> -> which changes leave production and how the rollback is recorded.
 function convertRollbackSheetToMarkdown(content) {
     if (!/<RollbackSheet\b/.test(content)) return content;
     const { ROLLBACK: r, CHANGES } = mateContent();
-    return replaceMateTag(content, 'RollbackSheet', () => '*The sheet **' + r.title + '**. **' + r.leaves + '**: ' +
-        r.left.map((number) => '#' + number + ' ' + CHANGES[number].title).join(', ') + '. **' + r.comesBack + '**: ' + r.to + ' ' + r.back + '. ' +
-        'Confirm with **slide to roll back to ' + r.to + '**.*');
+    return replaceMateTag(content, 'RollbackSheet', () => '**' + r.title + '**. **' + r.leaves + '** lists ' +
+        r.left.map((number) => '#' + number + ' ' + CHANGES[number].title).join(' and ') +
+        '. Expand **Code** to check the target commit. Confirm with **slide to roll back to ' + r.to + '**. ' + r.savedAs);
 }
 
 function productionReleasesText() {
