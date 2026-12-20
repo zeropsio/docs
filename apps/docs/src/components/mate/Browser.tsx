@@ -33,6 +33,7 @@ export default function Browser({
         : 'Your spot is reserved.'
     );
     setBooked(true);
+    setReveal(true);
   }
   return (
     <div className={styles.browser}>
@@ -40,11 +41,12 @@ export default function Browser({
         <span className={s.version}>
           <StopGlyph stop={preview ? 1 : 0} size={13} />
           {version}
-          <Chevron />
+          {!preview && <Chevron />}
         </span>
         <button
           type="button"
           className={s.reload}
+          data-label={preview}
           aria-label="Reload"
           title="Reload"
           onClick={() => {
@@ -64,21 +66,24 @@ export default function Browser({
           >
             <path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5" />
           </svg>
+          {preview && 'Reload'}
         </button>
-        <span aria-hidden="true" className={s.tools}>
-          <svg
-            width="14"
-            height="14"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            fill="none"
-            viewBox="0 0 24 24"
-          >
-            <rect x="8" y="8" rx="2" width="13" height="13" />
-            <path d="M5 16a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2" />
-          </svg>
-          <Icon name="open" />
-        </span>
+        {!preview && (
+          <span aria-hidden="true" className={s.tools}>
+            <svg
+              width="14"
+              height="14"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              fill="none"
+              viewBox="0 0 24 24"
+            >
+              <rect x="8" y="8" rx="2" width="13" height="13" />
+              <path d="M5 16a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2" />
+            </svg>
+            <Icon name="open" />
+          </span>
+        )}
       </div>
       <NightScene gate={reveal ? shows : ''} showMap={showMap}>
         <button

@@ -868,40 +868,47 @@ function replaceMateTag(content, name, write) {
     });
 }
 
-// What a work card shows, in one sentence or a few: number, title, its stop, whether the next
-// press is yours, the tile it shows, its line and its presses, an open Accept menu.
+// Describe the starting card and the result of each choice in the exercise.
 function workCardText(state, number, title) {
     const { CARD, STOPS, CHANGES, MATE, titleOf, releaseOf } = mateContent();
     const facts = CARD.states[state];
     if (!facts) return null;
-    const name = title || titleOf(number);
-    const parts = [facts.crop
-        ? 'The work card **#' + number + ' ' + name + '**, its Accept arrow open.'
-        : 'The work card **#' + number + ' ' + name + '** is **' + STOPS[facts.at] + '**' + (facts.waits ? '. Look for **Needs you**.' : '.')];
-    if (facts.line === 'making') parts.push('It says "' + CARD.making.line + ' ' + CARD.making.next + '"');
-    if (facts.service === 'running') parts.push('Select **' + CARD.service + '** beside the green dot to open this copy.');
-    if (facts.service === 'building') parts.push('Its tile says **' + CARD.building + '**; there is nothing to open yet.');
-    if (facts.line === 'live') parts.push('It folds to one line: "' + CARD.mergedLive(number, releaseOf(number).tag) + '".');
-    if (facts.line === 'failed') parts.push('**' + CARD.failed.cause + '** appears beside the service. **Merge** is disabled while ' + MATE + ' checks the failure.');
-    if (state === 'review-passed' && number === 1) {
-        parts.push('Reserve a spot as alex@example.com. The count drops from 12 to 11 and stays there after Reload or a duplicate booking.');
+    const change = CHANGES[number];
+    const review = facts.at === 1 && facts.service === 'running' && change && change.shows;
+    const afterMerge = number === 1 ? 'The site is still unpublished.' : 'Visitors still see East gate until release.';
+    const parts = ['**#' + number + ' ' + (title || titleOf(number)) + '** · **' + STOPS[facts.at] + '**' +
+        (facts.waits ? ' · **Needs you**' : '') + '.'];
+    if (facts.menu) {
+        const [accept, automatic] = CARD.accepts;
+        parts.push('**' + accept.label + '** opens a pull request and builds Preview #' + number + '. In this example the build passes. The code on `main` stays unchanged.');
+        parts.push('The arrow beside **Accept** opens **' + CARD.howFar(number) + '**. With **' + automatic.label +
+            '**, Mate merges once checks pass and approvals are in. ' + afterMerge);
+        return parts.join(' ');
     }
-    if (state === 'review-passed' && number === 2) {
-        parts.push('Choose **Show meeting point** to check the West gate map and pin.');
+    if (facts.line === 'making') parts.push(CARD.making.line + ' ' + CARD.making.next);
+    if (facts.service === 'running') parts.push('Select **' + CARD.service + '** beside the green dot to open ' +
+        (review ? 'Preview #' : 'Draft #') + number + '.');
+    if (facts.service === 'building') parts.push('Wait for **' + CARD.building + '** to finish.');
+    if (facts.line === 'live') parts.push(CARD.mergedLive(number, releaseOf(number).tag) + '.');
+    if (facts.line === 'failed') parts.push('**' + CARD.service + '** shows **' + CARD.failed.cause +
+        '**. **Merge** is disabled while ' + MATE + ' works on the fix.');
+    if (review) {
+        if (number === 1) {
+            parts.push('Choose **Reserve a spot** for alex@example.com. The count falls from 12 to 11 and stays there after **Reload** or another attempt with the same email.');
+        } else {
+            parts.push('Choose **Show meeting point** to check ' + change.shows + (number === 2 ? ' and the map pin.' : '.'));
+        }
+        parts.push('**Merge** adds #' + number + ' to `main` and closes the Preview. ' + afterMerge);
+        parts.push('For edits, choose **' + CARD.ask + '**. Sending feedback returns #' + number + ' to **' + STOPS[0] + '**.');
+        return parts.join(' ');
     }
     if (facts.line === 'waits') {
-        const base = (CHANGES[number] && CHANGES[number].builtOn) || 8;
-        const words = CARD.waitsOn(base);
-        parts.push('It says "' + words.line + '" and **' + CARD.builtOn + '** #' + base + ' ' + titleOf(base) + '. Where **Merge** would stand it reads **' + words.word + '**.');
+        const base = (change && change.builtOn) || 8;
+        parts.push('**' + CARD.builtOn + ' #' + base + ' ' + titleOf(base) + '**. This change passed its check. **' +
+            CARD.waitsOn(base).word + '** replaces **Merge** until #' + base + ' merges.');
     }
-    const presses = facts.presses.map((press) =>
-        press === 'ASK' ? '**' + CARD.ask + '**' : press === 'Accept ▾' ? '**Accept** with its arrow (▾)' : '**' + press + '**');
-    if (presses.length === 1) parts.push('Available action: ' + presses[0] + '.');
-    if (presses.length > 1) parts.push('Available actions: ' + presses.join(' and ') + '.');
-    if (facts.menu) {
-        const choices = CARD.accepts.map((choice) => '**' + choice.label + '** ("' + choice.tip + '")').join(' and ');
-        parts.push('The arrow is open: "' + CARD.howFar(number) + '" offers ' + choices + '.');
-    }
+    const presses = facts.presses.filter((press) => press !== 'ASK').map((press) => '**' + press + '**');
+    if (presses.length) parts.push('The card offers ' + presses.join(' and ') + '.');
     return parts.join(' ');
 }
 
@@ -912,8 +919,7 @@ function convertWorkCardToMarkdown(content) {
     return replaceMateTag(content, 'WorkCard', (attrs) => {
         const numberMatch = attrs.match(/\bnumber=\{\s*(\d+)\s*\}/);
         const number = numberMatch ? Number(numberMatch[1]) : CARD.number;
-        const text = workCardText(getAttr(attrs, 'state') || 'draft', number, getAttr(attrs, 'title'));
-        return text === null ? null : '*' + text + '*';
+        return workCardText(getAttr(attrs, 'state') || 'draft', number, getAttr(attrs, 'title'));
     });
 }
 
@@ -923,39 +929,38 @@ function convertChatMessageToMarkdown(content) {
         text.trim().split('\n').map((line) => indent + '> ' + line.trim()).join('\n'));
 }
 
-// The project's Mates in one sentence: whose each is.
-function matesText() {
-    const { MATES, PEOPLE, WORDS } = mateContent();
-    return Object.keys(MATES).map((id) => {
-        const mate = MATES[id];
-        return '**' + mate.name + '** (' + (mate.owner === 'you' ? 'yours, ' + WORDS.toReview(2) : PEOPLE[mate.owner].name + '\u2019s') + ')';
-    }).join(' and ');
-}
-
-// <ProjectPage part="mates" /> -> the project's Mates and the offer of one more.
-function matesPartText() {
-    const { PROJECT, WORDS } = mateContent();
-    return '*The ' + PROJECT.name + ' project page lists its **' + WORDS.mates + '**: ' + matesText() + '. Choose **' +
-        WORDS.addMate + '**: "' + WORDS.addMateLine + '".*';
-}
-
-// <ProjectPage moment="…" stage="true" behind="true" rows="only" /> -> its rows as a table.
+// The conversations show work in review. Main previews show merged code.
 function convertProjectPageToMarkdown(content) {
     if (!/<ProjectPage\b/.test(content)) return content;
-    return replaceMateTag(content, 'ProjectPage', () => matesPartText());
+    const {
+        MATES, PEOPLE, PROJECT, WORDS, CHANGES, MAIN_PREVIEW_POP,
+    } = mateContent();
+    return replaceMateTag(content, 'ProjectPage', () => [
+        '**' + PROJECT.name + ' → ' + WORDS.mates + '**',
+        '',
+        '- Open **' + MATES.fen.name + '** for your conversation about **#8 ' + CHANGES[8].title + '**.',
+        '- Open **' + MATES.rook.name + '** for ' + PEOPLE.teammate.name + '’s conversation about **#9 ' + CHANGES[9].title + '**.',
+        '- **' + MAIN_PREVIEW_POP.door + '** on either card still shows ' + CHANGES[1].shows + '. Both changes are in review.',
+        '- **' + WORDS.addMate + '** offers a personal Mate with its own workspace or an automated Mate that takes tasks from the Board.',
+    ].join('\n'));
 }
 
-// <PutLiveSheet /> -> the plan, services and change included in the first release.
+// The first deployment provisions separate Production services.
 function convertPutLiveSheetToMarkdown(content) {
     if (!/<PutLiveSheet\b/.test(content)) return content;
-    const { PUT_LIVE: p, CHANGES } = mateContent();
-    return replaceMateTag(content, 'PutLiveSheet', () => '**' + p.ask + '** ' +
-        p.choices.map((choice) => '**' + choice.title + '** (' + choice.figures + ')').join(' or ') +
-        '. **Set up Production** lists db and web. **' + p.whatGoesOut + '** shows #1 ' + CHANGES[1].title +
-        '. Choose **' + p.title + '** to set up the services, build, deploy and check the app.');
+    const { PUT_LIVE: p, CHANGES, ROLLBACK } = mateContent();
+    return replaceMateTag(content, 'PutLiveSheet', () => [
+        '**' + p.ask + '** Zerops bills the resources these services use on either plan. Stage is optional.',
+        '',
+        '- **' + p.choices[0].title + '** runs 1 web server and 1 PostgreSQL copy on free Lightweight Core.',
+        '- **' + p.choices[1].title + '** runs 2 web servers and 3 PostgreSQL copies on paid Serious Core.',
+        '',
+        '**' + p.whatGoesOut + '** lists #1 ' + CHANGES[1].title + '. **' + p.title + '** starts **Set up Production** for db and web. ' +
+            'Zerops builds, deploys and checks the app. At the public address, ' + ROLLBACK.to + ' shows ' +
+            CHANGES[1].shows + ' with **12 of 12 spots left**. The test booking stayed in development.',
+    ].join('\n'));
 }
 
-// <ReleaseSheet /> -> the full sheet reached from Review release.
 function convertReleaseSheetToMarkdown(content) {
     if (!/<ReleaseSheet\b/.test(content)) return content;
     const { RELEASE, CHANGES, MATES } = mateContent();
@@ -963,26 +968,28 @@ function convertReleaseSheetToMarkdown(content) {
     const rows = r.changes.map((change) => '#' + change.number + ' ' + CHANGES[change.number].title +
         ' (' + MATES[change.mate].name + ')').join(' and ');
     return replaceMateTag(content, 'ReleaseSheet', () => '**Release ' + r.tag + '**. **What goes out** lists ' + rows +
-        '. ' + r.effects.join(' ') + ' Choose **Change version number** below the slider to edit the version. ' +
-        'Confirm with **slide to release ' + r.tag + '**. Wait for **Live in production**.');
+        '. ' + r.effects.join(' ') + ' **Change version number** requires a version newer than every previous release. ' +
+        'Confirm with **slide to release ' + r.tag + '**. When the sheet says **Live in production**, visitors see the West gate map at the same address. ' +
+        'The original booking stays in place, with **11 of 12 spots left**.');
 }
 
-function tasksText() {
-    const { TASKS, CHANGES, WORDS, MATE } = mateContent();
-    const way = TASKS.way.map((step) => step.name + (step.count === undefined ? '' : ' ' + step.count)).join(', ');
-    const out = ['*' + WORDS.tasks(MATE) + ', opened from the app bar, lists the work that waits for you under **' + TASKS.title +
-        '**, with **' + WORDS.taskBoard + '** beside it for the whole project. Task overview: ' + way + '.*', ''];
-    for (const group of TASKS.groups) {
-        out.push('- **' + group.name + '**: ' + group.rows.map((row) => '#' + row.number + ' ' + CHANGES[row.number].title +
-            (row.note ? ', ' + row.note : '') + (row.press ? ' (**' + row.press + '**)' : '')).join('; '));
-    }
-    return out.join('\n');
-}
-
-// <TasksPanel /> -> the panel's groups as a list.
+// The review panel shows one independent Draft and two dependent pull requests.
 function convertTasksPanelToMarkdown(content) {
     if (!/<TasksPanel\b/.test(content)) return content;
-    return replaceMateTag(content, 'TasksPanel', () => tasksText());
+    const { TASKS, CHANGES, WORDS, MATE } = mateContent();
+    const [drafts, prs] = TASKS.groups;
+    const [draft] = drafts.rows;
+    const [base, next] = prs.rows;
+    const label = ({ number }) => '#' + number + ' ' + CHANGES[number].title;
+    return replaceMateTag(content, 'TasksPanel', () => [
+        '**' + WORDS.tasks(MATE) + ' → ' + TASKS.title + '**',
+        '',
+        '- **' + drafts.name + '.** ' + label(draft) + ' is independent. **Accept** starts its Preview build. After a successful build, review the gallery before merging.',
+        '- **' + prs.name + '.** ' + label(next) + ' says **' + next.note + '**. Its directions depend on the new meeting point in ' + label(base) + '.',
+        '',
+        'Choose **Merge** on #' + base.number + '. Once its checks pass, #' + next.number +
+            ' can merge too. Visitors still see East gate until release.',
+    ].join('\n'));
 }
 
 // <ServiceWake /> -> the sleeping tile and the pane that wakes it.
@@ -1012,95 +1019,94 @@ function convertChangeTourToMarkdown(content) {
         scene.caption).join('\n'));
 }
 
-// <Orientation /> -> where things are on Mate's screen, in one paragraph.
+// Both requests and the reservation happen in the same example Draft.
 function convertOrientationToMarkdown(content) {
     if (!/<Orientation\b/.test(content)) return content;
-    const { ORIENTATION: o, PROJECT, MATE } = mateContent();
+    const { ORIENTATION: o, PROJECT, MATE, CARD } = mateContent();
     return replaceMateTag(content, 'Orientation', () => [
-        '**' + PROJECT.name + ' · ' + MATE + '**',
+        '**Draft #' + o.number + ' · ' + o.title + '**',
         '',
-        '> You: ' + o.message,
-        '>',
-        '> ' + MATE + ': ' + o.reply,
-        '',
-        'Open **' + PROJECT.service + '** on **#' + o.number + ' ' + o.title + '**. The side browser shows **' + o.version +
-            '**. Select **' + o.button + '** to reveal **' + o.shows + '**.',
+        '1. Ask ' + MATE + ' to build the page. “' + o.message + '” ' + MATE + ' starts the web service and tests the button. **' + o.button + '** reveals **' + o.shows + '**.',
+        '2. Choose **' + CARD.ask + '**. Check for **On #' + o.number + '** in the message box, then send “' + o.followup + '”',
+        '3. ' + MATE + ' adds PostgreSQL and checks the form. Reopen **' + PROJECT.service + '** on the same Draft.',
+        '4. Choose **Reserve a spot** for draft@example.com. The page shows **11 of 12 spots left** and confirms ' + o.shows + '.',
     ].join('\n'));
 }
 
-// <SideBrowser /> -> the side browser's bar and page in one paragraph.
+// <SideBrowser /> -> the version label and the effect of reloading.
 function convertSideBrowserToMarkdown(content) {
     if (!/<SideBrowser\b/.test(content)) return content;
     const { SIDE_BROWSER: s } = mateContent();
-    return replaceMateTag(content, 'SideBrowser', () => '*Mate\u2019s side browser: its version switch reads **' + s.version +
-        '**. The toolbar also has **Reload**, **Copy address** and **Open in new tab**. The page shows ' + s.shows + '. ' + s.versions + '*');
+    return replaceMateTag(content, 'SideBrowser', () => 'The side browser shows **' + s.version +
+        '**. Choose **Show meeting point** to reveal **' + s.shows + '**. **Reload** hides it again. In Mate, ' +
+        'the version switch identifies the change or hostname. The other toolbar icons copy the address and open it in a new tab.');
 }
 
-// Four Zerops projects with separate data, as configured for this example.
+// A test reservation writes to the Mate’s development database only.
 function convertLayersToMarkdown(content) {
     if (!/<Layers\b/.test(content)) return content;
-    const { LAYERS, PROJECT } = mateContent();
+    const { MATE } = mateContent();
     return replaceMateTag(content, 'Layers', () => [
-        '**' + PROJECT.name + ' · Test and live data**',
-        '',
-        'Make a test booking in Fen’s Preview. Fen’s database gains a test record. The public site still has its original visitor booking and 11 spots left.',
-        '',
-        ...LAYERS.map((place) => '- **' + place.title + '** (' + place.purpose + ') — ' + place.data + '. ' + place.example),
+        '- **Development.** Choose **Reserve a spot** in ' + MATE + '’s Preview. The count falls from 12 to 11. In **' + MATE +
+            ' → Data → db → reservations**, one new row has `id` 1 and `email_key` alex@example.com.',
+        '- **Production.** Its separate database still has one visitor booking and 11 spots left.',
     ].join('\n'));
 }
 
-// <ReleaseResult /> -> each service's steps and the way out.
+// The release failed partway through. The site already serves the new web version.
 function convertReleaseResultToMarkdown(content) {
     if (!/<ReleaseResult\b/.test(content)) return content;
     const { RELEASE_RESULT: r } = mateContent();
-    return replaceMateTag(content, 'ReleaseResult', () => '*The sheet **' + r.title + '**: ' +
-        r.services.map((service) => '**' + service.name + '** ' + service.steps.join(', ') + (service.failed ? ', with **' + r.runAgain + '**' : '')).join('; ') +
-        '. "' + r.line + '" Available action: **' + r.ask + '**.*');
+    const [web, maps] = r.services;
+    return replaceMateTag(content, 'ReleaseResult', () => [
+        '**' + r.title + '**. **' + web.name + '** is live. **' + maps.name + '** shows **' + maps.steps.at(-1) + '**. Visitors see West gate without the map.',
+        '',
+        '- **' + r.runAgain + '** rebuilds and redeploys only ' + maps.name + ' at the same commit. The location stays visible while the map recovers.',
+        '- **' + r.ask + '** shows the request to investigate, fix and release again.',
+    ].join('\n'));
 }
 
-// <RollbackSheet /> -> which changes leave production and how the rollback is recorded.
 function convertRollbackSheetToMarkdown(content) {
     if (!/<RollbackSheet\b/.test(content)) return content;
     const { ROLLBACK: r, CHANGES } = mateContent();
     return replaceMateTag(content, 'RollbackSheet', () => '**' + r.title + '**. **' + r.leaves + '** lists ' +
         r.left.map((number) => '#' + number + ' ' + CHANGES[number].title).join(' and ') +
-        '. Expand **Code** to check the target commit. Confirm with **slide to roll back to ' + r.to + '**. ' + r.savedAs);
+        '. Expand **Code** to check the target commit. Confirm with **slide to roll back to ' + r.to + '**. ' + r.savedAs +
+        ' Visitors see East gate again without the map. The original booking stays in the database, with **11 of 12 spots left**.');
 }
 
 function productionReleasesText() {
     const { PRODUCTION } = mateContent();
     return PRODUCTION.releases.map((release) => '- **' + release.tag + '** ' + release.title + (release.live ? ', marked **' + PRODUCTION.live + '**' : '') +
-        ': ' + release.line + ', ' + release.at + (release.rollBack ? '. Hover to see **' + PRODUCTION.rollBack(release.tag) + '**' : '') + '.').join('\n');
+        ' · ' + release.line + ', ' + release.at + (release.rollBack ? '. The row offers **' + PRODUCTION.rollBack(release.tag) + '**' : '') + '.').join('\n');
 }
 
-// <ProductionPage part="releases" /> -> Production's page, or its Releases, as a list.
+// The same version, release time and URL as the selected Production view.
 function convertProductionPageToMarkdown(content) {
     if (!/<ProductionPage\b/.test(content)) return content;
     const { PRODUCTION, PROJECT } = mateContent();
     return replaceMateTag(content, 'ProductionPage', (attrs) => {
-        const releases = '**' + PRODUCTION.sections.releases + '**, newest first:\n\n' + productionReleasesText();
+        const releases = '**' + PRODUCTION.sections.releases + '**, newest first\n\n' + productionReleasesText();
         if (getAttr(attrs, 'part') === 'releases') return releases;
         const tag = getAttr(attrs, 'tag');
-        const live = PRODUCTION.releases.find((release) => release.tag === tag) || PRODUCTION.releases[0];
-        if (getAttr(attrs, 'part') === 'top') {
-            return '*' + PRODUCTION.title + '\u2019s page: **' + PRODUCTION.live + '**, ' + live.tag + ' ("' + live.title + '"). **' +
-                PRODUCTION.sections.addresses + '**: ' + PROJECT.address + ', opened in a new tab.*';
-        }
+        const live = PRODUCTION.releases.find((release) => release.tag === tag)
+            || PRODUCTION.releases[0];
+        const summary = '**' + PRODUCTION.title + ' · ' + PRODUCTION.live + '** ' + live.tag + ' (“' + live.title + '”), ' + live.at + '.';
+        const address = '**' + PRODUCTION.sections.addresses + '** lists `' + PROJECT.address + '`.';
+        if (getAttr(attrs, 'part') === 'top') return summary + ' ' + address;
         const service = PRODUCTION.services[0];
-        return ['*' + PRODUCTION.title + '\u2019s page: **' + PRODUCTION.live + '**, ' + live.tag + ' ("' + live.title + '"), with **' +
-            PRODUCTION.platform + '** at the top.*', '', releases, '',
-            '**' + PRODUCTION.sections.addresses + '**: ' + PROJECT.address + '. **' + PRODUCTION.sections.services + '**: ' + service.name + ', ' +
-            service.containers + ', ' + service.cost + '. **' + PRODUCTION.sections.vault + '**: "' + PRODUCTION.noValues + '"'].join('\n');
+        return [summary + ' The header offers **' + PRODUCTION.platform + '**.', '', releases, '', address,
+            '**' + PRODUCTION.sections.services + '** lists ' + service.name + ', ' + service.containers + ', ' + service.cost +
+            '. **' + PRODUCTION.sections.vault + '** shows “' + PRODUCTION.noValues + '”'].join('\n');
     });
 }
 
-// <NewProjectForm /> -> the two ways the form says what stops it.
 function convertNewProjectFormToMarkdown(content) {
     if (!/<NewProjectForm\b/.test(content)) return content;
     const { NEW_PROJECT } = mateContent();
     return replaceMateTag(content, 'NewProjectForm', () => [
-        '- Without the right to create projects, the form shows only "' + NEW_PROJECT.rights + '" in its place.',
-        '- At Zerops\u2019 project limit, **' + NEW_PROJECT.start + '** waits and under it says: "' + NEW_PROJECT.limit + '" Then **' + NEW_PROJECT.credit + '**.',
+        '- **Your permissions.** The form is missing. “' + NEW_PROJECT.rights + '”',
+        '- **Project limit.** **' + NEW_PROJECT.start + '** is disabled. “' + NEW_PROJECT.limit + '” **' + NEW_PROJECT.credit + '**.',
     ].join('\n'));
 }
 
@@ -1113,32 +1119,42 @@ function convertContextRingToMarkdown(content) {
         '", with a meter at ' + CONTEXT.percent + ', **' + CONTEXT.compact + '** and **' + CONTEXT.fresh + '**.*');
 }
 
-// <AccessPanel /> -> who has access by role, who merges and releases, and grants.
+// The access panel shows organization roles. The merge rule only narrows them.
 function convertAccessPanelToMarkdown(content) {
     if (!/<AccessPanel\b/.test(content)) return content;
     const { ACCESS, PEOPLE } = mateContent();
     return replaceMateTag(content, 'AccessPanel', () => [
-        '**' + ACCESS.title + '**, as **' + ACCESS.manage + '** shows it. **' + ACCESS.byRole + '**, with **' + ACCESS.invite + '**:',
+        '**' + ACCESS.manage + ' → ' + ACCESS.byRole + '**',
         '',
-        ...ACCESS.groups.map((group) => '- **' + group.name + '** ("' + group.line + '"): ' +
-            group.people.map((id) => PEOPLE[id].name + (id === 'you' ? ' (' + ACCESS.you + ')' : '')).join(', ') +
-            (group.people.includes('you') ? '' : '. Each has **' + ACCESS.changeRole + '**')),
-        '',
-        '**' + ACCESS.merging.title + '**: "' + ACCESS.merging.line + '", with **' + ACCESS.merging.press + '**.',
-        '',
-        '**' + ACCESS.grant.title + '** ("' + ACCESS.grant.rule + '"), with **' + ACCESS.grant.press + '**: "' + ACCESS.grant.none + '"',
+        ...ACCESS.groups.map((group) => '- **' + group.name + '** · ' +
+            group.people.map((id) => PEOPLE[id].name + (id === 'you' ? ' (' + ACCESS.you + ')' : '')).join(' and ') +
+            '. ' + group.line + '.'),
     ].join('\n'));
 }
 
-// The task recipient and permission selections are examples, not site defaults.
 function convertMergingDialogToMarkdown(content) {
-    if (!/<(?:MergingDialog|TaskAssignment)\b/.test(content)) return content;
-    const { MERGING, PEOPLE, ASSIGN } = mateContent();
-    const out = replaceMateTag(content, 'TaskAssignment', () =>
-        '**' + ASSIGN.mode + '** → **For** → **' + ASSIGN.selected + '**. ' + ASSIGN.title + '. Only ' + ASSIGN.selected + ' can take it. Choosing **Any Mate** allows an eligible automated Mate to pick it up.');
-    return replaceMateTag(out, 'MergingDialog', () =>
-        '**' + MERGING.title + '** — ' + MERGING.choices[1] + '.\n\n' +
-        MERGING.reviewers.map(({who, role, allowed}) => '- ' + PEOPLE[who].name + ' (' + role + ') · ' + (allowed ? 'selected' : 'unchecked')).join('\n'));
+    if (!/<MergingDialog\b/.test(content)) return content;
+    const { MERGING: m, PEOPLE } = mateContent();
+    const picked = m.reviewers
+        .filter(({ allowed }) => allowed)
+        .map(({ who }) => PEOPLE[who].name).join(' and ');
+    return replaceMateTag(content, 'MergingDialog', () => '**' + m.title + '**. Choose **' + m.choices[1] + '**. ' +
+        'The example starts with ' + picked + ' selected. Select ' + PEOPLE.sam.name + ' as well and choose **' +
+        m.save + '**. Only ' + picked + ' can merge. ' + PEOPLE.sam.name + ' still needs developer access. ' +
+        PEOPLE.ada.name + ' can prepare a Draft and request a merge.');
+}
+
+function convertTaskAssignmentToMarkdown(content) {
+    if (!/<TaskAssignment\b/.test(content)) return content;
+    const { ASSIGN, PEOPLE, MATE } = mateContent();
+    return replaceMateTag(content, 'TaskAssignment', () => [
+        '**' + ASSIGN.mode + '** · ' + ASSIGN.title + '. The **For** field determines what happens after **Put on board**.',
+        '',
+        '- **' + ASSIGN.selected + '** reserves the task for ' + PEOPLE.teammate.name + '’s Mate. In **Backlog**, ' +
+            PEOPLE.teammate.name + ' chooses **Take**. The check moves to **In progress**.',
+        '- **' + MATE + '** reserves it for your Mate. You choose **Take** to start the check.',
+        '- **Any Mate** leaves the task open. An eligible automated Mate can start immediately.',
+    ].join('\n'));
 }
 
 function convertChangeLifeToMarkdown(content) {
@@ -1151,15 +1167,12 @@ function convertChangeLifeToMarkdown(content) {
     });
 }
 
-// <TwoAnswers /> -> what you try in Mate, then what visitors use, at the same moment.
+// Follow one branch through review, merge and a manual release.
 function convertTwoAnswersToMarkdown(content) {
     if (!/<TwoAnswers\b/.test(content)) return content;
     const { TWO_ANSWERS: t, CHANGE_LIFE } = mateContent();
     return replaceMateTag(content, 'TwoAnswers', () => [
-        '*One project, two meeting points at the same time.*',
-        '',
-        '- **' + t.mate.head + '** · ' + t.mate.line + ' shows **' + t.mate.shows + '** on the new map.',
-        '- **' + t.visitors.head + '** · ' + t.visitors.line + ' ' + t.visitors.tag + ' still shows **' + t.visitors.shows + '**.',
+        '**#' + t.change + ' ' + t.title + ' · Manual release on Zerops**',
         '',
         ...CHANGE_LIFE.one.map(([step], i) => (i + 1) + '. **' + step.title + '** — ' + step.detail),
     ].join('\n'));
@@ -1177,35 +1190,42 @@ function convertMainPreviewPopToMarkdown(content) {
     });
 }
 
-// <PlacesNow /> -> each copy as a list item: what it is, what it runs, where to open it, who can.
+// Three destinations for the same app at the same moment.
 function convertPlacesNowToMarkdown(content) {
     if (!/<PlacesNow\b/.test(content)) return content;
-    const { PLACES_NOW: p } = mateContent();
-    return replaceMateTag(content, 'PlacesNow', () => p.rows.map((row) => {
-        if (row.kind === 'stage') return '- **' + row.name + '**: no Stage yet, so it offers **' + row.add + '**. ' + row.line;
-        const facts = [row.stopWord, row.status, row.runs, row.where, row.shows ? 'shows ' + row.shows : null,
-            row.open ? 'open it from ' + row.open : null, row.newTab, row.kind === 'production' ? p.visitors : p.anyone].filter(Boolean);
-        return '- **' + row.name + '**' + (row.title ? ' ' + row.title : '') + (row.tag ? ', ' + row.tag : '') + ': ' + facts.join('; ') + '.';
-    }).join('\n'));
-}
-
-// <SharedPreview /> -> the two projects and what calls what.
-function convertSharedPreviewToMarkdown(content) {
-    if (!/<SharedPreview\b/.test(content)) return content;
-    const { SHARED_PREVIEW: s } = mateContent();
-    return replaceMateTag(content, 'SharedPreview', () => [
-        '- **' + s.mate.head + '** · Both websites (' + s.mate.previews.map((p) => p.line).join(' and ') +
-        ') call the API in the main preview. The shared test database holds 1 booking. Both show **11 spots left**.',
-        '- **' + s.production.head + '** · The live website calls its own API. The live database holds 0 bookings. Visitors see **12 spots left**.',
+    const { PLACES_NOW, MATE } = mateContent();
+    const [draft, main, stage, production] = PLACES_NOW.rows;
+    return replaceMateTag(content, 'PlacesNow', () => [
+        '- **' + draft.name + '** · **Change card → web** shows the ' + main.shows + ' map and a photo gallery.',
+        '- **' + main.name + '** · **' + MATE + ' → Main preview → web** shows the ' + main.shows +
+            ' map without the gallery. Changes #8 and #9 have merged.',
+        '- **' + production.name + '** · **Production → Addresses** still opens ' + production.tag + ' at ' + production.shows + '.',
+        '- **' + stage.name + '** hasn’t been added to this project.',
     ].join('\n'));
 }
 
-// <Figure caption="…">…</Figure> -> what is inside, already as text, then the caption in italics.
-// The caption is read whole (it may hold an apostrophe), so it must not hold a double quote.
+// A shared test booking only becomes visible to the second Preview on reload.
+function convertSharedPreviewToMarkdown(content) {
+    if (!/<SharedPreview\b/.test(content)) return content;
+    const { SHARED_PREVIEW: s } = mateContent();
+    const [first, second] = s.mate.previews;
+    return replaceMateTag(content, 'SharedPreview', () => [
+        '- In **' + s.mate.head + '** both websites call the main preview’s API. Choose **Reserve a spot** in **' + first.line +
+            '**. One row appears in `db / reservations` and the page shows **11 spots left**.',
+        '- **' + second.line + '** still shows 12. Choose **Reload** and it also shows **11 spots left**. The shared table still holds one booking.',
+        '- **' + s.production.head + '** uses its own database. Visitors still see **12 spots left** and there are no live bookings.',
+    ].join('\n'));
+}
+
+// The static equivalent of a rehearsal includes the outcome in place of
+// instructions to click, drag or reset controls that only exist on the web.
 function convertFigureToMarkdown(content) {
     if (!/<Figure\b/.test(content)) return content;
     return content.replace(/^([ \t]*)<Figure\b([^>]*)>[ \t]*\n([\s\S]*?)\n[ \t]*<\/Figure>/gm, (match, indent, attrs, inner) => {
-        const caption = (attrs.match(/caption="([^"]*)"/) || [])[1];
+        const practice = /<(?:Orientation|ChangeLife|TwoAnswers|TaskAssignment|MergingDialog|TasksPanel|ProjectPage)\b/.test(inner)
+            || /<(?:PutLiveSheet|ReleaseSheet|RollbackSheet|ReleaseResult|SharedPreview|PlacesNow|Layers)\b/.test(inner)
+            || /<WorkCard\b[^>]*\bstate=["'](?:accept|review-passed)["']/.test(inner);
+        const caption = !practice && (attrs.match(/caption="([^"]*)"/) || [])[1];
         const lines = inner.split('\n');
         const cut = Math.min(...lines.filter((line) => line.trim() !== '').map((line) => line.match(/^[ \t]*/)[0].length));
         const body = lines.map((line) => indent + line.slice(Number.isFinite(cut) ? cut : 0)).join('\n');
@@ -1215,7 +1235,7 @@ function convertFigureToMarkdown(content) {
 
 // Every Mate picture to text, in one pass the page converter calls.
 function convertMateKitToMarkdown(content) {
-    let out = content;
+    let out = convertFigureToMarkdown(content);
     out = convertServiceWakeToMarkdown(out);
     out = convertVaultAskToMarkdown(out);
     out = convertReleaseResultToMarkdown(out);
@@ -1229,6 +1249,7 @@ function convertMateKitToMarkdown(content) {
     out = convertContextRingToMarkdown(out);
     out = convertAccessPanelToMarkdown(out);
     out = convertMergingDialogToMarkdown(out);
+    out = convertTaskAssignmentToMarkdown(out);
     out = convertProjectPageToMarkdown(out);
     out = convertReleaseSheetToMarkdown(out);
     out = convertPutLiveSheetToMarkdown(out);
@@ -1240,7 +1261,6 @@ function convertMateKitToMarkdown(content) {
     out = convertMainPreviewPopToMarkdown(out);
     out = convertPlacesNowToMarkdown(out);
     out = convertSharedPreviewToMarkdown(out);
-    out = convertFigureToMarkdown(out);
     return out;
 }
 

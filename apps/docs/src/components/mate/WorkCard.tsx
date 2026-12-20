@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import delivery from './delivery.module.css';
 import tokens from './tokens.module.css';
 import styles from './figures.module.css';
 import s from './cues.module.css';
@@ -47,13 +48,26 @@ export function StepRow({
   );
 }
 
-function AcceptMenu({ number }: { number: number }) {
+type Decision = 'accept' | 'auto' | 'merge' | 'feedback';
+
+function AcceptMenu({
+  number,
+  choose,
+}: {
+  number: number;
+  choose: (decision: Decision) => void;
+}) {
   return (
     <div className={`${styles.menu} ${s.menu}`}>
       <div className={styles.menuHead}>{CARD.howFar(number)}</div>
       {CARD.accepts.map((choice: { label: string; tip: string }, i: number) => (
-        <div className={styles.menuItem} key={choice.label}>
-          <div className={s.choice}>
+        <button
+          type="button"
+          className={styles.menuItem}
+          key={choice.label}
+          onClick={() => choose(i === 0 ? 'accept' : 'auto')}
+        >
+          <span className={s.choice}>
             <span className={styles.menuLabel}>{choice.label}</span>
             <span aria-hidden="true" className={s.trail}>
               {STOPS.map((name: string, step: number) => (
@@ -65,9 +79,9 @@ function AcceptMenu({ number }: { number: number }) {
                 />
               ))}
             </span>
-          </div>
+          </span>
           <span className={styles.menuTip}>{choice.tip}</span>
-        </div>
+        </button>
       ))}
     </div>
   );
@@ -95,8 +109,25 @@ export default function WorkCard({
   const review =
     facts.at === 1 && facts.service === 'running' && Boolean(change?.shows);
   const booking = review && number === 1;
-  const [preview, setPreview] = useState(false);
-  const [menu, setMenu] = useState(Boolean(facts.menu));
+  // null means the local browser hasn't opened yet. Closing and reopening keeps its sample data.
+  const [preview, setPreview] = useState<boolean | null>(null);
+  const [menu, setMenu] = useState(false);
+  const [decision, setDecision] = useState<Decision | null>(null);
+  const result = useRef<HTMLDivElement>(null);
+  const exercise =
+    facts.menu || review || (facts.at === 0 && facts.service === 'running');
+  const merged = decision === 'auto' || decision === 'merge';
+  const at = merged ? 2 : decision === 'accept' ? 1 : facts.at;
+  const waits = !decision && facts.waits;
+
+  function choose(action: Decision | null) {
+    setMenu(false);
+    setPreview(null);
+    setDecision(action);
+    if (action) {
+      requestAnimationFrame(() => result.current?.focus());
+    }
+  }
   const service = (
     <>
       <span aria-hidden="true" className={styles.okDot} />
@@ -108,163 +139,217 @@ export default function WorkCard({
             ? 'Night Walk page with the meeting point button'
             : name}
       </span>
-      <Icon name="open" size={15} />
+      {!exercise && <Icon name="open" size={15} />}
     </>
   );
 
   return (
-    <div className={`${tokens.kit} ${s.work}`}>
-      <div
-        aria-label={`Work card #${number}, ${STOPS[facts.at]}`}
-        className={`${styles.card} ${s.card}`}
-        role="group"
-      >
-        <div className={styles.cardHead}>
-          <span className={`${styles.number} ${s.number}`}>#{number}</span>
-          <span className={styles.cardTitle}>{name}</span>
-          <span className={s.more}>
-            <Icon name="dots" size={16} />
-          </span>
+    <div
+      data-diagram={exercise ? 'work' : undefined}
+      className={exercise ? delivery.demo : undefined}
+    >
+      {exercise && (
+        <div className={delivery.practice}>
+          <span>Interactive example</span>
+          <button type="button" onClick={() => choose(null)}>
+            Reset
+          </button>
         </div>
-        <div className={s.status}>
-          <StepRow at={facts.at} waits={facts.waits} />
-          {facts.waits && <span className={s.badge}>Needs you</span>}
-        </div>
-
-        {facts.line === 'making' && (
-          <p className={styles.cardLine}>
-            <Face shape={MATES.fen.shape} size={14} tint={MATES.fen.tint} />
-            {CARD.making.line} {CARD.making.next}
-          </p>
-        )}
-        {facts.service === 'running' && (
-          <div className={styles.cardRow}>
-            {review || onOpen ? (
-              <button
-                type="button"
-                className={s.site}
-                aria-label={`${preview ? 'Close' : 'Open'} ${CARD.service} in ${review ? 'Preview' : 'Draft'} #${number}`}
-                aria-expanded={review ? preview : undefined}
-                onClick={onOpen ?? (() => setPreview(!preview))}
-              >
-                {service}
-              </button>
-            ) : (
-              <span className={s.site}>{service}</span>
-            )}
-            {review && (
-              <span className={s.hint}>
-                {preview ? `Preview #${number}` : 'Try the Preview'}
-              </span>
-            )}
+      )}
+      <div className={`${tokens.kit} ${s.work}`}>
+        <div
+          aria-label={`Work card #${number}, ${STOPS[at]}`}
+          className={`${styles.card} ${s.card}`}
+          role="group"
+        >
+          <div className={styles.cardHead}>
+            <span className={`${styles.number} ${s.number}`}>#{number}</span>
+            <span className={styles.cardTitle}>{name}</span>
           </div>
-        )}
-        {facts.service === 'building' && (
-          <span className={s.site}>
-            <span aria-hidden="true" className={styles.busyDot} />
-            {CARD.service}
-          </span>
-        )}
-        {failed && (
-          <span className={s.site}>
-            <span className={s.cross}>
-              <Icon name="close" size={14} />
-            </span>
-            <b>{CARD.service}</b>
-            <span className={styles.muted}>{CARD.failed.cause}</span>
-          </span>
-        )}
-        {facts.line === 'live' && (
-          <p className={styles.cardLine}>
-            {CARD.merged(number)} · {CARD.liveIn}{' '}
-            <code className={styles.tag}>{releaseOf(number)?.tag}</code>
-          </p>
-        )}
-        {facts.line === 'waits' && (
-          <>
-            <p className={styles.cardLine}>{CARD.waitsOn(base).line}</p>
-            <p className={styles.cardLine}>
-              {CARD.builtOn} <span className={styles.number}>#{base}</span>{' '}
-              {titleOf(base)}
-            </p>
-            <div className={styles.cardRow}>
-              <span className={styles.pressOff}>{CARD.waitsOn(base).word}</span>
+          <div className={s.status}>
+            <StepRow at={at} waits={waits} />
+            {waits && <span className={s.badge}>Needs you</span>}
+          </div>
+
+          {decision && (
+            <div className={s.outcome} ref={result} tabIndex={-1} role="status">
+              <strong>
+                {merged
+                  ? `#${number} is now on main.`
+                  : decision === 'feedback'
+                    ? `On #${number} ${name}`
+                    : `Preview #${number} is ready.`}
+              </strong>
+              {decision === 'accept' &&
+                'The build passed. Try the Preview below before deciding whether to merge.'}
+              {decision === 'feedback' &&
+                'Sending feedback to Fen on this change returns it to In progress.'}
+              {merged && (
+                <span>
+                  {decision === 'auto'
+                    ? 'Checks passed and all approvals were in, so Mate merged automatically.'
+                    : 'The Preview closed.'}{' '}
+                  {number === 1
+                    ? 'The site is still unpublished.'
+                    : 'In this example visitors still see East gate until you release.'}
+                </span>
+              )}
             </div>
-          </>
-        )}
-        {(facts.presses.length > 0 ||
-          failed ||
-          facts.service === 'building') && (
-          <div className={styles.cardRow}>
-            {failed && <span className={styles.pressOff}>Merge</span>}
-            {facts.presses.map((press: string) => {
-              if (press === 'Accept ▾') {
-                return (
-                  <span className={`${styles.press} ${s.accept}`} key={press}>
-                    Accept
-                    {facts.menu ? (
+          )}
+          {facts.line === 'making' && (
+            <p className={styles.cardLine}>
+              <Face shape={MATES.fen.shape} size={14} tint={MATES.fen.tint} />
+              {CARD.making.line} {CARD.making.next}
+            </p>
+          )}
+          {!decision && !facts.menu && facts.service === 'running' && (
+            <div className={styles.cardRow}>
+              {review || onOpen ? (
+                <button
+                  type="button"
+                  className={s.site}
+                  aria-label={`${preview ? 'Close' : 'Open'} ${CARD.service} in ${review ? 'Preview' : 'Draft'} #${number}`}
+                  aria-expanded={review ? Boolean(preview) : undefined}
+                  onClick={onOpen ?? (() => setPreview(!preview))}
+                >
+                  {service}
+                </button>
+              ) : (
+                <span className={s.site}>{service}</span>
+              )}
+              {review && (
+                <span className={s.hint}>
+                  {preview ? `Preview #${number}` : 'Try the Preview'}
+                </span>
+              )}
+            </div>
+          )}
+          {facts.service === 'building' && (
+            <span className={s.site}>
+              <span aria-hidden="true" className={styles.busyDot} />
+              {CARD.service}
+            </span>
+          )}
+          {failed && (
+            <span className={s.site}>
+              <span className={s.cross}>
+                <Icon name="close" size={14} />
+              </span>
+              <b>{CARD.service}</b>
+              <span className={styles.muted}>{CARD.failed.cause}</span>
+            </span>
+          )}
+          {facts.line === 'live' && (
+            <p className={styles.cardLine}>
+              {CARD.merged(number)} · {CARD.liveIn}{' '}
+              <code className={styles.tag}>{releaseOf(number)?.tag}</code>
+            </p>
+          )}
+          {facts.line === 'waits' && (
+            <>
+              <p className={styles.cardLine}>{CARD.waitsOn(base).line}</p>
+              <p className={styles.cardLine}>
+                {CARD.builtOn} <span className={styles.number}>#{base}</span>{' '}
+                {titleOf(base)}
+              </p>
+              <div className={styles.cardRow}>
+                <span className={styles.pressOff}>
+                  {CARD.waitsOn(base).word}
+                </span>
+              </div>
+            </>
+          )}
+          {!decision &&
+            (facts.presses.length > 0 ||
+              failed ||
+              facts.service === 'building') && (
+              <div className={styles.cardRow}>
+                {failed && <span className={styles.pressOff}>Merge</span>}
+                {facts.presses.map((press: string) => {
+                  if (press === 'Accept ▾') {
+                    return (
+                      <span
+                        className={`${styles.press} ${s.accept}`}
+                        key={press}
+                      >
+                        <button
+                          type="button"
+                          className={s.primary}
+                          onClick={() => choose('accept')}
+                        >
+                          Accept
+                        </button>
+                        <button
+                          type="button"
+                          className={s.arrow}
+                          aria-label={CARD.howFar(number)}
+                          aria-expanded={menu}
+                          onClick={() => setMenu(!menu)}
+                        >
+                          <Chevron />
+                        </button>
+                      </span>
+                    );
+                  }
+                  if (press === 'Merge' && review) {
+                    return (
                       <button
                         type="button"
-                        className={s.arrow}
-                        aria-label={CARD.howFar(number)}
-                        aria-expanded={menu}
-                        onClick={() => setMenu(!menu)}
+                        key={press}
+                        className={s.primary}
+                        onClick={() => choose('merge')}
                       >
-                        <Chevron />
+                        Merge
                       </button>
-                    ) : (
-                      <Chevron />
-                    )}
-                  </span>
-                );
-              }
-              if (press === 'ASK' && onAsk) {
-                return (
-                  <button
-                    key={press}
-                    className={s.ask}
-                    type="button"
-                    onClick={onAsk}
-                  >
-                    {CARD.ask}
-                  </button>
-                );
-              }
-              return (
-                <span
-                  key={press}
-                  className={
-                    press === 'Merge' ? styles.press : styles.pressQuiet
+                    );
                   }
-                >
-                  {press === 'ASK' ? CARD.ask : press}
-                </span>
-              );
-            })}
-            {facts.service === 'building' && (
-              <span className={styles.cardLine}>{CARD.building}</span>
+                  if (press === 'ASK') {
+                    return onAsk || review ? (
+                      <button
+                        key={press}
+                        className={s.ask}
+                        type="button"
+                        onClick={onAsk ?? (() => choose('feedback'))}
+                      >
+                        {CARD.ask}
+                      </button>
+                    ) : null;
+                  }
+                  return (
+                    <span key={press} className={styles.pressQuiet}>
+                      {press}
+                    </span>
+                  );
+                })}
+                {facts.service === 'building' && (
+                  <span className={styles.cardLine}>{CARD.building}</span>
+                )}
+                {failed && (
+                  <span className={styles.cardLine}>
+                    <Face
+                      shape={MATES.fen.shape}
+                      size={14}
+                      tint={MATES.fen.tint}
+                    />
+                    {CARD.failed.fixing}
+                  </span>
+                )}
+              </div>
             )}
-            {failed && (
-              <span className={styles.cardLine}>
-                <Face shape={MATES.fen.shape} size={14} tint={MATES.fen.tint} />
-                {CARD.failed.fixing}
-              </span>
-            )}
+        </div>
+        {menu && <AcceptMenu number={number} choose={choose} />}
+        {review && preview !== null && (
+          <div hidden={!preview}>
+            <Browser
+              version={`Preview #${number} · ${name}`}
+              shows={change.shows}
+              showMap={number === TWO_ANSWERS.change}
+              booking={booking}
+              preview
+            />
           </div>
         )}
       </div>
-      {menu && <AcceptMenu number={number} />}
-      {review && (
-        <div hidden={!preview}>
-          <Browser
-            version={`#${number} ${name}`}
-            shows={change.shows}
-            showMap={number === TWO_ANSWERS.change}
-            booking={booking}
-            preview
-          />
-        </div>
-      )}
     </div>
   );
 }

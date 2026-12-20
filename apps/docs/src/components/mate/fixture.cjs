@@ -72,10 +72,7 @@ const WORDS = {
     vault: 'Vault',
     running: 'Running',
     mates: 'Mates',
-    yours: 'Yours',
-    toReview: (count) => count + (count === 1 ? ' change to review' : ' changes to review'),
     addMate: 'Add a Mate',
-    addMateLine: 'Its own workspace and preview',
     spend: 'Spend',
     noMate: 'No Mate yet',
     productionAndStage: 'Production and stage',
@@ -203,16 +200,12 @@ const ACCESS = {
     manage: 'Manage access',
     title: 'Who has access',
     byRole: 'By role',
-    invite: 'Invite a person…',
     you: 'You',
-    changeRole: 'Change role…',
     groups: [
         { name: 'Owners and Admins', line: 'Change everything here and who reaches it', people: ['you'] },
         { name: 'Works on every project', line: 'Change places and Mates, not access', people: ['teammate', 'ada'] },
         { name: 'Reads every project', line: 'Read places and Mates here', people: ['sam'] },
     ],
-    merging: { title: 'Who merges and releases', line: 'Everyone working here can merge and release', press: 'Change…' },
-    grant: { title: 'By a grant', rule: 'Developers reach only what they are given here', press: 'Give access…', none: 'No grants.' },
 };
 
 // Manage merging: selected reviewers for the permissions example.
@@ -257,14 +250,14 @@ const CARD = {
     states: {
         asked: { at: 0, line: 'making', presses: [] },
         draft: { at: 0, waits: true, service: 'running', presses: ['Accept ▾', 'ASK'] },
-        accept: { at: 0, waits: true, crop: false, service: 'running', presses: ['Accept ▾', 'ASK'], menu: true },
+        accept: { at: 0, waits: true, presses: ['Accept ▾'], menu: true },
         'review-building': { at: 1, service: 'building', presses: [] },
         'review-passed': { at: 1, waits: true, service: 'running', presses: ['Merge', 'ASK'] },
         review: { at: 1, waits: true, service: 'running', presses: ['Merge', 'ASK'] },
         merged: { at: 2, waits: true, presses: ['Put it live'] },
         'merged-next': { at: 2, presses: ['Review release'] },
         waits: { at: 1, line: 'waits', presses: [] },
-        failed: { at: 1, line: 'failed', waits: true, presses: ['ASK'] },
+        failed: { at: 1, line: 'failed', waits: true, presses: [] },
         live: { at: 3, line: 'live', presses: [] },
     },
     // The merged and live card folds to one line (z3 ChangeWorkCard.tsx MergedLiveLine).
@@ -309,7 +302,7 @@ const PLACES_NOW = {
 const SHARED_PREVIEW = {
     mate: {
         head: MATE + '\u2019s project',
-        previews: [{ name: 'web', line: 'Preview #8' }, { name: 'web', line: 'Preview #11' }],
+        previews: [{ name: 'web', line: 'Preview #11' }, { name: 'web', line: 'Preview #12' }],
         main: [{ name: 'api', line: 'main preview' }, { name: 'test sign-ups', line: 'main preview\u2019s data', data: true }],
     },
     production: {
@@ -328,7 +321,7 @@ const SIDE_BROWSER = {
     versions: 'Use the switch to check which copy you’re viewing. Look for the change number and title or the site’s hostname.',
 };
 
-// One clock for the film, chapter menu, transcript and Markdown export.
+// One clock for the film, transcript and Markdown export.
 // Durations are seconds of screen time, not deployment estimates.
 const TOUR = [
     {
@@ -337,16 +330,16 @@ const TOUR = [
     },
     {
         id: 'connect', duration: 6, title: 'Connect a coding agent',
-        caption: 'Use your own AI subscription or API key. Here we connect Claude Code and approve Fen.',
+        caption: 'Start with your favorite provider. You can connect more than one to Fen. Here we connect Claude Code and choose Opus.',
     },
     {
         id: 'request', duration: 8, title: 'Describe the first version',
-        request: 'Build a site for our Night Walk. Add a button that shows where we meet — East gate.',
-        caption: 'Watch Working expand as Fen checks the project and starts building the page.',
+        request: 'Build a website for our Night Walk. Add a button that shows where we meet — East gate.',
+        caption: 'Expand Working to see Fen check the project and start the web service.',
     },
     {
         id: 'infrastructure', duration: 9, title: 'See what runs behind the page',
-        caption: 'Fen starts a real web service and saves the code in private Git. With Full access you can open the files, terminal and services.',
+        caption: 'Fen starts a real web service and saves the code in private Git. Choose Fen → Services to see the Draft pool beside Fen’s computer. Open the project in Zerops to inspect the services.',
     },
     {
         id: 'draft', duration: 11, title: 'Try a running Draft',
@@ -363,7 +356,7 @@ const TOUR = [
     },
     {
         id: 'preview', duration: 10, title: 'Test before merging',
-        caption: 'Open web on the review card. Book one test spot and check the new row in Data. You or a teammate can review the result.',
+        caption: 'Book one test spot in the Preview. With Full access, choose Fen → Data, open db and select reservations to see the new row. You or a teammate can review the result.',
     },
     {
         id: 'merge', duration: 7, title: 'Merge the tested code',
@@ -371,7 +364,7 @@ const TOUR = [
     },
     {
         id: 'publish', duration: 10, title: 'Put it live',
-        caption: 'Choose a Production setup and confirm. Zerops creates separate web and database services. The test booking stays in development.',
+        caption: 'Choose a Production setup and confirm. Even with a free core plan, Zerops charges for running services. Production gets its own web service and database. Test bookings stay in development.',
     },
     {
         id: 'visitor', duration: 8, title: 'Take the first real booking',
@@ -392,31 +385,16 @@ const TOUR = [
     },
 ];
 
-// Where things are on Mate's screen (Build your first app): the conversation with your message, #1's card
-// and its service, the message box, and the side browser beside it (z3 MateBrowser.tsx, Composer).
+// The two requests in the first-project rehearsal both target Draft #1.
 const ORIENTATION = {
-    message: 'Build a single-page website called Night Walk for an evening walk. Use a dark night sky with stars and hills. Add a Show meeting point button that reveals East gate. Run it and test the button in your browser. Keep it in Draft for me to try.',
+    message: 'Build Night Walk. Reveal East gate when I press a button.',
+    followup: 'Add a booking form for 12 walkers. One spot per email. Keep East gate.',
     reply: 'I opened the Draft and clicked Show meeting point. It revealed East gate.',
     number: 1,
     title: 'Night Walk page',
-    box: WORDS.composer,
-    mode: WORDS.mode,
-    version: '#1 Night Walk page',
     button: 'Show meeting point',
     shows: 'East gate',
 };
-
-// Night Walk's example registration form uses a database in each environment.
-const LAYERS = [
-    { title: 'Fen', mate: 'fen', purpose: 'Your development services', data: 'Fen’s database',
-        example: 'A registration in your Draft can appear in another Preview on Fen if both use the same database.' },
-    { title: 'Rook', mate: 'rook', purpose: 'Dana’s development services', data: 'Rook’s database',
-        example: 'Dana can change the form and test a registration without adding a record to Fen’s database.' },
-    { title: 'Stage', purpose: 'Shared testing', data: 'Test database',
-        example: 'The team can test registration together. Deploying the code to Production leaves these test entries here.' },
-    { title: 'Production', purpose: 'The live website', data: 'Live database',
-        example: 'Visitors register here. Releasing another version of the form does not copy registrations to development.' },
-];
 
 // Working copy and public site at the same moment.
 const TWO_ANSWERS = {
@@ -429,17 +407,17 @@ const TWO_ANSWERS = {
 // Points in the same row are parallel paths or alternatives.
 const CHANGE_LIFE = {
     one: [
-        [{ phase: 0, title: 'Draft #2', detail: 'Fen adds the West gate map to the Draft. Visitors still see East gate.' }],
-        [{ phase: 1, title: 'Accept → Preview #2', detail: 'Try the map in a build that includes the latest code from main.' }],
-        [{ phase: 2, title: 'Merge → main', detail: 'The shared code now says West gate. Visitors still see East gate.' }],
-        [{ phase: 3, title: 'Release → Production', detail: 'Visitors now see the West gate map at the same address.' }],
+        [{ phase: 0, title: 'Draft #2', detail: 'Fen adds the West gate map on a separate branch in private Git. Visitors still see East gate on v0.1.0.' }],
+        [{ phase: 1, title: 'Accept → Preview #2', detail: 'Mate opens a pull request and builds #2 with main. Check the pin on the map.' }],
+        [{ phase: 2, title: 'Merge → main', detail: 'The main preview now shows West gate. Visitors still see East gate.' }],
+        [{ phase: 3, title: 'Release v0.1.1 → Production', detail: 'Visitors now see the West gate map at the same address.' }],
     ],
     team: [
         [
-            { mate: 'fen', title: 'You and Fen', detail: '#8 changes the meeting point.' },
+            { mate: 'fen', title: 'You and Fen', detail: '#8 moves the meeting point to West gate.' },
             { mate: 'rook', title: 'Dana and Rook', detail: '#9 adds a map.' },
         ],
-        [{ phase: 2, title: 'Both changes on main', detail: 'Check that the button and map agree on West gate.' }],
+        [{ phase: 2, title: 'Both changes on main', detail: 'Check the button and map together in the main preview. Visitors still see East gate on v0.1.0.' }],
         [{ phase: 3, title: 'One release · v0.1.1', detail: 'Visitors get the new location and the map.' }],
     ],
     crew: [
@@ -448,23 +426,24 @@ const CHANGE_LIFE = {
             { title: 'Form builder', detail: 'Collect an email address and show a confirmation.' },
             { title: 'API builder', detail: 'Save the address and handle duplicate sign-ups.' },
         ],
-        [{ mate: 'fen', title: 'One Draft on Fen', detail: 'Try the same email twice. Only one spot should be taken.' }],
+        [{ mate: 'fen', title: 'One Draft on Fen', detail: 'The first booking leaves 11 spots. The same email a second time returns “Already booked.” The API keeps one booking and 11 spots remain.' }],
     ],
     automation: [
-        [{ title: 'Monday schedule', detail: 'A new task appears on the Night Walk Task Board.' }],
-        [{ title: 'Automated Mate', detail: 'Check the Production page and report what the button shows.' }],
+        [{ title: 'Monday schedule', detail: 'At 09:00 Europe/Prague, a new task appears on the Night Walk Task Board.' }],
+        [{ title: 'Automated Mate', detail: 'An available Mate checks the button on the public site. Look in Description for one of these reports.' }],
         [
-            { title: 'Button works', detail: 'Read the report on the task. No code changed.' },
-            { title: 'Button broken', detail: 'Decide whether to file a separate task for the fix.' },
+            { title: '“The button shows West gate.”', detail: 'Read the report on the task. No code changed.' },
+            { title: '“I clicked the button. No location appeared.”', detail: 'Decide whether to file a separate task for the fix.' },
         ],
     ],
     'main-moves': [
         [{ phase: 1, title: 'Preview #8 passes', detail: 'West gate is ready for review. The map is still on a separate branch.' }],
         [{ phase: 2, title: 'Dana merges #9', detail: 'The map is now on main. What happens to Preview #8?' }],
         [
-            { title: 'Build once', detail: 'The Preview still has no map. Update it to try both changes.' },
+            { title: 'Build once', detail: 'The Preview still has no map. Choose Update Preview to include #9.' },
             { title: 'Follow main', detail: 'Mate rebuilds the Preview with the map. Merge waits for the build.' },
         ],
+        [{ title: 'Before merging', detail: 'Check that the pin and the button both point to West gate.' }],
     ],
 };
 
@@ -477,5 +456,5 @@ const titleOf = (number) => (CHANGES[number] ? CHANGES[number].title : CARD.titl
 module.exports = {
     MATE, STOPS, PEOPLE, MATES, PROJECT, CHANGES, RELEASES, WORDS, TOUR,
     TASKS, RELEASE, CARD, titleOf, releaseOf,
-    PRODUCTION, VAULT_ASK, NEW_PROJECT, CONTEXT, WAKE, ACCESS, MERGING, ASSIGN, CHANGE_LIFE, TWO_ANSWERS, MAIN_PREVIEW_POP, PLACES_NOW, SHARED_PREVIEW, PUT_LIVE, RELEASE_RESULT, ROLLBACK, SIDE_BROWSER, LAYERS, ORIENTATION,
+    PRODUCTION, VAULT_ASK, NEW_PROJECT, CONTEXT, WAKE, ACCESS, MERGING, ASSIGN, CHANGE_LIFE, TWO_ANSWERS, MAIN_PREVIEW_POP, PLACES_NOW, SHARED_PREVIEW, PUT_LIVE, RELEASE_RESULT, ROLLBACK, SIDE_BROWSER, ORIENTATION,
 };
