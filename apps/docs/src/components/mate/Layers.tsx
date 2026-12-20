@@ -1,44 +1,20 @@
 import React, { useState } from 'react';
-import { MATE } from './fixture.cjs';
-import ProjectDiagram, { Environment, Service, Site } from './ProjectDiagram';
-import s from './boundary.module.css';
+import ProjectDiagram, { BookingPreview } from './ProjectDiagram';
 
-/** A test write never crosses from one project's database to the other. */
+/** A test in the development project doesn't use up a visitor's spot. */
 export default function Layers() {
   const [booked, setBooked] = useState(false);
   return (
     <ProjectDiagram
-      action={booked ? undefined : 'Make a test booking'}
-      update={() => setBooked(!booked)}
+      booked={booked}
+      onReset={() => setBooked(false)}
       message={
         booked
-          ? `Only ${MATE}’s database gained a row. The public site still has 11 spots left.`
-          : `Reserve a spot in ${MATE}’s Preview. Which database will store it?`
+          ? 'Test booking saved in development.'
+          : 'Book a spot to add a row here.'
       }
     >
-      {[false, true].map((live) => (
-        <Environment key={String(live)} live={live}>
-          <div className={s.path} data-active={!live && booked}>
-            <Site
-              title={live ? 'Public site' : MATE + '’s Preview'}
-              booked={live || booked}
-              changed={!live && booked}
-            />
-            <div className={s.link} />
-            <div className={s.site}>
-              <Service storage />
-              <span>PostgreSQL</span>
-              <strong>
-                {live
-                  ? 'Visitor booking'
-                  : booked
-                    ? '✓ Test booking'
-                    : 'No bookings'}
-              </strong>
-            </div>
-          </div>
-        </Environment>
-      ))}
+      <BookingPreview booked={booked} onBook={() => setBooked(true)} />
     </ProjectDiagram>
   );
 }
