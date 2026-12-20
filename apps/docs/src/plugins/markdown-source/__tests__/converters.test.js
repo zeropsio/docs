@@ -642,7 +642,8 @@ test('Mate animation keeps its timeline and exports the user actions and consequ
     const steps = out.split('\n');
     const { TOUR } = require('../../../components/mate/fixture.cjs');
     assert.equal(steps.length, TOUR.length);
-    assert.equal(TOUR.reduce((total, scene) => total + scene.duration, 0), 141);
+    assert.equal(TOUR.reduce((total, scene) => total + scene.duration, 0), 154);
+    assert.match(out, /commits on your branch[\s\S]*main stays unchanged[\s\S]*two Zerops projects[\s\S]*test booking stays in development[\s\S]*Dana works with Rook[\s\S]*visitor orders a Base camp print/);
     assert.equal(TOUR[0].cue, 0);
     assert.ok(TOUR.every((scene, i) => scene.duration > 0 && (!i || scene.cue > TOUR[i - 1].cue)));
     assert.match(out, /test order[\s\S]*Accept and merge[\s\S]*Dana takes the task[\s\S]*choose Merge/);

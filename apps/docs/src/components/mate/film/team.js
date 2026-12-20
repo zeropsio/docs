@@ -19,6 +19,7 @@ export function createTeam({
   mid,
   typed,
   hand,
+  drag,
   check,
   spin,
   tip,
@@ -52,6 +53,10 @@ export function createTeam({
       c.fill();
     }
   }
+  function person(x, y, initial, r = 15) {
+    dot(x, y, r, '#dbe1ec', white, 2);
+    mid(initial, x, y, r, ink, 631);
+  }
   function overview(t) {
     txt('Overview', 250, 45, 26, ink, 665);
     ui(1020, 24, 155, 40);
@@ -62,66 +67,54 @@ export function createTeam({
     txt('Needs you', 315, 109, 16, sub, 558);
     txt('Mine', 436, 109, 16, sub, 558);
     const projects = [
-      ['Night Walk', 'Fen', 'pentagon', '#ef8f78', names[2], 'You', 2],
-      ['Photo journal', 'Kai', 'gem', '#ab97e3', 'Add a date filter', 'You', 1],
-      ['Reading list', 'Moss', 'flower', '#a9bf5a', 'Sort by author', 'You', 1],
+      ['Night Walk', 'Fen', 'pentagon', '#ef8f78', 'Photo print shop'],
+      ['Photo journal', 'Kai', 'gem', '#ab97e3', 'Add a date filter'],
+      ['Reading list', 'Moss', 'flower', '#a9bf5a', 'Sort by author'],
     ];
-    projects.forEach(([title, name, shape, tint, work, user, phase], i) => {
+    const hover = pulse(117.55, 119.12, 0.2);
+    projects.forEach(([title, name, shape, tint, work], i) => {
       const start = 116.73 + i * 0.08;
       const k = e(start, start + 0.36);
-      const pinned = i === 0 && t > 119.12;
       A(
         248 + 315 * i,
         156 + 17 * (1 - k),
         1,
         () => {
-          ui(0, 0, 296, i ? 327 : 413, white, 16, pinned ? '#aab4bf' : rule);
+          ui(0, 0, 296, 344, white, 16, i || t < 117.55 ? rule : '#abb7c5');
           txt(title, 20, 36, 23, ink, 651);
           txt('···', 251, 36, 21, sub, 696);
           dot(26, 76, 5, i ? white : green, i ? sub : green, 1.4);
-          txt(
-            i ? 'Not live yet' : 'Production   v0.1.0',
-            41,
-            76,
-            15.2,
-            sub,
-            513
-          );
-          txt(
-            i ? 'In progress  ·  1' : 'In review  ·  1',
-            20,
-            132,
-            15.5,
-            sub,
-            586
-          );
-          fen(37, 174, 32, shape, tint);
-          txt(work, 66, 169, 17, ink, 610);
-          marker(phase, 73, 197);
-          txt(
-            i ? 'No Draft yet' : 'Checking · then it merges',
-            90,
-            197,
-            15,
-            sub,
-            498
-          );
-          txt('Mates', 20, 243, 15.4, sub, 620);
-          txt('+ Add a Mate', 169, 243, 15, blue, 599);
-          fen(38, 284, 39, shape, tint);
-          txt(name, 70, 275, 17, ink, 618);
-          txt(user, 70, 298, 15, sub);
+          txt(i ? 'Not live yet' : 'Production   v0.1.0', 41, 76, 16, sub, 529);
+          seg(20, 105, 276, 105, rule, 1);
+          if (i) {
+            txt('In progress  ·  1', 20, 132, 16, sub, 586);
+            fen(37, 177, 32, shape, tint);
+            txt(work, 66, 169, 17, ink, 610);
+            marker(1, 73, 197);
+            txt('No Draft yet', 90, 197, 15, sub, 498);
+          }
+          const y = i ? 243 : 134;
+          txt('Mates', 20, y, 16, sub, 615);
+          txt('+ Add a Mate', 169, y, 15, blue, 599);
+          fen(42, y + 55, 43, shape, tint);
+          txt(name, 83, y + 43, 19, ink, 618);
+          txt(i ? 'You' : 'You  ·  Kit', 83, y + 69, 16, sub);
           if (!i) {
-            seg(20, 318, 276, 318, rule, 1);
-            rook(38, 360, 39);
-            txt('Rook', 70, 350, 17, ink, 618);
-            txt('Dana', 70, 374, 15, sub);
+            seg(20, 232, 276, 232, rule, 1);
+            rect(10, 242, 276, 89, 10, hover > 0.5 ? rail : white);
+            rook(42, 284, 43);
+            person(61, 299, 'D', 12);
+            txt('Rook', 83, 271, 19, ink, 618);
+            txt('Dana', 83, 297, 16, sub);
           }
         },
         k
       );
     });
-    hand(346, 194, 119.7, -88, 145, 0.31);
+    const h = e(117.03, 117.72);
+    drag(311 + 113 * (1 - h), 462 - 110 * (1 - h), pulse(117.03, 119.12, 0.2));
+    tip(247, 504, 297, ['Rook is Dana’s Mate.'], hover, 61);
+    hand(353, 194, 119.7, -42, 269, 0.3);
   }
   function heading(board) {
     ui(241, 15, 151, 38);
@@ -138,7 +131,7 @@ export function createTeam({
     const k = e(119.72, 119.99);
     A(
       307,
-      104 + 14 * (1 - k),
+      82 + 14 * (1 - k),
       1,
       () => {
         txt('Production and stage', 0, 13, 22, ink, 645);
@@ -149,17 +142,38 @@ export function createTeam({
         txt('v0.1.0', 223, 92, 17, sub, 535);
         txt('web-4b2c.prg1.zerops.app', 60, 130, 16, sub);
         icon('open', 299, 130, 16, sub);
+        c.translate(0, -29);
         txt('Mates', 0, 227, 22, ink, 646);
         txt('+ Add a Mate', 678, 227, 17, blue, 589);
         [fen, rook].forEach((face, i) => {
           const x = 411 * i;
-          ui(x, 262, 392, 145, white, 14);
-          face(x + 49, 320, 51);
-          txt(i ? 'Rook' : 'Fen', x + 91, 304, 20, ink, 636);
-          txt(i ? 'Dana' : 'You', x + 91, 334, 17, sub);
-          dot(x + 34, 376, 5, green);
-          txt('Running', x + 48, 376, 15, sub);
+          ui(x, 262, 392, 132, white, 14);
+          face(x + 52, 326, 59);
+          if (i) {
+            person(x + 74, 348, 'D', 14);
+          }
+          txt(i ? 'Rook' : 'Fen', x + 109, 310, 22, ink, 636);
+          txt(i ? 'Dana' : 'You  ·  Kit', x + 109, 344, 18, sub);
+          dot(x + 282, 325, 5, green);
+          txt('Running', x + 296, 325, 16, sub);
         });
+        c.translate(0, -27);
+        txt('Code', 0, 445, 22, ink, 646);
+        ui(0, 472, 804, 75, white, 14);
+        icon('git', 36, 510, 24, sub);
+        txt('web', 65, 510, 20, ink, 607);
+        txt('Only in Mate', 779, 510, 17, sub, 530, 'right');
+        tip(
+          188,
+          428,
+          446,
+          [
+            'Each Mate has a separate Zerops project.',
+            'You and Dana share one Git repository.',
+          ],
+          pulse(119.97, 121.77, 0.16),
+          317
+        );
       },
       k
     );
@@ -246,18 +260,13 @@ export function createTeam({
         ui(1046, y - 19, 73, 38);
         mid('Take', 1082, y, 16, ink, 563);
       } else {
-        const px = [0, 591, 535, 523][id];
+        const px = 654;
         const face = map ? rook : fen;
-        face(px, y, 24);
-        const author = map ? 'Dana' : 'You';
-        const byline =
-          phase < 2 || id === 1
-            ? author
-            : (map ? 'Rook' : 'Fen') + ' · accepted by ' + author;
-        txt(byline, px + 20, y, 15.5, sub);
+        face(px, y, 29);
+        txt(map ? 'Rook' : 'Fen', px + 25, y, 17, sub, 552);
         if (phase === 1) {
-          rook(972, y, 21);
-          txt('Rook is working', 991, y, 15.6, sub);
+          spin(973, y, 8, blue);
+          txt('Working', 990, y, 16, ink, 545);
         } else if (phase === 2) {
           if (map) {
             dot(970, y, 5, green);
@@ -296,44 +305,66 @@ export function createTeam({
     group(4, y1 - 53, 1);
     row(1, y1);
     hand(1053, 107, 123.5, -170, 94, 0.22);
-    tip(
-      698,
-      258,
-      423,
-      ['Dana takes the task with Rook.', 'The shop’s checks keep running.'],
-      pulse(127.72, 129.56, 0.21),
-      382
-    );
-    tip(
-      503,
-      310,
-      429,
-      ['Two pull requests are open.', 'You only need to review the map.'],
-      pulse(132.03, 134.26, 0.21),
-      null
-    );
-    tip(
-      496,
-      253,
-      444,
+    // Keep ownership outside the row actions. The viewer stays with Kit.
+    function note(lines, alpha) {
+      A(
+        288,
+        79 + 5 * (1 - alpha),
+        1,
+        () => {
+          rect(0, 0, 510, 64, 12, '#e9edf4');
+          person(32, 32, 'D', 18);
+          txt(lines[0], 68, 21, 17, ink, 619);
+          txt(lines[1], 68, 44, 16, sub, 490);
+        },
+        alpha
+      );
+    }
+    note(
       [
-        'The shop passed its checks and merged.',
-        'Open the map to check Dana’s change.',
+        'Dana picked up the map task with Rook.',
+        'Checks are still running on your shop.',
       ],
-      pulse(134.66, 136.93, 0.19),
-      50
+      pulse(129.33, 131.71, 0.19)
     );
-    tip(
-      711,
-      73,
-      464,
+    note(
       [
-        'Both changes are on main.',
-        'Visitors still see v0.1.0 until you release.',
+        'Dana accepted the map for review.',
+        'The shop will merge when its checks pass.',
       ],
-      pulse(142.72, 145.5, 0.25),
-      385
+      pulse(131.71, 134.31, 0.2)
     );
+    note(
+      [
+        'The shop merged automatically.',
+        'You can try Dana’s map before you merge it.',
+      ],
+      pulse(134.31, 137.23, 0.19)
+    );
+    fade(pulse(142.87, 145.5, 0.23), () => {
+      rect(295, 482, 831, 136, 15, '#edf1f6');
+      icon('git', 329, 524, 24, green);
+      txt('main', 357, 524, 20, ink, 643);
+      seg(464, 524, 1078, 524, '#97c3ac', 4);
+      [
+        [513, '#1  Bookings'],
+        [737, '#2  Shop'],
+        [940, '#3  Map'],
+      ].forEach(([x, label]) => {
+        dot(x, 524, 9, white, green, 4);
+        rect(x + 19, 503, 149, 42, 6, '#edf1f6');
+        txt(label, x + 23, 524, 18, ink, 583);
+      });
+      icon('web', 329, 577, 23, sub);
+      txt(
+        'Production still runs v0.1.0. Release the shop and map together.',
+        357,
+        577,
+        19,
+        ink,
+        532
+      );
+    });
     hand(1110, 36, 145.47, -178, 122, 0.3);
     newTask(t);
   }
@@ -346,7 +377,7 @@ export function createTeam({
     if (!open) {
       return;
     }
-    const inspect = pulse(start + 1.45, merge - 0.19, 0.28);
+    const inspect = pulse(start + 1.45, merge - 0.7, 0.22);
 
     const merged = t >= merge;
     fade(inspect, () => rect(0, 0, 1200, 720, 0, '#eef1f4d6'));
@@ -361,8 +392,10 @@ export function createTeam({
         txt(names[id], 82, 39, 22, ink, 651);
         txt('···', 440, 39, 21, sub, 668);
         icon('close', 491, 39, 19, sub);
-        rook(36, 81, 27);
-        txt('Dana', 59, 81, 16, sub);
+        person(36, 81, 'D');
+        txt('Dana', 59, 81, 17, sub);
+        rook(144, 81, 27);
+        txt('Rook', 168, 81, 17, sub);
         [30, 177, 308, 423].forEach((x, i) => {
           const current = merged ? 2 : 1;
           if (i < current) {
@@ -423,7 +456,7 @@ export function createTeam({
       () => {
         drop(0, 0, 540, 458, 16);
         dot(25, 26, 6, review);
-        txt('Preview #' + id + '  ·  web', 44, 26, 18, ink, 597);
+        txt('Preview #' + id + '  ·  Rook  /  web', 44, 26, 18, ink, 597);
         icon('reload', 470, 26, 18, sub);
         icon('close', 510, 26, 18, sub);
         clip(0, 52, 540, 406, 13, () => {
@@ -437,6 +470,7 @@ export function createTeam({
           );
           hand(267, 197, start + 2.35, 131, 75, 0.28);
         });
+        hand(510, 26, merge - 0.94, -95, 142, 0.23);
       },
       inspect
     );
