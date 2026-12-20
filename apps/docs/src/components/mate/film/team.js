@@ -22,7 +22,6 @@ export function createTeam({
   check,
   spin,
   tip,
-  photo,
   night,
   ink,
   sub,
@@ -89,7 +88,7 @@ export function createTeam({
             513
           );
           txt(
-            i ? 'In progress  ·  1' : 'Needs you  ·  1',
+            i ? 'In progress  ·  1' : 'In review  ·  1',
             20,
             132,
             15.5,
@@ -99,7 +98,14 @@ export function createTeam({
           fen(37, 174, 32, shape, tint);
           txt(work, 66, 169, 17, ink, 610);
           marker(phase, 73, 197);
-          txt(i ? 'No Draft yet' : 'In review', 90, 197, 15, sub, 498);
+          txt(
+            i ? 'No Draft yet' : 'Checking · then it merges',
+            90,
+            197,
+            15,
+            sub,
+            498
+          );
           txt('Mates', 20, 243, 15.4, sub, 620);
           txt('+ Add a Mate', 169, 243, 15, blue, 599);
           fen(38, 284, 39, shape, tint);
@@ -206,12 +212,12 @@ export function createTeam({
     txt('New task', 1028, 109, 16, ink, 581);
     const state3 =
       t < 127.35 ? -1 : t < 129.33 ? 0 : t < 131.68 ? 1 : t < 142.29 ? 2 : 3;
-    const state2 = t < 136.93 ? 2 : 3;
+    const state2 = t < 134.3 ? 2 : 3;
     const rows = [-1, 4, state2, state3];
     // Move the existing rows as new groups appear, keeping the project bar fixed.
     const posted = e(127.35, 127.68);
     const both = e(131.68, 132.09);
-    const one = e(136.93, 137.35);
+    const one = e(134.3, 134.68);
     const done = e(142.29, 142.69);
     const y2 = 227 + posted * 137 - both * 80 + one * 80 - done * 80;
     const y1 = y2 + 137;
@@ -225,8 +231,8 @@ export function createTeam({
       const map = id === 3;
       const backlog = map && state3 === 0;
       const phase = rows[id];
-      const open = map ? 138.47 : 133.98;
-      if (id !== 1 && t > open - 0.59 && t < open + 0.42) {
+      const open = 137.24;
+      if (map && t > open - 0.59 && t < open + 0.42) {
         rect(293, y - 25, 838, 50, 10, '#e9edf2');
       }
       if (backlog) {
@@ -243,13 +249,36 @@ export function createTeam({
         const px = [0, 591, 535, 523][id];
         const face = map ? rook : fen;
         face(px, y, 24);
-        txt(map ? 'Dana' : 'You', px + 20, y, 15.5, sub);
+        const author = map ? 'Dana' : 'You';
+        const byline =
+          phase < 2 || id === 1
+            ? author
+            : (map ? 'Rook' : 'Fen') + ' · accepted by ' + author;
+        txt(byline, px + 20, y, 15.5, sub);
         if (phase === 1) {
-          rook(979, y, 21);
-          txt('Rook is working', 997, y, 15.6, sub);
+          rook(972, y, 21);
+          txt('Rook is working', 991, y, 15.6, sub);
+        } else if (phase === 2) {
+          if (map) {
+            dot(970, y, 5, green);
+            txt('Ready to merge', 984, y, 16, ink, 561);
+          } else {
+            spin(894, y, 8, review);
+            txt('Checking · then it merges', 913, y, 16, ink, 558);
+          }
+        } else if (phase === 3) {
+          check(904, y, 11);
+          txt(
+            map ? 'Merged by you' : 'Merged automatically',
+            924,
+            y,
+            16,
+            green,
+            571
+          );
         }
       }
-      if (id !== 1) {
+      if (map) {
         hand(446, y, open, 102, 55, 0.24);
       }
     }
@@ -268,25 +297,36 @@ export function createTeam({
     row(1, y1);
     hand(1053, 107, 123.5, -170, 94, 0.22);
     tip(
-      509,
-      254,
-      415,
-      ['Dana took the task with Rook.', 'Fen’s shop is still open for review.'],
-      pulse(129.46, 131.68, 0.22),
-      27
+      698,
+      258,
+      423,
+      ['Dana takes the task with Rook.', 'The shop’s checks keep running.'],
+      pulse(127.72, 129.56, 0.21),
+      382
     );
     tip(
-      521,
-      319,
-      421,
-      ['Two Mates, two pull requests.', 'Check each Preview before merging.'],
-      pulse(132.01, 133.76, 0.2),
-      22
+      503,
+      310,
+      429,
+      ['Two pull requests are open.', 'You only need to review the map.'],
+      pulse(132.03, 134.26, 0.21),
+      null
     );
     tip(
-      723,
-      76,
-      449,
+      496,
+      253,
+      444,
+      [
+        'The shop passed its checks and merged.',
+        'Open the map to check Dana’s change.',
+      ],
+      pulse(134.66, 136.93, 0.19),
+      50
+    );
+    tip(
+      711,
+      73,
+      464,
       [
         'Both changes are on main.',
         'Visitors still see v0.1.0 until you release.',
@@ -298,16 +338,17 @@ export function createTeam({
     newTask(t);
   }
 
-  function change(t, id, start, merge) {
-    const map = id === 3;
+  function reviewMap(t) {
+    const id = 3;
+    const start = 137.28;
+    const merge = 142.29;
     const open = pulse(start, merge + 0.71, 0.33);
     if (!open) {
       return;
     }
-    const inspect = pulse(start + 0.83, merge - 0.19, 0.28);
-    const checking = map && t < start + 0.62;
+    const inspect = pulse(start + 1.45, merge - 0.19, 0.28);
+
     const merged = t >= merge;
-    const face = map ? rook : fen;
     fade(inspect, () => rect(0, 0, 1200, 720, 0, '#eef1f4d6'));
     A(
       659 + 540 * (1 - open),
@@ -320,8 +361,8 @@ export function createTeam({
         txt(names[id], 82, 39, 22, ink, 651);
         txt('···', 440, 39, 21, sub, 668);
         icon('close', 491, 39, 19, sub);
-        face(36, 81, 27);
-        txt(map ? 'Dana' : 'You', 59, 81, 16, sub);
+        rook(36, 81, 27);
+        txt('Dana', 59, 81, 16, sub);
         [30, 177, 308, 423].forEach((x, i) => {
           const current = merged ? 2 : 1;
           if (i < current) {
@@ -343,19 +384,15 @@ export function createTeam({
         seg(40, 183, 40, 287, rule, 1.4);
         check(40, 183, 15);
         txt('Accepted', 71, 183, 17, ink, 623);
-        if (checking) {
-          spin(40, 235, 11, review);
-        } else {
-          check(40, 235, 15);
-        }
-        txt(checking ? 'Checking' : 'Checked', 71, 235, 17, ink, 622);
+        check(40, 235, 15);
+        txt('Checked', 71, 235, 17, ink, 622);
         txt('Preview', 164, 235, 16.3, sub);
-        if (!checking && !merged) {
+        if (!merged) {
           ui(247, 216, 119, 38);
           dot(263, 235, 4.7, green);
           txt('web', 277, 235, 16, ink, 599);
           icon('open', 346, 235, 16, sub);
-          hand(293, 236, start + 0.8, -84, -38, 0.25);
+          hand(293, 236, start + 1.42, -84, -38, 0.25);
         }
         if (merged) {
           check(40, 287, 15);
@@ -363,34 +400,18 @@ export function createTeam({
           dot(40, 287, 14, white, rule);
         }
         txt(merged ? 'Merged' : 'Merge', 71, 287, 17, ink, 626);
-        if (!checking && !merged) {
+        if (!merged) {
           rect(25, 318, 101, 41, 9, ink);
           mid('Merge', 75, 339, 17, white, 622);
           hand(78, 339, merge - 0.04, 115, -64, 0.27);
-        } else if (merged) {
+        } else {
           txt('On main', 71, 336, 16, sub);
         }
         seg(0, 386, 527, 386, rule, 1);
         icon('chev', 33, 421, 17, sub);
         txt('Description', 55, 421, 17, ink, 603);
-        txt(
-          map
-            ? 'Move the meeting point to West gate.'
-            : 'Offer six photo prints at €20 each.',
-          55,
-          461,
-          17,
-          ink
-        );
-        txt(
-          map
-            ? 'Show the route on a map.'
-            : 'Visitors order online and pay at the walk.',
-          55,
-          490,
-          17,
-          ink
-        );
+        txt('Move the meeting point to West gate.', 55, 461, 17, ink);
+        txt('Show the route on a map.', 55, 490, 17, ink);
       },
       open
     );
@@ -400,35 +421,21 @@ export function createTeam({
       115 + 20 * (1 - inspect),
       1,
       () => {
-        drop(0, 0, 540, map ? 458 : 435, 16);
+        drop(0, 0, 540, 458, 16);
         dot(25, 26, 6, review);
         txt('Preview #' + id + '  ·  web', 44, 26, 18, ink, 597);
         icon('reload', 470, 26, 18, sub);
         icon('close', 510, 26, 18, sub);
-        clip(0, 52, 540, map ? 406 : 383, 13, () => {
+        clip(0, 52, 540, 406, 13, () => {
           rect(0, 52, 540, 383, 0, '#0e1636');
-          if (map) {
-            A(0, 52, 1, () =>
-              night(c, t, {
-                west: 1,
-                book: 1,
-                reveal: e(start + 1.39, start + 1.86),
-              })
-            );
-            hand(267, 197, start + 1.36, 131, 75, 0.38);
-          } else {
-            txt('Photo prints', 24, 91, 23, '#fff9eb', 625);
-            txt('€20 each  ·  Pay at the walk', 264, 91, 17, '#ffdf8d', 548);
-            for (let i = 0; i < 6; i++) {
-              photo(
-                i,
-                34 + 163 * (i % 3),
-                122 + 151 * Math.floor(i / 3),
-                139,
-                8
-              );
-            }
-          }
+          A(0, 52, 1, () =>
+            night(c, t, {
+              west: 1,
+              book: 1,
+              reveal: e(start + 2.39, start + 2.81),
+            })
+          );
+          hand(267, 197, start + 2.35, 131, 75, 0.28);
         });
       },
       inspect
@@ -445,8 +452,7 @@ export function createTeam({
       return;
     }
     board(t);
-    change(t, 2, 134, 136.93);
-    change(t, 3, 138.5, 142.29);
+    reviewMap(t);
   }
   return { show };
 }

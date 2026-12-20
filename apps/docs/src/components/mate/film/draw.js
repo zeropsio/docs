@@ -1,13 +1,26 @@
 // Playback, replay and seeking draw the same frame at the same time.
 // All measurements are in a 1200 by 720 workspace, independent of pixel density.
 import icons from './icons.json';
-import { PUT_LIVE } from '../fixture.cjs';
+import { PUT_LIVE, TOUR } from '../fixture.cjs';
 import { createPrintShop } from './prints';
 import { createTeam } from './team';
 import { night } from './night';
 const { shapes, logos, z } = icons;
 const W = 1200;
 const H = 720;
+// Retiming a chapter never speeds up the next one. Seeking and replay
+// use the same cues as the transcript, with no pending actions or timers.
+function sceneTime(seconds) {
+  for (const [i, scene] of TOUR.entries()) {
+    if (seconds < scene.duration) {
+      const end = TOUR[i + 1]?.cue ?? 162;
+      return scene.cue + ((end - scene.cue) * seconds) / scene.duration;
+    }
+    seconds -= scene.duration;
+  }
+  return 162;
+}
+
 export function createFilm(surface, prints) {
   const c = surface.getContext('2d', { alpha: false });
   let t = 0;
@@ -386,7 +399,7 @@ export function createFilm(surface, prints) {
           ? 'Night Walk page'
           : t < 85.25
             ? 'Add reservations'
-            : t < 98
+            : t < 102.02
               ? 'Site is live'
               : 'Photo print shop';
     const mine = (label, info, y, tint, shape, active = false) => {
@@ -430,7 +443,7 @@ export function createFilm(surface, prints) {
     }
     ui(right - 126, 15, 110, 37);
     txt(
-      t > 153 || (t > 86 && t < 98) ? 'Released' : 'Release',
+      t > 153 || (t > 86 && t < 102.02) ? 'Released' : 'Release',
       right - 112,
       34,
       15,
@@ -557,9 +570,9 @@ export function createFilm(surface, prints) {
           txt('Manage location & access', -85, 235, 15, sr, 572);
         });
         hand(54, -70, 0.88, 92, 77, 0.23);
-        hand(131, -152, 1.83, 65, 57, 0.22);
-        hand(-47, -254, 2.67, 91, 78, 0.28);
-        hand(53, 129, 3.48, -51, -131, 0.34);
+        hand(131, -152, 1.83, 65, 57, 0.13);
+        hand(-47, -254, 2.67, 91, 78, 0.15);
+        hand(53, 129, 3.55, -51, -131, 0.34);
         hand(-31, 91, 6.91, 153, 42, 0.35);
       },
       1 - coming
@@ -589,7 +602,7 @@ export function createFilm(surface, prints) {
             592
           );
           mid(
-            'Start with your favorite. You can connect more than one.',
+            'Use your own subscriptions. Connect one coding agent or several.',
             0,
             y - 41 + 7 * space,
             18 - 1.6 * space,
@@ -822,7 +835,16 @@ export function createFilm(surface, prints) {
       }
       if (busy) {
         spin(29, 125, 10, review);
-        txt('Building the Preview', 52, 124, 17, sr, 540);
+        txt(
+          second
+            ? 'Building the Preview, then it merges'
+            : 'Building the Preview',
+          52,
+          124,
+          17,
+          sr,
+          540
+        );
         txt('Ask Fen to change it', 18, 166, 16, fg, 560);
         return;
       }
@@ -971,7 +993,9 @@ export function createFilm(surface, prints) {
         opening
       );
       if (t > 21.3 && t < 23) {
-        hand(465, 34, 22, 25, 84);
+        if (t < 22.13) {
+          hand(465, 34, 22, 25, 84, 0.19);
+        }
       }
       return;
     }
@@ -1002,8 +1026,8 @@ export function createFilm(surface, prints) {
         : n === 1
           ? busy
             ? [
-                'I’m building your change with the latest code from main.',
-                'You can test them together before merging.',
+                'Accept opened a pull request in private Git.',
+                'I’m building #1 with the latest code from main.',
               ]
             : t < 67.71
               ? [
@@ -1035,19 +1059,9 @@ export function createFilm(surface, prints) {
     workCard(x, topCard, w, n, false, updated, busy);
     const compY = 557 - 25 * open;
     composer(x, compY, w, isEditing ? edit : [], 38.52, 40.86, isEditing);
-    if (busy) {
-      tip(
-        x + 36,
-        topCard + 193,
-        438,
-        [
-          'Accept opens a pull request in private Git.',
-          'You can try it before it changes main.',
-        ],
-        pulse(54.61, 59.45, 0.32)
-      );
+    if (t >= 65.35 && t < 65.88) {
+      hand(465, 34, 65.75, 61, 97, 0.19);
     }
-    hand(465, 34, 65.75, 61, 97, 0.37);
 
     if (t < 37) {
       hand(x + 97, topCard + 117, 32.89, 96, -88, 0.48);
@@ -1099,7 +1113,7 @@ export function createFilm(surface, prints) {
           if (loading) {
             spin(209, 343, 15, review);
             mid('Building the Preview', 209, 405, 21, ink, 631);
-            mid('It opens here once it’s built.', 209, 445, 17, sr, 501);
+            mid('Test the result here before merging.', 209, 445, 17, sr, 501);
           } else {
             const params = reviewing
               ? booking(65.07, 'alex@example.com')
@@ -1170,9 +1184,13 @@ export function createFilm(surface, prints) {
             txt('reservations', 56, 181, 17, ink, 619);
             icon('reload', 358, 181, 17, sr);
           });
-          hand(62, 95, 67.05, 103, -47, 0.25);
-          hand(121, 182, 67.52, 24, -58, 0.24);
-          const p = e(67.5, 67.93);
+          if (t < 67.21) {
+            hand(62, 95, 67.05, 103, -47, 0.23);
+          }
+          if (t >= 67.21) {
+            hand(121, 182, 67.72, 24, -58, 0.24);
+          }
+          const p = e(67.72, 67.93);
           fade(p, () => {
             ui(0, 223, 374, 47, soft, 8);
             txt('id', 15, 246, 15.5, sr, 610);
@@ -1193,7 +1211,7 @@ export function createFilm(surface, prints) {
   // Opening the deployed service leaves the Mate workspace for a browser tab.
   function publicTab(second) {
     const at = second ? 153.87 : 86.88;
-    const p = e(at - 0.16, at + 0.41);
+    const p = t >= at ? 1 : 0;
     A(
       0,
       21 * (1 - p),
@@ -1612,24 +1630,24 @@ export function createFilm(surface, prints) {
         // Follow the service that starts while Working is expanded.
         tip(
           16,
-          298 + 116 * k,
+          294 + 116 * k,
           385,
           [
-            'Fen works on its own cloud computer.',
-            'It starts a web server for your Draft.',
+            'Fen runs on your cloud computer.',
+            'Your organization pays for the',
+            'resources it uses on Zerops.',
           ],
-          pulse(23.37, 26.42, 0.27)
+          pulse(23.1, 26.76, 0.23)
         );
-        fade(pulse(26.42, 32.8, 0.34), () => {
+        fade(pulse(26.76, 32.8, 0.3), () => {
           rect(24, 277, 369, 114, 10, null, '#5394ee', 2);
           tip(
             16,
             412,
             385,
             [
-              'Each Draft has its own Git branch',
-              'and dev server in a sandbox.',
-              'Several can run side by side.',
+              'Drafts run side by side. Each sandbox',
+              'has its own Git branch and dev server.',
               'They can share a test database.',
             ],
             1
@@ -1649,7 +1667,9 @@ export function createFilm(surface, prints) {
       1,
       () => {
         rect(0, 0, w, 31 + 24 * lines.length, 11, '#18191deb');
-        A(arrow, 0, 1, () => path('M-9 2l9 -10 9 10Z', '#18191deb'));
+        if (arrow != null) {
+          A(arrow, 0, 1, () => path('M-9 2l9 -10 9 10Z', '#18191deb'));
+        }
         lineList(lines, 18, 27, w - 36, 17.6, 24, white, 510);
       },
       a
@@ -1657,16 +1677,7 @@ export function createFilm(surface, prints) {
   }
   // Keep the application in frame while following the active control.
   function render(time) {
-    // Give the sign-in and sandbox explanations three extra seconds each.
-    // Keep the action cues on the original scene clock, speeding up the
-    // wait between merging and the first release.
-    t =
-      time < 0
-        ? 50.52
-        : time -
-          3 * lin(10.9, 16.9, time) -
-          3 * lin(28, 36, time) +
-          3 * lin(76.5, 79.5, time);
+    t = time < 0 ? 50.52 : sceneTime(time);
     const still = time < 0;
     c.save();
     c.scale(surface.width / W, surface.height / H);
@@ -1681,8 +1692,8 @@ export function createFilm(surface, prints) {
       ? 0
       : pulse(14.03, 18.55, 0.65) +
         pulse(20.13, 30.67, 0.86) +
-        pulse(60.29, 68.97, 0.65) +
-        pulse(121.99, 133.12, 0.65);
+        pulse(60.29, 69.64, 0.56) +
+        pulse(121.99, 136.49, 0.65);
     const s = 1 + (W / (W - 222) - 1) * (focus + edit);
     A(-W * (s - 1), -edit * 54, s, () => {
       left();
@@ -1738,14 +1749,14 @@ export function createFilm(surface, prints) {
               ]
             : choosing
               ? [
-                  'Start small for this test.',
-                  'The core is free. You pay for',
-                  'the services you run.',
+                  'Lightweight Core is free.',
+                  'You pay for the web server',
+                  'and the database.',
                 ]
               : [
-                  'Zerops starts a separate',
-                  'Production project with its',
-                  'own empty database.',
+                  'Production gets its own',
+                  'project and database.',
+                  'All 12 spots are available.',
                 ];
           A(
             867 + 9 * (1 - shown),
@@ -1764,7 +1775,9 @@ export function createFilm(surface, prints) {
       );
     }
     if ((t >= 86.7 && t < 93.02) || t >= 153.67) {
-      fade(second ? 1 : 1 - e(92.6, 93), () => publicTab(second));
+      if (second || t < 92.66) {
+        publicTab(second);
+      }
     }
     c.restore();
   }
@@ -1822,9 +1835,8 @@ export function createFilm(surface, prints) {
       138 - 64 * message,
       w,
       [
-        'The site is live. Your test booking stayed in development.',
-        'I can read Production logs with permission. I can’t open',
-        'the live database from my development project.',
+        'Night Walk is live. Test bookings stayed in development.',
+        'With permission, I can check Production logs for errors.',
       ],
       'checked the release'
     );
@@ -1922,37 +1934,38 @@ export function createFilm(surface, prints) {
   function testShop(right) {
     const w = Math.min(711, right - 266);
     const x = (right + 222 - w) / 2;
-    const submitted = t >= 113.56;
-    const busy = submitted && t < 115.22;
-    rect(x + w - 486, 83, 486, 127, 13, '#e9edf2');
-    attachmentRow(x + w - 469, 95, 67, 101, true);
-    txt(
-      'Add a shop for these six prints at €20 each.',
-      x + w - 467,
-      186,
-      17,
-      ink,
-      493
-    );
+    const submitted = t >= 114.55;
+    rect(x + w - 486, 73, 486, 140, 13, '#e9edf2');
+    attachmentRow(x + w - 469, 85, 67, 101, true);
+    lineList(prompt, x + w - 467, 173, 453, 17, 22);
     reply(
       x,
       224,
       w,
       submitted
         ? [
-            'The shop is in review. Visitors still see the walk.',
-            'You can check the changes together on Task Board.',
+            'I’ll merge the shop once the checks pass.',
+            'It stays off the live site until you release it.',
           ]
         : [
-            'I added the print shop. Try adding a print to the cart.',
-            'Orders are paid for in person at the walk.',
+            'Try a test order. Choose a print and check the price.',
+            'Visitors will pay when they pick it up at the walk.',
           ],
       'worked for 3m · 6 images'
     );
-    workCard(x, 360, w, submitted ? 1 : 0, true, true, busy);
+    workCard(x, 360, w, submitted ? 1 : 0, true, true, submitted);
     composer(x, 570, w);
     hand(x + 125, 477, 106.98, 130, -94, 0.36);
-    hand(x + 57, 523, 113.5, 160, 52, 0.31);
+    hand(x + 124, 524, 113.1, 153, 49, 0.24);
+    fade(pulse(113.09, 114.72, 0.15), () => {
+      drop(x + 10, 369, 304, 129, 12);
+      txt('How far #2 goes', x + 28, 392, 15, sub, 590);
+      txt('Accept', x + 30, 430, 16, ink, 561);
+      rect(x + 18, 451, 288, 39, 7, t > 114.03 ? rail : white);
+      txt('Accept and merge', x + 30, 470, 16, ink, 597);
+      icon('git', x + 284, 470, 18, sub);
+      hand(x + 156, 468, 114.51, -32, 45, 0.26);
+    });
     if (right < 1199) {
       A(right, 0, 1, () => {
         rect(0, 0, 418, 720, 0, paper);
@@ -1977,11 +1990,11 @@ export function createFilm(surface, prints) {
         icon('reload', 310, 83, 17, sr);
         icon('copy', 351, 83, 16, sr);
         icon('open', 388, 83, 16, sr);
-        if (busy) {
+        if (submitted) {
           spin(209, 343, 15, review);
           mid('Building the Preview', 209, 405, 21, ink, 631);
         } else {
-          printsView.sideShop(t, submitted);
+          printsView.sideShop(t);
         }
       });
     }
@@ -2010,7 +2023,6 @@ export function createFilm(surface, prints) {
     check,
     spin,
     tip,
-    photo,
     night,
     ink,
     sub,
