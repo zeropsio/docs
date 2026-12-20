@@ -32,16 +32,33 @@ Check the app’s actual connections before testing. A Draft can also use a temp
 
 Your Mate saves code on a [Git branch](/mate/git#browse). For a web service, the **Draft pool** can run several branches in parallel. Each runs in a separate container with its own development server. Changing one branch leaves the other server running its own code.
 
-### Preview builds {#accept-traced}
+### Which services you’re testing {#accept-traced}
 
-When you choose **Accept**, the Zerops [build and deployment pipeline](/features/pipeline) tests whether the proposed code builds with `main`. Mate prepares Preview services for the changed parts and for services configured to call them.
+**Accept** starts the Zerops [build and deployment pipeline](/features/pipeline). It builds the proposed code with `main` and prepares a Preview for the parts that need to run together.
 
-For a website that calls an API, the direction of that connection matters.
+Suppose a website calls an API in a second repository. The website’s service configuration points to the API. In this example the API only connects to a development database.
 
-- Change the **website** alone and its Preview can call the API already running in **Main preview**.
-- Change the **API** and Mate can deploy the website from `main` alongside the new API. This lets you try the API through the existing website.
+| What changed | What happens when you open the website |
+| --- | --- |
+| Website only | The Draft and Preview can both call the API in **Main preview**. That API can update independently. |
+| API only | Mate can run a copy of the unchanged website from `main` beside your API. You can try the new API through the existing website. |
+| Both in one change | The two working copies run together. In Preview each builds against its own repository’s `main`. |
 
-The change card marks edited services with a dot. Expand the **+** count to find additional services under **Unchanged, runs beside it**. After a successful build, [test the Preview](/mate/review-changes#pass).
+On the card, a dot marks a service you changed. If you see **+** followed by a number, expand it to see which other services run alongside it. Under **Files**, switch repositories to see each set of edits.
+
+Mate follows connections in environment variables and service Vault values. A URL written directly in the code can bypass these connections. If a test gives an unexpected result, ask your Mate to trace one request from the website to the API. [Check which database received the write](#inspect).
+
+## When a change needs a new service {#service-changes}
+
+Suppose you ask your Mate to generate large reports in the background. It can add a worker in development and include [its setup alongside the code](/mate/git#setup). Try a report large enough to leave the page and come back. Can you download it when it’s ready?
+
+**Where the worker runs next** depends on which version each environment uses.
+
+- **A new Mate** can create the worker from the setup on `main` after the merge.
+- **An existing Stage** picks up the worker when it [updates to that setup](/mate/which-address#need-stage). A manually updated demo can stay on the old version.
+- **Production on Zerops** gets the worker when you [release the change](/mate/release#next). Check the new service and its cost in the release review.
+
+Removing a service from setup can stop it when the environment updates. Stopping a database leaves its data on disk. [Plan database changes separately](/mate/change-a-live-app#compatibility).
 
 ## Inspect services and data {#inspect}
 
