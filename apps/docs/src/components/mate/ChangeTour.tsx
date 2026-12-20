@@ -297,64 +297,76 @@ function VoiceButton({ on, toggle }: { on: boolean; toggle: () => void }) {
 }
 
 function Guides() {
+  const landscape = useRef<HTMLCanvasElement>(null);
+  const scene = useRef<{
+    look: (value: number) => void;
+    dispose: () => void;
+  }>();
+  useEffect(() => {
+    let disposed = false;
+    // Playback already loaded this module, including the landscape layers.
+    void import('./film/draw').then(({ walkIntoGuides }) => {
+      if (!disposed) {
+        scene.current = walkIntoGuides(landscape.current!);
+      }
+    });
+    return () => {
+      disposed = true;
+      scene.current?.dispose();
+      scene.current = undefined;
+    };
+  }, []);
+
   return (
     <nav className={s.guides} aria-label="Continue with a Mate guide">
-      <div className={s.breadcrumb}>
-        <span>
-          <Icon name="folder" /> Night Walk <Icon name="right" />
-        </span>
-        Mate guides
+      <div className={s.landscape}>
+        <canvas aria-hidden="true" ref={landscape} />
       </div>
-      <strong>What would you like to try?</strong>
-      {[
-        [
-          'fen',
-          'Build your first app',
-          'Start with the booking page you just saw.',
-          '/mate/first-project',
-        ],
-        [
-          'folder',
-          'Bring your own code',
-          'Run a copy from Git or work on an existing project.',
-          '/mate/existing-project',
-        ],
-        [
-          'team',
-          'Review a teammate’s work',
-          'Try their Preview and decide what to merge.',
-          '/mate/review-changes#teammate',
-        ],
-        [
-          'globe',
-          'Set up a demo',
-          'Give the team a Stage with its own address.',
-          '/mate/which-address#need-stage',
-        ],
-        [
-          'board',
-          'Automate a task',
-          'Have a Mate test the live site every Monday.',
-          '/mate/automated-mates#schedule',
-        ],
-      ].map(([icon, title, line, to]) => (
-        <Link key={to} to={to}>
-          <span className={s.guideIcon}>
-            {icon === 'fen' ? (
-              <Face size={29} />
-            ) : icon === 'team' ? (
-              <Face shape="square" tint="blue" size={28} />
-            ) : (
-              <Icon name={icon} size={22} />
-            )}
-          </span>
-          <span>
-            {title}
-            <small>{line}</small>
-          </span>
-          <Icon name="arrow" size={18} />
-        </Link>
-      ))}
+      <div
+        className={s.contents}
+        onPointerLeave={() => scene.current?.look(0)}
+        onBlur={() => scene.current?.look(0)}
+      >
+        <strong>Explore the guides</strong>
+        {[
+          [
+            'Build your first app',
+            'Make a booking page with your Mate.',
+            '/mate/first-project',
+          ],
+          [
+            'Bring your own code',
+            'Start from Git or an existing Zerops project.',
+            '/mate/existing-project',
+          ],
+          [
+            'Review a teammate’s work',
+            'Try a change before you merge it.',
+            '/mate/review-changes#teammate',
+          ],
+          [
+            'Set up a demo',
+            'Give a Stage its own address.',
+            '/mate/which-address#need-stage',
+          ],
+          [
+            'Automate a task',
+            'Have a Mate test your site every Monday.',
+            '/mate/automated-mates#schedule',
+          ],
+        ].map(([title, line, to], i) => {
+          const look = () => scene.current?.look((i - 2) / 2);
+          return (
+            <Link key={to} to={to} onPointerEnter={look} onFocus={look}>
+              <span>
+                {title}
+                <small>{line}</small>
+              </span>
+              <Icon name="arrow" size={20} />
+            </Link>
+          );
+        })}
+      </div>
     </nav>
   );
 }
@@ -503,6 +515,7 @@ export default function ChangeTour() {
         <canvas
           ref={canvas}
           role="img"
+          aria-hidden={ended}
           aria-label="Night Walk, an animated guide to building an app in Zerops Mate"
           style={
             phase !== 'ready'
