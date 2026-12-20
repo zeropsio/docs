@@ -15,11 +15,11 @@ type Point = {
 export default function ChangeLife({
   variant,
 }: {
-  variant: 'one' | 'team' | 'main-moves' | 'crew' | 'automation';
+  variant: 'team' | 'main-moves' | 'crew' | 'automation';
 }) {
   const rows: Point[][] = CHANGE_LIFE[variant];
   return (
-    <div className={styles.flow}>
+    <div className={styles.flow} data-kind={variant}>
       {rows.map((row, i) => (
         <React.Fragment key={row[0].title}>
           {i > 0 && (
@@ -46,7 +46,12 @@ export default function ChangeLife({
           )}
           <div className={styles.junction}>
             {row.map(({ title, detail, mate, phase }) => (
-              <div key={title} className={styles.point}>
+              <div
+                key={title}
+                className={styles.point}
+                data-phase={phase}
+                data-mate={mate}
+              >
                 <strong>
                   {mate && (
                     <Face

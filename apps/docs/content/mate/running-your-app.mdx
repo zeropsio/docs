@@ -1,6 +1,6 @@
 ---
 title: Operate and recover your app
-description: Verify a release on Zerops, recover from a failed deployment, roll back code, manage secrets and connect a domain.
+description: Verify a release, inspect logs, retry a failed deployment or roll back code on Zerops. Manage secrets, connect a domain and pause development.
 ---
 
 import ChatMessage from '@site/src/components/mate/ChatMessage';
@@ -10,22 +10,22 @@ import ReleaseResult from '@site/src/components/mate/ReleaseResult';
 import RollbackSheet from '@site/src/components/mate/RollbackSheet';
 import VaultAsk from '@site/src/components/mate/VaultAsk';
 
-Open **Production** on the project page to see what your users are running. If a user reports a problem, start with the URL they visited, the time and the action that failed.
+If a visitor reports a problem, get the URL, time and action that failed. Open **Production** on the project page.
 
-- [Verify the public app](#verify) and [inspect the logs](#logs) when a release says **Live** but a feature is broken.
-- [Find the failed step](#failed-release) when one service fails during a release.
-- [Check whether you can roll back](#roll-back) if users need the previous version.
-- [Check the Vault and restarts](#values) if a service still uses an old key.
+- **Live but broken?** [Try the public URL](#verify) and [check service logs](#logs).
+- **Deployment failed?** [Find out which services already updated](#failed-release) before retrying.
+- **Need the previous version?** [Check whether it can run with today’s data](#roll-back).
+- **Still using an old key?** [Check the Vault and service restarts](#values).
 
-These steps cover Production on Zerops. For a [Git deployment](/mate/release#elsewhere), check the rollout and recovery options in your deployment system.
+These steps cover Production on Zerops. If Mate [releases to Git](/mate/git#git-production), **Live** confirms the push. Check the rollout and handle recovery in the system that deploys from the branch.
 
 ## Verify a release {#verify}
 
-1. In **Releases**, find the version marked **Live**. Open it to see which changes it includes.
-2. In **Addresses**, open the URL your users visit. Repeat the action the release changed. For Night Walk v0.1.1, check the meeting point. If your team also added a map, check that its pin matches the location.
-3. If a check fails, inspect the release’s deployment steps and [check the logs](#logs) for each affected service.
+1. In **Production → Releases**, open the version marked **Live**. Look for the change you expected and check the release time.
+2. In **Addresses**, open the URL your users visit. Repeat the action the release changed. For Night Walk v0.1.1, select **Show meeting point**. Check that it says **West gate** and that the map pin matches.
+3. If the check fails, open the release’s deployment steps. Check the version and [logs](#logs) for each affected service.
 
-<Figure variant="object" caption="Compare the release time with the first report of the problem. An earlier release may still have been running then.">
+<Figure variant="object" caption="Compare the first report with the release time. The visitor may have seen an earlier version.">
   <ProductionPage part="releases" />
 </Figure>
 
@@ -34,67 +34,71 @@ These steps cover Production on Zerops. For a [Git deployment](/mate/release#els
 You need at least [Read only access](/features/rbac#project-access-levels) to the Production project.
 
 1. In **Production → Services**, select the affected service, such as **web**. Its detail page opens in Zerops.
-2. Open **Runtime logs** for a web service or **Database logs** for a database. Filter by the time the problem occurred. If the service has several containers, choose [Go to full service log](/references/logging#service-specific-logs) to see them together.
-3. Compare those entries with the deployment time and version for that service. If the website works but the map is blank, check the map service too. A release can reach one service before another.
+2. Open **Runtime logs** for a web service or **Database logs** for a database. Filter by the time the problem occurred. For multiple containers, choose [Go to full service log](/references/logging#service-specific-logs).
+3. Compare the entries with the deployment time for that service. If the website works but the map is blank, check **maps** too. A release can reach one service before another.
 
-You can also [authorize your Mate to read Production logs](/mate/under-the-hood#production). Give it the affected service, time and action.
+You can also [authorize your Mate to read Production logs](/mate/under-the-hood#production). Include the time zone, version and steps to reproduce the problem.
 
 <ChatMessage>At 18:30 UTC today on Night Walk v0.1.1, Show meeting point revealed West gate but the map stayed blank. Check the Production logs for web and maps. Explain what you find before changing any code.</ChatMessage>
 
 ## Recover a failed deployment {#failed-release}
 
-Open the failed release and find the service and step that failed. A release rolls out service by service. Some users may already be running part of the update.
+**Part of the release may already be live.** Open the failed release and find the service and step that failed. Try the affected feature at the public URL to see what visitors can still do.
 
-<Figure variant="object" caption="The website went live before the map failed to deploy. Check whether visitors can still find the meeting point.">
+<Figure variant="object" caption="The website updated before the map failed. Can visitors still find the meeting point?">
   <ReleaseResult />
 </Figure>
 
-- **Temporary failure.** Choose **Run again** to rebuild and deploy the same Git commit.
+- **Temporary failure.** Choose **Run again** on the failed service to rebuild and deploy the same Git commit.
 - **Code or setup problem.** Choose **Ask Pip to fix it** to give your Mate the failure details. Review the fix, merge it and [release the update](/mate/release#next).
-- **Users can’t complete a critical action.** Check whether the previous version can run with today’s data and settings before you roll back.
+- **Users can’t complete a critical action.** Check [whether a rollback is safe](#roll-back) before switching versions.
+
+After the rollout, [verify the result](#verify) at the same URL.
 
 ## Roll back to an earlier release {#roll-back}
 
-A rollback deploys the earlier code as a **new release**. Your database, settings and Vault values stay as they are. If the latest version changed the database schema, check that the earlier code can still read and write it.
+A rollback deploys the earlier code as a **new release**. **Your database, service settings and Vault values stay as they are.** If the latest release changed the database schema, check that the earlier code can still read and write it.
+
+You need [release permission](/mate/release#rights). If you see **Ask to roll back**, you can request help from a teammate who has it.
 
 1. In **Production → Releases**, find the last version that worked. Choose **Roll back to** that version.
-2. Review **Leaves production**, **Comes back** and the list of services that will stop.
-3. Confirm **Roll back to v0.1.0** (or your chosen version), then [verify the result](#verify) at the public URL.
+2. Review **Leaves production** and **Comes back**. Check which services the earlier version omits. A rollback can stop them.
+3. Check the target version on the slider. Drag **slide to roll back to v0.1.0** (or your chosen version) to the end, then [verify the result](#verify).
 
-<Figure variant="object" caption="Returning to v0.1.0 also restores East gate. If only the map is broken, weigh that consequence before rolling back both changes.">
+<Figure variant="object" caption="Rolling back the map also changes the meeting point back to East gate. Check whether visitors still need the new location.">
   <RollbackSheet />
 </Figure>
 
-In this example, Mate records the rollback as v0.1.2. It stops the **maps** service because v0.1.0 didn’t use it. The service stays in the project and starts again when a later release deploys to it.
+In this example, Mate records the rollback as v0.1.2. It stops **maps** because v0.1.0 didn’t use it. The service stays in the project and starts again when a later release deploys to it.
 
-Changes #8 and #9 remain merged in `main`. Fix the problem before releasing from `main` again, or you could put the same bug back into Production.
+Changes #8 and #9 remain merged in `main`. Fix the problem before releasing from `main` again, or the next release could bring the same bug back.
 
-Rollback requires [release permission](/mate/release#rights). If you see **Ask to roll back**, you can request help from a teammate who has it.
+## Manage values and secrets {#values}
 
-## Values and secrets {#values}
+Each Mate, Stage and Production environment has its own Vault. Use test credentials in development and on Stage. Keep secrets out of chat messages, attachments and screenshots. If you shared one, [replace the exposed credential](/mate/troubleshooting#secret).
 
-Open **Production → Vault** to manage configuration values. If your Mate asks for a key in the conversation, use the masked field on its request card. Check the destination first. Each Mate, Stage and Production environment has its own Vault.
+**Saving to Production can restart live services immediately**, even between releases.
 
-Use test credentials in development and on Stage. For a provider-issued key, enter the value from the provider. Keep secrets out of messages, attachments and screenshots. If you shared one, [rotate the secret](/features/env-variables#rotating-secrets).
+1. For a live service, open **Production → Vault**. If your Mate requested a key in the conversation, use the masked field on its request card.
+2. Check the destination and the services named on the save button. For a provider-issued key, enter the value from the provider.
+3. Save when you’re ready for the affected services to restart. Mate restarts running services one at a time. A stopped service reads the new value the next time it starts.
 
-<Figure variant="object" caption="Saving this key affects two live services immediately, even if you have no release planned.">
+<Figure variant="object" caption="Both web and maps use this key. Plan for both services to restart.">
   <VaultAsk />
 </Figure>
 
-**Saving to Production takes effect immediately.** Mate restarts the running services that use the value, one at a time. A stopped service reads it the next time it starts.
+If a restart fails, the Vault already has the new value. Choose **Try again** to resume the restarts. **Finish without restart** leaves the remaining services on the previous value until they restart.
 
-<Figure variant="object" caption="The Vault already has the new key. Only the remaining restarts need attention.">
+<Figure variant="object" caption="The maps service still uses the previous key. Retry the restart and check that the map loads.">
   <VaultAsk failed />
 </Figure>
-
-If a restart fails, choose **Try again** to resume the sequence. **Finish without restart** leaves the remaining services on the previous value until they restart. Check that the affected feature works before you close the issue.
 
 ## Connect a domain {#domain}
 
 1. Open **Production → Addresses → Add a domain…** and enter your domain.
 2. If you see **Opens**, choose the service that should receive visitors, such as **web**. Confirm the domain name on the **Add** button.
 3. Copy the [DNS records](/references/networking/dns#dns-configuration) shown in Mate to the provider that manages your domain’s DNS.
-4. Follow the setup status in **Addresses**. Once the domain is live, open it and repeat the same check you used on the original Production URL.
+4. Follow the setup status in **Addresses**. Once the domain is live, open it and repeat the check you used on the original Production URL.
 
 ## Check costs and pause development {#costs}
 

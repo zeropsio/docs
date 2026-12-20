@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { Sky } from './NightWalk';
 import styles from './figures.module.css';
 import cues from './cues.module.css';
 import { Chevron, Icon } from './parts';
@@ -22,6 +23,7 @@ export default function Browser({
   version?: string;
   button?: string;
 }) {
+  const [reveal, setReveal] = useState(false);
   return (
     <div className={styles.browser}>
       <div className={styles.browserBar}>
@@ -63,9 +65,21 @@ export default function Browser({
         {tag ? <code className={styles.tag}>{tag}</code> : null}
       </div>
       <div className={styles.page}>
-        <span className={styles.pageTitle}>Night Walk</span>
-        <span className={styles.pageButton}>{button}</span>
-        <span className={styles.pageShows}>{shows}</span>
+        <div className={styles.pageTitle}>
+          <Sky />
+          <span>Night Walk</span>
+        </div>
+        <button
+          type="button"
+          className={styles.pageButton}
+          aria-expanded={reveal}
+          onClick={() => setReveal(!reveal)}
+        >
+          {button}
+        </button>
+        <span role="status" className={styles.pageShows}>
+          {reveal ? shows : ''}
+        </span>
       </div>
     </div>
   );

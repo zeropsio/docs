@@ -48,7 +48,6 @@ function Service({ kind }: { kind: 'running' | 'building' }) {
     <span className={`${styles.service} ${cues.target}`}>
       <span aria-hidden="true" className={styles.okDot} />
       <b>{CARD.service}</b>
-      <span className={styles.muted}>{CARD.running}</span>
       <Icon name="open" size={12} />
     </span>
   );

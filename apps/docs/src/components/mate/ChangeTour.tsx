@@ -10,7 +10,7 @@ import {
   XMark,
 } from '@medusajs/icons';
 import { TOUR } from './fixture.cjs';
-import { Poster, Scene } from './TourScenes';
+import TourScenes from './TourScenes';
 import s from './tour.module.css';
 
 const chapters = TOUR.map((scene, i) => ({
@@ -87,14 +87,17 @@ export default function ChangeTour() {
   }, [menu]);
 
   function focusScreen() {
-    const rect = player.current!.getBoundingClientRect();
+    if (!player.current) {
+      return;
+    }
+    const rect = player.current.getBoundingClientRect();
     if (rect.top < 56 || rect.bottom > window.innerHeight) {
       player.current!.scrollIntoView({ block: 'center' });
     }
   }
   function play() {
     if (!playing) {
-      focusScreen();
+      window.requestAnimationFrame(focusScreen);
     }
     setMenu(false);
     if (ended || showPoster) {
@@ -103,7 +106,7 @@ export default function ChangeTour() {
     setPlaying(ended || !playing);
   }
   function jump(index: number) {
-    focusScreen();
+    window.requestAnimationFrame(focusScreen);
     setMenu(false);
     setTime(chapters[index].start);
     setPlaying(true);
@@ -117,7 +120,10 @@ export default function ChangeTour() {
         ? 'Play tour'
         : 'Play';
   return (
-    <section className={s.tour} aria-label="Guided tour of Zerops Mate">
+    <section
+      className={s.tour}
+      aria-label="Demo of how to build and release an app with Zerops Mate"
+    >
       <div
         ref={player}
         className={s.player}
@@ -138,18 +144,7 @@ export default function ChangeTour() {
         }}
       >
         <div className={s.screen}>
-          {showPoster ? (
-            <Poster />
-          ) : (
-            <div className={s.scene} key={part.id}>
-              <div className={s.heading}>
-                <span>{String(current + 1).padStart(2, '0')}</span>
-                {part.title}
-              </div>
-              <Scene part={part} at={now - part.start} />
-              <div className={s.caption}>{part.caption}</div>
-            </div>
-          )}
+          <TourScenes part={part} at={now - part.start} teaser={showPoster} />
           {menu && (
             <div className={s.menu} role="group" aria-label="Choose a chapter">
               {chapters.map(({ id, start, title }, i) => (
@@ -218,6 +213,9 @@ export default function ChangeTour() {
               {showPoster ? clock(duration) : clock(now)}{' '}
               {!showPoster && <span>/ {clock(duration)}</span>}
             </span>
+            {showPoster && (
+              <span className={s.topic}>From first request to live app</span>
+            )}
             <button
               type="button"
               title="Previous chapter"
@@ -275,7 +273,11 @@ export default function ChangeTour() {
         </div>
       </div>
       <details className={s.transcript}>
-        <summary>Read the tour</summary>
+        <summary>Read the demo transcript</summary>
+        <p>
+          This is a simulation with sample data. Project setup, builds and
+          releases are shown at a faster pace.
+        </p>
         <ol>
           {chapters.map((ch) => (
             <li key={ch.id}>
