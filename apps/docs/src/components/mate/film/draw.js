@@ -1,3 +1,4 @@
+export { walkIntoGuides } from './finale';
 // Playback, replay and seeking draw the same frame at the same time.
 // All measurements are in a 1200 by 720 workspace, independent of pixel density.
 import { explain } from './explain';
