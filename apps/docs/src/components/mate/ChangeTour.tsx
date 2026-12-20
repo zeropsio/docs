@@ -10,6 +10,7 @@ import {
   ReplaySolid,
   XMark,
 } from '@medusajs/icons';
+import { CAPTIONS } from './captions.cjs';
 import { TOUR } from './fixture.cjs';
 import s from './tour.module.css';
 
@@ -20,6 +21,9 @@ const chapters = TOUR.map((scene, i) => ({
 const duration = chapters.reduce((t, part) => t + part.duration, 0);
 const clock = (v: number) =>
   Math.floor(v / 60) + ':' + String(Math.floor(v % 60)).padStart(2, '0');
+
+const captionAt = (time: number) =>
+  CAPTIONS.find(([start, end]) => time >= start && time < end)?.[2] ?? '';
 
 type Phase = 'poster' | 'loading' | 'ready' | 'failed';
 type Draw = (seconds: number) => void;
@@ -222,6 +226,7 @@ function useFilm(
     origin.current = performance.now() - position.current * 1000;
     let lastFrame = Math.floor(position.current * 60);
     let sampled = 0;
+    let lastCaption = captionAt(position.current);
     let request: number;
     function tick(timestamp: number) {
       const elapsed = track
@@ -243,7 +248,11 @@ function useFilm(
         setPlaying(false);
         return;
       }
-      if (timestamp - sampled >= 200) {
+      // Show a cue on the same frame as the spoken phrase, even between
+      // scrubber updates. A seek or a switch to silent playback uses the same clock.
+      const currentCaption = captionAt(time);
+      if (timestamp - sampled >= 200 || currentCaption !== lastCaption) {
+        lastCaption = currentCaption;
         setNow(time);
         sampled = timestamp;
       }
@@ -407,6 +416,7 @@ export default function ChangeTour() {
   const poster = useBaseUrl('/img/mate/workspace.webp');
   const player = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const [captions, setCaptions] = useState(false);
   const [large, setLarge] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const {
@@ -507,6 +517,9 @@ export default function ChangeTour() {
       case 'ArrowRight':
         seek(position.current + (e.key === 'ArrowLeft' ? -5 : 5));
         break;
+      case 'c':
+        setCaptions((on) => !on);
+        break;
       case 'f':
         void expand();
         break;
@@ -528,6 +541,24 @@ export default function ChangeTour() {
     e.preventDefault();
   }
 
+  const mediaControls = (
+    <>
+      <VoiceButton on={voiced} toggle={toggleVoice} />
+      <button
+        type="button"
+        className={s.cc}
+        aria-label="English captions"
+        aria-pressed={captions}
+        aria-keyshortcuts="c"
+        title={
+          captions ? 'Hide English captions (C)' : 'Show English captions (C)'
+        }
+        onClick={() => setCaptions((on) => !on)}
+      >
+        <span aria-hidden="true">CC</span>
+      </button>
+    </>
+  );
   const action = ended ? 'Replay' : playing ? 'Pause' : 'Play';
   const fullScreenAction =
     large || expanded ? 'Exit full screen' : 'Full screen';
@@ -584,7 +615,12 @@ export default function ChangeTour() {
               )}
             </button>
             {ended && <Guides />}
-            {showPoster && <VoiceButton on={voiced} toggle={toggleVoice} />}
+            {showPoster && <div className={s.media}>{mediaControls}</div>}
+            {captions && !showPoster && !ended && (
+              <div className={s.captions} lang="en" data-captions="">
+                {captionAt(now)}
+              </div>
+            )}
             {voiceError && (
               <span className={s.voiceError} role="status">
                 Voiceover unavailable. The tour works without sound.
@@ -629,7 +665,7 @@ export default function ChangeTour() {
                     } as React.CSSProperties
                   }
                 />
-                <VoiceButton on={voiced} toggle={toggleVoice} />
+                {mediaControls}
                 <button
                   type="button"
                   aria-label={fullScreenAction}
@@ -654,7 +690,8 @@ export default function ChangeTour() {
           a team updates the app while people use it. The example is a booking
           site for an evening walk. The animation simplifies the screens and
           shortens the wait for builds, deployments and DNS updates. The English
-          narration uses an AI voice.{' '}
+          narration uses an AI voice. Select <strong>CC</strong> to read along,
+          even with the sound off.{' '}
           <Link href={voiceText}>Read the voiceover transcript</Link>.
         </p>
         <ol>

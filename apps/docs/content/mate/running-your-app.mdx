@@ -1,6 +1,6 @@
 ---
 title: Operate and recover your app
-description: Check the release a visitor reached, find a failing service and decide whether to retry, release a fix or roll back on Zerops.
+description: Investigate a problem in Production, retry a failed deployment or roll back. Manage secrets, connect a domain and check running costs.
 ---
 
 import ChatMessage from '@site/src/components/mate/ChatMessage';
@@ -10,52 +10,56 @@ import ReleaseResult from '@site/src/components/mate/ReleaseResult';
 import RollbackSheet from '@site/src/components/mate/RollbackSheet';
 import VaultAsk from '@site/src/components/mate/VaultAsk';
 
-A visitor to Night Walk sees “West gate” but the map is blank. Ask which URL they opened, what they did and when. Open **Production** on the project page.
+On the project page, open **Production**. Under **Releases**, you can see which version is live and whether the latest deployment succeeded.
 
-- If the release is **Live**, [reproduce the problem](#verify) and [check the logs](#logs).
-- If deployment failed, [find the failed service](#failed-release) before deciding whether to [roll back](#roll-back).
+- If a visitor reports a problem, [check the public app](#verify) and [inspect the logs](#logs).
+- If deployment failed, [find the failed service](#failed-release) before you retry, release a fix or [roll back](#roll-back).
 - For routine work, [update a secret](#values), [connect a domain](#domain) or [pause development](#costs).
 
 These steps cover Zerops. If Mate [releases to Git](/mate/git#git-production), **Live** confirms the push. Check the deployment and handle recovery in your external system.
 
 ## Verify a release {#verify}
 
-1. In **Production → Releases**, open the version marked **Live**. Look for the expected change under **What went out**.
-2. In **Domains and addresses**, find the URL the visitor used. Open it in a signed-out browser and repeat their steps.
-3. Choose **Show meeting point** and compare the result with the version marked **Live**. For **v0.1.1**, the text and map pin should agree on West gate. After the [example rollback](#roll-back), **v0.1.2** should show East gate without a map.
+Ask the visitor which URL they opened, what they did and when.
 
-<Figure variant="object" caption="Compare the release time with the time the visitor reported.">
+1. In **Production → Releases**, compare the release times with the time of the report. Open the version marked **Live** and check **What went out**.
+2. Find the visitor’s URL in **Domains and addresses**. Open it in a signed-out browser and repeat their steps.
+3. Compare the result with the changes listed for the live version.
+
+<Figure variant="object" caption="Which version was live at noon on December 19?">
   <ProductionPage part="releases" />
 </Figure>
 
-For the [Night Walk tutorial](/mate/first-project), you can also check an existing booking. Enter the same sample address you used on the live site before the update. The page should recognize the booking and keep the count unchanged.
+On [Night Walk](/mate/change-a-live-app#check) **v0.1.1**, **Show meeting point** should reveal **West gate** and a map with a pin at that entrance.
+
+On the demo site, try the same email address you booked with before the update. The form should recognize it without taking another spot.
 
 ## Inspect Production logs {#logs}
 
-The [team version of Night Walk](/mate/release#next) uses two services. **web** displays the meeting point. **maps** supplies the map. A release can reach one before the other.
+With [permission to read Production logs](/mate/under-the-hood#production), your Mate can investigate an error without changing live services. Give it the symptom, version and time.
 
-1. In **Production → Services**, select **maps** to open it in Zerops. You need at least [Read only access](/features/rbac#project-access-levels) to the Production project.
+<ChatMessage>At 18:30 UTC today on the live site (v0.1.1), I saw West gate but no map. What went wrong?</ChatMessage>
+
+To inspect logs yourself, you need at least [Read only access](/features/rbac#project-access-levels) to Production. Check each service behind the page. In the [team example](/mate/release#next), **web** displays the meeting point and **maps** supplies the map.
+
+1. In **Production → Services**, select **maps** to open it in Zerops.
 2. Open **Runtime logs** and filter by the time of the report. For multiple containers, choose [Go to full service log](/references/logging#service-specific-logs). For a database, open **Database logs**.
-3. Compare the entries with the deployment time for that service. Check **web** for errors at the same time.
-
-You can also [let your Mate read Production logs](/mate/under-the-hood#production). This permission lets it investigate while you retain control over changes to live services.
-
-<ChatMessage>At 18:30 UTC today on Night Walk v0.1.1, Show meeting point revealed West gate but the map stayed blank. Check the Production logs for web and maps. Explain what you find before changing any code.</ChatMessage>
+3. Compare errors with the deployment time. Check **web** for errors at the same time.
 
 For a Draft or Preview, [open your Mate’s development services](/mate/under-the-hood#inspect).
 
 ## Recover a failed deployment {#failed-release}
 
-**Some services may already be live.** Open the failed release. Identify the service and step that failed, then try the affected feature at the public URL.
+**Some services may already be live.** In **Production → Releases**, open the failed release. Identify the failed step and service, then try the feature at the public URL.
 
-<Figure caption="Try Run again on maps. Can visitors still find the meeting point during the retry?">
+<Figure caption="Try Run again on maps. What changes for visitors?">
   <ReleaseResult />
 </Figure>
 
-Choose the recovery that fits the cause.
+Mate offers recovery options based on the failure and your permissions.
 
-- **Temporary failure.** Use **Run again** on the failed service. Mate builds and deploys the same Git commit.
-- **Fault in the code or setup.** **Ask Fen to fix it** gives Fen the failure details. Review the fix, merge it and [release the update](/mate/release#next).
+- **Temporary failure.** Choose **Run again** on the failed service. Mate builds and deploys the same Git commit.
+- **Code or setup error.** Choose **Ask Fen to fix it**. Mate fills in the failure details in chat. Review and send the message. Test the fix, merge it and [release the update](/mate/release#next).
 - **Visitors can’t complete a critical action.** Check [whether the previous version can still run](#roll-back).
 
 After recovery, [repeat the visitor’s steps](#verify) at the same URL.
@@ -64,38 +68,39 @@ After recovery, [repeat the visitor’s steps](#verify) at the same URL.
 
 A rollback deploys earlier code as a **new release**. Your database, service settings and Vault values stay as they are. Before continuing, check that the old code can read and write today’s data, especially after a database migration.
 
-1. Open **Production → Releases**. Choose **Roll back…** on the live release to review the previous version. For an older release, hover over its row or focus it to see **Roll back to** and the version number.
-2. Review **Leaves production** and, if shown, **Comes back**. Expand **Code** to see each commit or **Browse files** to inspect it. Check which services the earlier version omits. A rollback can stop them.
-3. Check the version on the slider. You need [release permission](/mate/release#rights) to confirm. If you see **Ask to roll back**, request help from a teammate.
+1. In **Production → Releases**, open the live release and choose **Roll back…** to review the previous version. For an older release, hover over its row or focus it to see **Roll back to** and the version number.
+2. Review **Leaves production** and, if shown, **Comes back**. Expand **Code** to see the commits or choose **Browse files** to inspect them. A rollback can stop services the earlier version omits.
+3. Check the target version. With [release permission](/mate/release#rights), slide to confirm. Otherwise, choose **Ask to roll back** when offered.
 
-<Figure caption="Slide back to v0.1.0 here. Check the meeting point and the number of places left.">
+<Figure caption="Try rolling back to v0.1.0. Check the meeting point and the number of places left.">
   <RollbackSheet />
 </Figure>
 
-In this example, **v0.1.2** runs the code from **v0.1.0**. Walkers see East gate again and keep their bookings. Mate stops **maps** until a later release deploys to it.
+Here, **v0.1.2** runs the code from **v0.1.0**. Walkers see **East gate** again and keep their bookings. Mate stops **maps** until a later release includes it.
 
-[Verify the public app](#verify) after the rollback. Changes #8 and #9 remain merged in `main`. Fix the problem before releasing from `main` again, or the next release can bring it back.
+[Verify the public app](#verify). **A rollback leaves `main` unchanged.** Fix the problem before releasing again, or the next release can bring back changes #8 and #9.
 
 ## Manage values and secrets {#values}
 
-The Vault belongs to a Zerops project. Production has its own Vault. A [Stage with its own Mate](/mate/which-address#stage-mate) shares that project’s Vault with the Mate.
+The **Vault** stores values such as API keys for a Zerops project. Production has its own Vault. A [Stage with its own Mate](/mate/which-address#stage-mate) shares that project’s Vault with the Mate.
 
 Use test credentials outside Production. Keep secrets out of chat, screenshots and attachments. [Replace an exposed credential](/mate/troubleshooting#secret) immediately.
 
 ### Give a development service a test key
 
 1. Open your Mate’s chat. Select the key icon, **Add a value to the vault**.
-2. Open the menu next to **kept in**. Choose the service that needs the key, for example **web vault · only web**. **Fen’s vault** is for Fen alone. If the service is missing, check that it exists in this development project.
+2. Under **kept in**, choose the service that needs the key, for example **web vault · only web**. **Fen’s vault** is for Fen alone. Every app in this project can use values in **Shared vault**.
 3. Enter the variable name in **NAME** and the test key in **Value**. Leave **Hidden** on.
-4. Choose **Add to message**. This saves the value immediately. The message box gets a reference such as `$API_KEY`. You can edit the message before sending it.
+4. Choose **Add to message**. Mate saves the value immediately and adds only a reference such as `$API_KEY` to your message.
 
 ### Change a Production value
 
 **Saving a Production value can restart live services immediately**, even between releases.
 
-1. Open **Production → Vault**. If your Mate requested the value in the conversation, use the masked field on its request card.
-2. Check the destination. For a provider-issued key, enter the value from the provider.
-3. Read the service names on the save button. Save when you’re ready for those services to restart.
+For an API key, use the value your provider issued.
+
+- In **Production → Vault**, expand the value’s row and check which services use it. Enter the new value and choose **Save**.
+- If **your Mate requested the value**, check that the card names Production. Use the masked field and read the service names on the save button before confirming.
 
 <Figure variant="object" caption="Changing this key affects both the page and the map.">
   <VaultAsk />
@@ -105,7 +110,10 @@ Mate restarts running services one at a time. A stopped service reads the new va
 
 ### If a restart fails
 
-The Vault already has the new value. Choose **Try again** to resume the restarts. **Finish without restart** leaves the remaining services on the previous value until they restart.
+The Vault already has the new value.
+
+- **On the request card**, choose **Try again** to resume the restarts. **Finish without restart** leaves the remaining services on the previous value until they restart.
+- In **Production → Vault**, open the value’s row. Look for a restart button beside each service still using the old value, for example **Restart maps**.
 
 <Figure variant="object" caption="Check that the map loads once the maps service restarts.">
   <VaultAsk failed />
@@ -116,8 +124,8 @@ The Vault already has the new value. Choose **Try again** to resume the restarts
 You need a web service in Production, permission to manage its addresses and access to your domain’s DNS settings.
 
 1. Open **Production → Domains and addresses → Your domains → Add a domain…**. For your first domain, you can also open **… → Put it on your domain** on the project card in **Overview**.
-2. Under **Your domain**, enter an address you control. The tour uses `go.matewalk.com`. Mate selects the service automatically if there’s only one. Otherwise, use **Opens → Choose a service** and select **web** for Night Walk.
-3. Check that the **Add** button names your domain, then select it. Here it reads **Add go.matewalk.com**.
+2. Under **Your domain**, enter an address you control. Mate selects the destination automatically if there’s only one. Otherwise, use **Opens → Choose a service** to select the service visitors should reach (**web** for Night Walk).
+3. Check the domain on the **Add** button, then select it. For Night Walk, it reads **Add go.matewalk.com**.
 4. At your DNS provider, add the [DNS records](/references/networking/dns#dns-configuration) using the values Mate shows. Return to Mate and choose **Check now**.
 5. Wait for both DNS and HTTPS to be ready. Open your new address in a private window, signed out of Mate, and [test the live app](#verify).
 
@@ -127,6 +135,6 @@ On the project page, open **Spend** to [compare infrastructure and model costs](
 
 **Stop** pauses your Mate’s computer and the services in its Zerops project. If the Mate works [inside a Stage](/mate/which-address#stage-mate), that Stage pauses too. Check whether anyone is using it before stopping.
 
-Wait for the Mate to finish, then choose **Stop** in its menu. Choose **Start** to resume. Production and other Zerops projects keep running.
+Wait for your Mate to finish, then choose **Stop** in its menu and confirm. Choose **Start** to resume. Production and other Zerops projects keep running.
 
 Stopping a service ends CPU and RAM charges for its containers. [Disk storage](/billing/pricing#when-a-container-is-billed) and any [paid project core](/billing/overview#project-core) still incur charges.

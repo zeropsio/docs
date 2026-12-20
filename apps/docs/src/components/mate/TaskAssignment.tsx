@@ -4,6 +4,10 @@ import { Face, Icon, StopGlyph } from './parts';
 import { ASSIGN, MATES, PEOPLE, WORDS } from './fixture.cjs';
 import s from './workflows.module.css';
 
+function focusAction(button: HTMLButtonElement | null) {
+  button?.focus();
+}
+
 // A local task, first in the conversation and then on the recipient's Board.
 export default function TaskAssignment() {
   const [selected, setSelected] = useState(ASSIGN.selected);
@@ -34,6 +38,7 @@ export default function TaskAssignment() {
         <strong>{composing ? ASSIGN.mode : WORDS.taskBoard}</strong>
         {!composing && (
           <button
+            ref={taken ? focusAction : undefined}
             type="button"
             className={s.reset}
             onClick={() => setStep('compose')}
@@ -83,6 +88,7 @@ export default function TaskAssignment() {
               {ASSIGN.title}
               {!taken && (
                 <button
+                  ref={focusAction}
                   type="button"
                   className={s.secondary}
                   onClick={() => setStep('taken')}

@@ -1,95 +1,102 @@
 ---
 title: Cloud infrastructure
-description: See what runs in your Zerops organization, trace a booking to the database and check what a Mate can do in Production.
+description: See which services Mate starts for a change, where test data goes and what your Mate can inspect in Production.
 ---
 
+import MateScreen from '@site/src/components/mate/MateScreen';
 import Figure from '@site/src/components/mate/Figure';
 import Layers from '@site/src/components/mate/Layers';
 
-Your Mate’s cloud computer is a service in **your Zerops organization**. Ask your Mate to build a booking site and it can start a web server, create a PostgreSQL database and connect the two. You can [open these services](#inspect), inspect the code and check the records yourself.
+Your Mate’s cloud computer runs as a service in **your Zerops organization**. Your Mate can set up other services as it builds your app.
 
-## Where does a booking go? {#projects}
+For example, ask for a booking form that allows one reservation per email and remembers the count after a refresh. Your Mate can start a web service, create a database and connect them. You can [inspect the services](#inspect) and [check the saved record](#registration).
 
-Your Mate, Fen, built the Night Walk website. A visitor has reserved one of 12 places. Try a booking in the Preview. Will that take another place from the public event?
+## One app, several Zerops projects {#boundaries}
 
-<Figure caption="Choose Reserve a spot in Fen’s Preview. Follow the new row into the development database.">
-  <Layers />
-</Figure>
-
-**Visitors still have 11 places.** The first release of Night Walk created a separate database in Production. Later releases deploy the code and leave test bookings in development. Review any database migrations before releasing a change that could affect live records.
-
-### One app, several Zerops projects {#boundaries}
-
-In Mate, **Night Walk** is one project. It brings the team’s code, changes and releases together. In Zerops, each **project** has its own services and access permissions.
+A **project in Mate** brings together the app’s code, changes and releases. A **Zerops project** groups services that run together and has its own access permissions.
 
 | Zerops project | What runs there |
 | --- | --- |
-| Fen’s development project | Fen’s computer, Drafts, Previews and a database for testing |
+| Your Mate’s development project | Its computer, Drafts, Previews, main preview and any development databases |
 | A teammate’s development project | Another Mate working on the [same code](#code) with its own services |
-| [Stage](/mate/which-address#need-stage), if you add one | A shared test version, its data and any [Mate you create inside the Stage](/mate/which-address#stage-mate) |
-| Production | The site visitors use and their reservations |
+| Each [Stage](/mate/which-address#need-stage) you add | A shared test version, its data and any [Mate you create inside that Stage](/mate/which-address#stage-mate) |
+| Production on Zerops | The released app and the services it uses to serve visitors |
 
-You can [stop development](/mate/running-your-app#costs) while the public site stays online. Your organization pays for the resources running in each project.
+Your organization [pays for resources](/mate/usage#infrastructure) in each project. You can [stop development](/mate/usage#pause) while Production stays online. A Mate inside a Stage shares that Stage’s project, so stopping it pauses the Stage too.
 
-**Check external connections.** Two projects can still point to the same external database or payment account. Check the target before you run a test.
+## Where does test data go? {#projects}
 
-## Open the services in Zerops {#inspect}
+**Two Previews at different URLs can share a database.** Even separate projects can use the same external database or payment account. Before testing, ask your Mate which database or account the app will use if you’re unsure.
 
-Open the **Services** tab beside the conversation or choose **Fen ▾ → Fen’s settings → Services**, using your Mate’s name. Select a row to inspect that service in Zerops. Choose **Open in Platform** beside the project name to see the whole project.
+In the [Night Walk example](/mate/first-project), a Mate called Fen set up a development database. The [first release](/mate/release#first) created a separate database in Production. A visitor has already booked one of 12 spots.
 
-The **web** link on a change can point to different services as work progresses. Here’s what you might see for Night Walk.
+<Figure caption="Choose Reserve a spot in the Preview. Which database gets the new booking?">
+  <Layers />
+</Figure>
+
+The test booking appears in development. **Visitors still have 11 spots left.** Later releases deploy the code and leave those test records in development. Review any database migrations before releasing a change that could affect live records.
+
+### Find your test booking in Data {#registration}
+
+If you [built the form](/mate/first-project#registration), open the Preview and reserve a spot with a fresh test address such as `alex@example.com`. Reload and try the same address again.
+
+1. With **Full access**, open your Mate’s menu (**Fen ▾** here), choose **Data** and open the PostgreSQL service, `db` in this example.
+2. Select the `reservations` table. If it’s already open, choose **Refresh detail**.
+3. Choose **Filter**, select the email column (`email_key` here), keep **=**, enter the address and choose **Apply**.
+
+You should see **one matching row** for the two attempts. If the names differ, ask your Mate where the form saves bookings. A Draft can use a temporary local database, so check the Preview before merging.
+
+## What runs when you make a change? {#draft-pool}
+
+As your Mate edits the code, you can try a [Draft](/mate/which-address#draft). The **Draft pool** gives each branch its own container with a copy of the code, a development server and a web address. You can [try two designs side by side](/mate/working-with-your-mate#alternatives). They can still read and write the same development data.
+
+### Which services does Accept build? {#accept-traced}
+
+When you choose **Accept**, Mate builds a Preview of the changed services and any services configured to call them. The Preview can use other services already running in your Mate’s **main preview**.
+
+Suppose a website calls a booking API that saves reservations in PostgreSQL.
+
+| Your edit | What Mate builds for review | Where the form sends a booking |
+| --- | --- | --- |
+| Change the button text | Website | Existing API in the main preview |
+| Change the API’s validation | API and the website that calls it | New API in this Preview |
+
+Both APIs can use the same database. [Try booking in one Preview and reading the result in another](/mate/which-address#shared).
+
+Once the build passes, the Draft closes. Open the Preview from the same change card. Merging or dropping the change removes its Preview. Records in a shared database remain.
+
+## Inspect services in Zerops {#inspect}
+
+Open the **Services** tab beside the conversation or choose **Fen ▾ → Fen’s settings → Services**, using your Mate’s name. Check service status, resource use and, when available, the cost of each service over the last 30 days.
+
+<MateScreen name="services" alt="Fen’s computer, the Draft pool, web and db are running. The arrow beside the project name opens Zerops." />
+
+The **web** link on a change can open different services as work progresses. Here’s what you might see for Night Walk.
 
 | In Services | What it does |
 | --- | --- |
 | **Fen’s computer** | Runs the coding agent and its tools. |
 | **Draft pool** (`webpool`) | Runs working copies of the website as Fen edits them. |
-| `webc1` | Runs the build for Preview #1 during review. |
-| **Main preview** (`webstage`) | Runs merged code. This service can exist even without a shared Stage. |
+| `webc1` | Runs the website for Preview #1 during review. |
+| **Main preview** (`webstage`) | Runs merged code in development, even without a shared Stage. |
 | `db` | Stores development bookings in PostgreSQL. |
 
-With [Read only access](/features/rbac#project-access-levels), open **Runtime logs** for a web service or **Database logs** for a database. For a visitor’s report, check [Production logs](/mate/running-your-app#logs).
+Select a service to open it in Zerops. To see the whole project, choose **Open in Platform** beside the project name. On a narrow screen, look for the Zerops logo and **↗**.
 
-With **Full access**, open **Fen ▾** or **+** in the side panel. **Files** shows what Fen is editing. **Terminal** opens a shell on Fen’s computer. For the web server’s shell, open its [Remote Web Terminal](/references/networking/ssh#connection-methods) in Zerops.
+- With [Read only access](/features/rbac#project-access-levels), open **Runtime logs** for a web service or **Database logs** for a database. For a visitor’s report, check [Production logs](/mate/running-your-app#logs).
+- With **Full access**, open **Fen ▾** or **+** in the side panel. **Files** shows what Fen is editing. **Terminal** opens a shell on Fen’s computer. For the web server’s shell, open its [Remote Web Terminal](/references/networking/ssh#connection-methods) in Zerops.
 
-### How two Drafts run at once {#draft-pool}
+## What can your Mate do in Production? {#production}
 
-When you [run two Night Walk Drafts side by side](/mate/working-with-your-mate#alternatives), the **Draft pool** gives each branch a separate container with its own copy of the code, development server and web address.
+Give your Mate the symptom, version and time of a problem. With permission, it can read service status, versions, build logs and runtime logs in Production or on a Stage. Keep secrets out of logs.
 
-If both Drafts use the same development database, a test booking in one can show up in the other.
+These diagnostic tools can’t run commands, query the live database or change services. They can’t inspect another Mate’s project, including a [Stage with its own Mate](/mate/which-address#stage-mate).
 
-### Find your test booking in Data {#registration}
+Access depends on the Mate’s current owner. If the owner lacks access, look for **Ask for read access** on the project page. If the owner has access but the Mate’s page says **Fen can’t read Stage and Production**, check the owner and choose **Allow** to authorize reads.
 
-If you [built the form](/mate/first-project#registration), reserve a spot in the Preview with a fresh test address such as `alex@example.com`. Reload and try the same address again.
-
-1. With **Full access**, choose **Fen ▾ → Data** and open the PostgreSQL service, `db` in this example.
-2. Select the `reservations` table. If it’s already open, choose **Refresh detail**.
-3. Choose **Filter**, select the email column (`email_key` here), keep **=**, enter the address and choose **Apply**.
-
-You should see **one matching row** for the two attempts. If the names differ, ask Fen which table and column it used. If you tested a Draft, check where it saved the record. A Draft can use a temporary local database.
-
-## What can Fen do in Production? {#production}
-
-Fen can help diagnose a broken booking form in Production and test a fix in development, where it uses [ZCP](/zcp/overview) to create and change services.
-
-1. **Investigate.** Give Fen the time, version and symptom. With permission, it can read service status, versions, build logs and runtime logs in Production. These tools can’t run commands, query the live database or change services. Keep secrets out of logs.
-2. **Test a fix.** Fen makes the change in development. Check the Preview, merge the fix and have someone with [release permission](/mate/release#rights) release it.
-
-Fen can also read diagnostics for a Stage with permission. These tools can’t inspect another Mate’s project, including a [Stage that has its own Mate](/mate/which-address#stage-mate).
+Your Mate can use [ZCP](/zcp/overview) to create and change services in development while testing a fix. Check the Preview, merge the fix and have someone with [release permission](/mate/release#rights) release it.
 
 [Vault changes](/mate/running-your-app#values) follow a separate path. Saving a Production value can restart live services immediately. Check the destination before approving.
-
-Fen’s diagnostic access depends on its current owner’s permissions. If the owner lacks access, look for **Ask for read access** on the project page. If the owner has access but Fen’s page says **Fen can’t read Stage and Production**, check the owner and choose **Allow** to authorize reads.
-
-## Why two Previews can share data {#accept-traced}
-
-Suppose the website calls a registration API, which writes to PostgreSQL. When you choose **Accept**, Mate builds the services you changed and those configured to call them. Other services can keep running in Fen’s main preview.
-
-| Your edit | What runs in the Preview | Where the form sends a booking |
-| --- | --- | --- |
-| Change the button text | Website | Existing API in Fen’s main preview |
-| Change the API’s validation | API and the website that calls it | New API in this Preview |
-
-Both APIs can use the same development database. [Try booking in one Preview and reading the result in another](/mate/which-address#shared).
 
 ## Where the code lives {#code}
 

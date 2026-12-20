@@ -140,7 +140,7 @@ export default function Orientation() {
 
         <div className={styles.browser}>
           <div className={styles.address}>
-            <StopGlyph stop={0} size={15} /> Draft #{draft.number}
+            <StopGlyph stop={0} size={15} /> #{draft.number} {draft.title}
             {step !== 'reopen' && (
               <span className={styles.service}>
                 <span className={styles.liveDot} /> {PROJECT.service}
