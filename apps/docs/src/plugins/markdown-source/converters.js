@@ -1020,20 +1020,6 @@ function convertChangeTourToMarkdown(content) {
         scene.caption + (scene.guide ? ' [' + scene.guide.label + '](' + scene.guide.to + ')' : '')).join('\n'));
 }
 
-// Both requests and the reservation happen in the same example Draft.
-function convertOrientationToMarkdown(content) {
-    if (!/<Orientation\b/.test(content)) return content;
-    const { ORIENTATION: o, PROJECT, MATE } = mateContent();
-    return replaceMateTag(content, 'Orientation', () => [
-        '**Draft #' + o.number + ' · ' + o.title + '**',
-        '',
-        '1. Ask ' + MATE + ' to build the page. “' + o.message + '” ' + MATE + ' starts the web service and tests the button. **' + o.button + '** reveals **' + o.shows + '**.',
-        '2. Continue in the same chat to update Draft #' + o.number + '. Send “' + o.followup + '”',
-        '3. ' + MATE + ' adds PostgreSQL and checks the form. Reopen **' + PROJECT.service + '** on the same Draft.',
-        '4. Choose **Reserve a spot** for draft@example.com. The page shows **11 of 12 spots left** and confirms ' + o.shows + '.',
-    ].join('\n'));
-}
-
 // <SideBrowser /> -> the version label and the effect of reloading.
 function convertSideBrowserToMarkdown(content) {
     if (!/<SideBrowser\b/.test(content)) return content;
@@ -1223,7 +1209,7 @@ function convertSharedPreviewToMarkdown(content) {
 function convertFigureToMarkdown(content) {
     if (!/<Figure\b/.test(content)) return content;
     return content.replace(/^([ \t]*)<Figure\b([^>]*)>[ \t]*\n([\s\S]*?)\n[ \t]*<\/Figure>/gm, (match, indent, attrs, inner) => {
-        const practice = /<(?:Orientation|ChangeLife|TwoAnswers|TaskAssignment|MergingDialog|TasksPanel|ProjectPage)\b/.test(inner)
+        const practice = /<(?:ChangeLife|TwoAnswers|TaskAssignment|MergingDialog|TasksPanel|ProjectPage)\b/.test(inner)
             || /<(?:PutLiveSheet|ReleaseSheet|RollbackSheet|ReleaseResult|SharedPreview|PlacesNow|Layers)\b/.test(inner)
             || /<WorkCard\b[^>]*\bstate=["'](?:accept|review-passed)["']/.test(inner);
         const caption = !practice && (attrs.match(/caption="([^"]*)"/) || [])[1];
@@ -1248,7 +1234,6 @@ function convertMateKitToMarkdown(content) {
     out = convertReleaseResultToMarkdown(out);
     out = convertSideBrowserToMarkdown(out);
     out = convertChangeTourToMarkdown(out);
-    out = convertOrientationToMarkdown(out);
     out = convertLayersToMarkdown(out);
     out = convertRollbackSheetToMarkdown(out);
     out = convertProductionPageToMarkdown(out);

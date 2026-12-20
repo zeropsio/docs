@@ -2539,7 +2539,6 @@ module.exports = {
       collapsible: false,
       customProps: { sidebar_is_group_headline: true },
       items: [
-        { type: 'doc', id: 'mate/try-mate', label: 'Try without an account' },
         { type: 'doc', id: 'mate/first-project', label: 'Build your first app' },
         { type: 'doc', id: 'mate/existing-project', label: 'Start from existing code' },
         { type: 'doc', id: 'mate/workspace', label: 'Find your way around a project' },
@@ -2552,7 +2551,7 @@ module.exports = {
       collapsible: false,
       customProps: { sidebar_is_group_headline: true },
       items: [
-        { type: 'doc', id: 'mate/working-with-your-mate', label: 'Chat, Drafts and feedback' },
+        { type: 'doc', id: 'mate/working-with-your-mate', label: 'Working with your Mate' },
         { type: 'doc', id: 'mate/under-the-hood', label: 'Services and shared data' },
         { type: 'doc', id: 'mate/git', label: 'Git and GitHub' },
         { type: 'doc', id: 'mate/which-address', label: 'Share previews and demos' },
