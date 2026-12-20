@@ -108,8 +108,16 @@ const PUT_LIVE = {
     title: 'Put it live',
     ask: 'Who is it for?',
     choices: [
-        { title: 'Trying it out', figures: '2 copies \u00b7 free' },
-        { title: 'For real customers', figures: '5 copies \u00b7 paid' },
+        {
+            title: 'Trying it out', core: 'Lightweight Core',
+            web: 'Single container', db: 'Single node',
+            summary: 'uses free Lightweight Core for a small test setup.',
+        },
+        {
+            title: 'For real customers', core: 'Serious Core',
+            web: 'Redundant runtime', db: 'High availability (HA)',
+            summary: 'uses paid Serious Core for a redundant web service. Night Walk’s Production configuration already specifies high availability (HA) for PostgreSQL.',
+        },
     ],
     whatGoesOut: 'What goes out',
     count: 1,
@@ -364,7 +372,7 @@ const TOUR = [
     },
     {
         id: 'publish', duration: 11, title: 'Put it live',
-        caption: 'Choose a Production setup and confirm. Even with a free core plan, Zerops charges for running services. Production gets its own web service and database. Test bookings stay in development.',
+        caption: 'Choose Trying it out for this example and confirm. Lightweight Core is free. Zerops still charges for running services. Production gets its own web service and database. Test bookings stay in development.',
     },
     {
         id: 'visitor', duration: 8, title: 'Take the first real booking',

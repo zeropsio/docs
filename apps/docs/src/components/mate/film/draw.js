@@ -1,6 +1,7 @@
 // Playback, replay and seeking draw the same frame at the same time.
 // All measurements are in a 1200 by 720 workspace, independent of pixel density.
 import icons from './icons.json';
+import { PUT_LIVE } from '../fixture.cjs';
 import { createPrintShop } from './prints';
 import { createTeam } from './team';
 import { night } from './night';
@@ -1380,10 +1381,14 @@ export function createFilm(surface, prints) {
         outline(391, 130, 97, 'Add stage');
       });
       fade(finished, web);
-      tick(176, 0);
+      if (t < pick) {
+        dot(p, 176, 12, white, ring, 1.8);
+      } else {
+        tick(176, pick);
+      }
       txt('Who is it for?', x, 176, 17, ink, 600);
       guide(176, 136);
-      ['Trying it out', 'For real customers'].forEach((label, i) => {
+      PUT_LIVE.choices.forEach(({ title, core }, i) => {
         const left = x + 215 * i;
         fade(i ? 1 - 0.48 * started : 1, () => {
           rect(left, 199, 206, 80, 13, !i && chosen > 0.5 ? paper : '#eff1f3');
@@ -1392,15 +1397,8 @@ export function createFilm(surface, prints) {
               rect(left, 199, 206, 80, 13, null, selected, 1.7)
             );
           }
-          txt(label, left + 14, 224, 17.5, ink, 610);
-          txt(
-            i ? '5 copies · paid' : '2 copies · free',
-            left + 14,
-            254,
-            15.5,
-            quiet,
-            480
-          );
+          txt(title, left + 14, 224, 17.5, ink, 610);
+          txt(core, left + 14, 254, 15.5, quiet, 480);
         });
       });
       fade(before, () => {
@@ -1740,9 +1738,9 @@ export function createFilm(surface, prints) {
               ]
             : choosing
               ? [
-                  'The core plan is free.',
-                  'Zerops still charges for the',
-                  'services your app runs.',
+                  'Start small for this test.',
+                  'The core is free. You pay for',
+                  'the services you run.',
                 ]
               : [
                   'Zerops starts a separate',

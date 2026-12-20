@@ -952,8 +952,7 @@ function convertPutLiveSheetToMarkdown(content) {
     return replaceMateTag(content, 'PutLiveSheet', () => [
         '**' + p.ask + '** Zerops bills the resources these services use on either plan. Stage is optional.',
         '',
-        '- **' + p.choices[0].title + '** runs 1 web server and 1 PostgreSQL copy on free Lightweight Core.',
-        '- **' + p.choices[1].title + '** runs 2 web servers and 3 PostgreSQL copies on paid Serious Core.',
+        ...p.choices.map((plan) => '- **' + plan.title + '** ' + plan.summary),
         '',
         '**' + p.whatGoesOut + '** lists #1 ' + CHANGES[1].title + '. **' + p.title + '** starts **Set up Production** for db and web. ' +
             'Zerops builds, deploys and checks the app. At the public address, ' + ROLLBACK.to + ' shows ' +
