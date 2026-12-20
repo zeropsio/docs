@@ -1,102 +1,103 @@
 ---
 title: Cloud infrastructure
-description: See which Zerops project runs each version of your app, inspect its services and check exactly where a test booking was saved.
+description: See what runs in your Zerops organization, trace a booking to the database and check what a Mate can do in Production.
 ---
 
 import Figure from '@site/src/components/mate/Figure';
 import Layers from '@site/src/components/mate/Layers';
 
-Your Mate runs on a cloud computer in **your Zerops organization**. The computer is a Zerops service. Ask your Mate, Fen, to take bookings and it can start a web service, add PostgreSQL and connect the two. You can [inspect those services](#inspect), open a terminal and check the records yourself.
+Your Mate’s cloud computer is a service in **your Zerops organization**. Ask your Mate to build a booking site and it can start a web server, create a PostgreSQL database and connect the two. You can [open these services](#inspect), inspect the code and check the records yourself.
 
-## Where do test bookings go? {#projects}
+## Where does a booking go? {#projects}
 
-A visitor has booked a place on Night Walk. You want to test the form without taking another place from the public event.
+Your Mate, Fen, built the Night Walk website. A visitor has reserved one of 12 places. Try a booking in the Preview. Will that take another place from the public event?
 
-<Figure caption="Make a test booking in Fen’s Preview. Follow the new row into the development database. The visitor’s booking stays in Production.">
+<Figure caption="Choose Reserve a spot in Fen’s Preview. Follow the new row into the development database.">
   <Layers />
 </Figure>
 
-**A release deploys code. The test booking stays in development.** When you first publish this app on Zerops, Production gets its own database. On later releases the live app keeps using that database. Review any database migrations before releasing a change that affects stored data.
+**Visitors still have 11 places.** The first release of Night Walk created a separate database in Production. Later releases deploy the code and leave test bookings in development. Review any database migrations before releasing a change that could affect live records.
 
-### One app, separate Zerops projects {#boundaries}
+### One app, several Zerops projects {#boundaries}
 
-In Mate, a **project** is the app your team builds together. In Zerops, a **project** groups services and controls who can access them. One app can span several Zerops projects.
+In Mate, **Night Walk** is one project. It brings the team’s code, changes and releases together. In Zerops, each **project** has its own services and access permissions.
 
-- **Development.** Each developer’s Mate has its own Zerops project. You and Fen can test bookings while Dana and Rook change the form in their own environment. The two Mates share [Git repositories](#code).
-- **Stage.** [Add a Stage](/mate/which-address#need-stage) if the team needs a shared test environment with its own services and data.
-- **Production.** Visitors use the released app here. You can stop both development projects and leave the site running.
-
-The example above uses a separate database in each project. [Two Previews on one Mate](#accept-traced) can share a database. If you connect the app to an external database, check which database each environment uses before testing.
-
-Your organization [pays for resources](/mate/running-your-app#costs) in each project. An [enabled public URL](/mate/which-address#share) can make an app reachable even to people who can’t open the project.
-
-## Inspect your services {#inspect}
-
-Above the conversation, choose **Fen → Fen’s settings → Services**, using your Mate’s name. Select a service to open it in Zerops, or choose **Open in Platform** on the settings page to see the whole development project.
-
-The **web** link on a change card can open a different service as the change moves through review. For a change numbered **#3**, you might see these service names in Zerops.
-
-| What you’re checking | Example service in development |
+| Zerops project | What runs there |
 | --- | --- |
-| Draft of the website | `webpool` runs working copies. |
-| Preview of change #3 | `webc3` runs the build under review. |
-| Fen’s main preview | `webstage` runs a copy of the merged code. It can exist even if you’ve never added a [shared Stage](/mate/which-address#stage). |
-| PostgreSQL reservations | `db` holds the development data. |
+| Fen’s development project | Fen’s computer, Drafts, Previews and a database for testing |
+| A teammate’s development project | Another Mate working on the [same code](#code) with its own services |
+| [Stage](/mate/which-address#need-stage), if you add one | A shared test version, its data and any [Mate you create inside the Stage](/mate/which-address#stage-mate) |
+| Production | The site visitors use and their reservations |
 
-With [Read only access](/features/rbac#project-access-levels), open **Runtime logs** for a web service or **Database logs** for a database. To investigate a visitor’s report, start with [Production → Services](/mate/running-your-app#logs).
+You can [stop development](/mate/running-your-app#costs) while the public site stays online. Your organization pays for the resources running in each project.
 
-With **Full access** to Fen’s project, open **Fen** above the conversation or **+** in the side panel.
+**Check external connections.** Two projects can still point to the same external database or payment account. Check the target before you run a test.
 
-- **Files** lets you read the files Fen works on.
-- **Terminal** opens a shell on Fen’s computer. For the web server’s shell, open its [Remote Web Terminal](/references/networking/ssh#connection-methods) in Zerops.
-- **Data** lets you browse the development database and check what the app saved.
+## Open the services in Zerops {#inspect}
 
-### Check a test registration {#registration}
+Open the **Services** tab beside the conversation or choose **Fen ▾ → Fen’s settings → Services**, using your Mate’s name. Select a row to inspect that service in Zerops. Choose **Open in Platform** beside the project name to see the whole project.
 
-If you [added the sign-up form](/mate/first-project#registration), note the count in the Preview and reserve a spot with an unused sample address such as `alex@example.com`. Reload and submit the same address again. The count should drop only once, from 12 to 11 if you started with an empty database.
+The **web** link on a change can point to different services as work progresses. Here’s what you might see for Night Walk.
 
-1. Choose **Fen → Data** and open the PostgreSQL service. In this example, the service is **db** and the table is **reservations**. Your Mate may have chosen other names.
-2. Select the table to see the saved rows. If you already had it open, choose **Refresh detail**. In the example, the **email_key** column contains the sample address.
-3. If there are many rows, choose **Filter**, select the email column, keep **=**, enter the sample address and choose **Apply**. You should see **one matching row**.
+| In Services | What it does |
+| --- | --- |
+| **Fen’s computer** | Runs the coding agent and its tools. |
+| **Draft pool** (`webpool`) | Runs working copies of the website as Fen edits them. |
+| `webc1` | Runs the build for Preview #1 during review. |
+| **Main preview** (`webstage`) | Runs merged code. This service can exist even without a shared Stage. |
+| `db` | Stores development bookings in PostgreSQL. |
 
-If you can’t find the booking, check which database the page uses. A Draft can use a temporary local database while its Preview uses the PostgreSQL service you see in **Data**. Ask your Mate which one it tested.
+With [Read only access](/features/rbac#project-access-levels), open **Runtime logs** for a web service or **Database logs** for a database. For a visitor’s report, check [Production logs](/mate/running-your-app#logs).
 
-## What can a Mate access? {#production}
+With **Full access**, open **Fen ▾** or **+** in the side panel. **Files** shows what Fen is editing. **Terminal** opens a shell on Fen’s computer. For the web server’s shell, open its [Remote Web Terminal](/references/networking/ssh#connection-methods) in Zerops.
 
-Fen uses [ZCP](/zcp/overview) to create and change services in its development project. If a release fails on Zerops, Fen can investigate the failure and prepare a fix in development.
+### Find your test booking in Data {#registration}
 
-- **Investigate.** With permission, Fen can read service status, deployed versions, build logs and runtime logs for Stage and Production. Fen can only inspect environments its current owner can access. These diagnostic tools can’t run commands, query the live database or change services. Logs can contain anything the app records, so keep secrets out of log messages.
-- **Release a fix.** Review the new build and merge it. Someone with [release permission](/mate/release#rights) approves the release. Mate handles deployment to Production.
-- **Change configuration.** Check the target on a [Vault request](/mate/running-your-app#values). Saving a Production value applies it immediately and can restart services before the next release.
+If you [built the form](/mate/first-project#registration), reserve a spot in the Preview with a fresh test address such as `alex@example.com`. Reload and try the same address again.
 
-**Missing access?** If the project page offers **Ask for read access**, use it to request access to the environment from an administrator. If you already have access but see **Fen can’t read Stage and Production** on Fen’s page, review the owner and choose **Allow** to authorize diagnostic reads.
+1. With **Full access**, choose **Fen ▾ → Data** and open the PostgreSQL service, `db` in this example.
+2. Select the `reservations` table. If it’s already open, choose **Refresh detail**.
+3. Choose **Filter**, select the email column (`email_key` here), keep **=**, enter the address and choose **Apply**.
 
-## What a Preview shares {#accept-traced}
+You should see **one matching row** for the two attempts. If the names differ, ask Fen which table and column it used. If you tested a Draft, check where it saved the record. A Draft can use a temporary local database.
 
-Suppose Night Walk has a website, a registration API and a database. The website calls the API to save a booking. The API has no dependency on the website.
+## What can Fen do in Production? {#production}
 
-When you choose **Accept**, Mate builds the selected version together with the shared branch, `main`. The resulting **Preview** runs in your Mate’s development project. The build leaves `main` unchanged.
+Fen can help diagnose a broken booking form in Production and test a fix in development, where it uses [ZCP](/zcp/overview) to create and change services.
 
-| What you changed | What Mate builds | What the form calls |
+1. **Investigate.** Give Fen the time, version and symptom. With permission, it can read service status, versions, build logs and runtime logs in Production. These tools can’t run commands, query the live database or change services. Keep secrets out of logs.
+2. **Test a fix.** Fen makes the change in development. Check the Preview, merge the fix and have someone with [release permission](/mate/release#rights) release it.
+
+Fen can also read diagnostics for a Stage with permission. These tools can’t inspect another Mate’s project, including a [Stage that has its own Mate](/mate/which-address#stage-mate).
+
+[Vault changes](/mate/running-your-app#values) follow a separate path. Saving a Production value can restart live services immediately. Check the destination before approving.
+
+Fen’s diagnostic access depends on its current owner’s permissions. If the owner lacks access, look for **Ask for read access** on the project page. If the owner has access but Fen’s page says **Fen can’t read Stage and Production**, check the owner and choose **Allow** to authorize reads.
+
+## Why two Previews can share data {#accept-traced}
+
+Suppose the website calls a registration API, which writes to PostgreSQL. When you choose **Accept**, Mate builds the services you changed and those configured to call them. Other services can keep running in Fen’s main preview.
+
+| Your edit | What runs in the Preview | Where the form sends a booking |
 | --- | --- | --- |
-| Website only | Website | The API in Fen’s main preview |
-| Registration API | API and the website that calls it | The new API in this Preview |
+| Change the button text | Website | Existing API in Fen’s main preview |
+| Change the API’s validation | API and the website that calls it | New API in this Preview |
 
-Mate identifies dependencies from the services’ configuration. Services outside the affected set can be shared. [Two Previews with different URLs](/mate/which-address#shared) on Fen can both see the registration you just checked if they use the same development database.
+Both APIs can use the same development database. [Try booking in one Preview and reading the result in another](/mate/which-address#shared).
 
 ## Where the code lives {#code}
 
-Mate hosts your project’s private Git repositories. The Mates work on their own copies and contribute changes to the same repositories. You can [browse the history, clone a repository or connect GitHub](/mate/git).
+Each Mate works on its own copy of the project’s private Git repositories. You can [browse the history, clone a repository or connect GitHub](/mate/git).
 
-## How Mate maps to Git and CI {#git-map}
+### How Mate maps to Git and CI {#git-map}
 
-| In Mate | In development |
+| In Mate | In Git and continuous integration (CI) |
 | --- | --- |
-| **Draft** | Work on a branch, with a running copy to try. |
-| **Accept** | Continuous integration (CI) checks a specific commit together with `main`. |
-| **Preview** | A running build of that combination for review. |
-| **Merge** | The reviewed change joins `main`. |
-| **Stage** | An optional deployment for testing a selected branch together. |
-| **Release** | A version of the merged code goes to Production. |
+| Draft | Work on a branch, with a running copy to try |
+| Accept | Build the chosen commit together with `main` |
+| Preview | Run that build for review |
+| Merge | Add the reviewed change to `main` |
+| Stage | Optionally deploy a selected branch for shared testing |
+| Release on Zerops | Deploy a version of the merged code to Production |
 
-If another change merges while you’re reviewing, [the project’s rebuild policy](/mate/review-changes#main-moves) determines whether Mate checks the combination again before you merge.
+If `main` changes during review, the [rebuild policy](/mate/review-changes#main-moves) determines whether Mate tests the combination again before merge.

@@ -1,74 +1,48 @@
 import React from 'react';
-import styles from './kit.module.css';
-import tokens from './tokens.module.css';
+import { ACCESS, PEOPLE } from './fixture.cjs';
 import { Icon, Initial } from './parts';
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const { ACCESS, PEOPLE } = require('./fixture.cjs');
+import s from './workflows.module.css';
 
-type Group = { name: string; line: string; people: string[] };
-
-/**
- * Who has access to the project, as Manage access shows it: people grouped by
- * their Zerops role with what each group may do, then who merges and
- * releases, then access given by a grant. Its text twin is
- * convertAccessPanelToMarkdown.
- */
+/** The By role section of Manage access. Mate opens the groups for small teams. */
 export default function AccessPanel() {
-  const count = ACCESS.groups.reduce((sum: number, group: Group) => sum + group.people.length, 0);
+  const count = ACCESS.groups.reduce(
+    (sum, group) => sum + group.people.length,
+    0
+  );
   return (
-    <figure aria-label={ACCESS.title} className={`${tokens.kit} ${styles.stage}`}>
-      <div className={styles.access}>
-        <p className={styles.accessHead}>
-          <b>{ACCESS.byRole}</b>
-          <span className={styles.muted}>{count}</span>
-          <span className={styles.spring} />
-          <span className={styles.secondary}>{ACCESS.invite}</span>
-        </p>
-        <div className={styles.projCard}>
-          {ACCESS.groups.map((group: Group) => (
-            <div className={styles.accessGroup} key={group.name}>
-              <p className={styles.accessGroupHead}>
-                <span className={styles.sideWords}>
-                  <b>{group.name}</b>
-                  <span className={styles.accessLine}>{group.line}</span>
-                </span>
-                <span className={styles.muted}>
-                  <Icon name="up" size={15} />
-                </span>
-              </p>
-              {group.people.map((id) => (
-                <p className={styles.accessPerson} key={id}>
-                  <Initial letter={PEOPLE[id].initial} size={16} />
-                  <span>{PEOPLE[id].name}</span>
-                  {id === 'you' ? <span className={styles.countTag}>{ACCESS.you}</span> : null}
-                  <span className={styles.spring} />
-                  {id === 'you' ? null : <span className={`${styles.secondary} ${styles.wide}`}>{ACCESS.changeRole}</span>}
-                </p>
+    <div
+      data-diagram="roles"
+      className={s.panel}
+      role="group"
+      aria-label={ACCESS.title}
+    >
+      <div className={s.heading}>
+        <strong>{ACCESS.byRole}</strong>
+        <span className={s.count}>{count}</span>
+      </div>
+      {ACCESS.groups.map(({ name, line, people }) => (
+        <details key={name} open className={s.role}>
+          <summary>
+            <span>
+              <b>{name}</b>
+              <span className={s.detail}>{line}</span>
+            </span>
+            <span className={s.stack}>
+              {people.map((id) => (
+                <Initial key={id} letter={PEOPLE[id].initial} size={22} />
               ))}
+            </span>
+            <Icon name="up" />
+          </summary>
+          {people.map((id) => (
+            <div className={s.person} key={id}>
+              <Initial letter={PEOPLE[id].initial} size={24} />
+              {PEOPLE[id].name}
+              {id === 'you' && <span className={s.count}>{ACCESS.you}</span>}
             </div>
           ))}
-        </div>
-        <p className={styles.accessHead}>
-          <b>{ACCESS.merging.title}</b>
-        </p>
-        <div className={styles.projCard}>
-          <div className={styles.projRow}>
-            <b>{ACCESS.merging.line}</b>
-            <span className={styles.spring} />
-            <span className={styles.secondary}>{ACCESS.merging.press}</span>
-          </div>
-        </div>
-        <p className={styles.accessHead}>
-          <span className={styles.sideWords}>
-            <b>{ACCESS.grant.title}</b>
-            <span className={styles.accessLine}>{ACCESS.grant.rule}</span>
-          </span>
-          <span className={styles.secondary}>{ACCESS.grant.press}</span>
-        </p>
-        <div className={styles.projCard}>
-          <div className={`${styles.projRow} ${styles.muted}`}>{ACCESS.grant.none}</div>
-        </div>
-      </div>
-    </figure>
+        </details>
+      ))}
+    </div>
   );
 }

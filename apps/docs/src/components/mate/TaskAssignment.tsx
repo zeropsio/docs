@@ -1,54 +1,139 @@
 import React, { useId, useState } from 'react';
-import { ChevronDownMini } from '@medusajs/icons';
-import { Face } from './parts';
-import { ASSIGN, MATES, PEOPLE } from './fixture.cjs';
+import { ArrowPath } from '@medusajs/icons';
+import { Face, Icon, StopGlyph } from './parts';
+import { ASSIGN, MATES, PEOPLE, WORDS } from './fixture.cjs';
 import s from './workflows.module.css';
 
-/** A local example of the For switch in the manual task menu. */
+// A local task, first in the conversation and then on the recipient's Board.
 export default function TaskAssignment() {
   const [selected, setSelected] = useState(ASSIGN.selected);
+  const [step, setStep] = useState<'compose' | 'backlog' | 'taken'>('compose');
   const group = useId();
-  const owner = selected === MATES.rook.name ? PEOPLE.teammate.name : 'You';
   const mate = Object.values(MATES).find((m) => m.name === selected);
+  const owner = selected === MATES.rook.name ? PEOPLE.teammate.name : 'You';
+  const name = mate?.name ?? 'An automated Mate';
+  const composing = step === 'compose';
+  const taken = step === 'taken';
+  const face = (
+    <Face
+      size={23}
+      shape={mate?.shape ?? 'round'}
+      tint={mate?.tint ?? 'violet'}
+    />
+  );
+
   return (
-    <div className={s.assignment}>
-      <div className={s.task}>
-        <strong>{ASSIGN.title}</strong>
-        <span>Open the public page and report where the walk starts.</span>
-        <div className={s.mode}>
-          {ASSIGN.mode}
-          {mate && <Face size={18} shape={mate.shape} tint={mate.tint} />}
-          <ChevronDownMini aria-hidden="true" />
-        </div>
+    <div
+      data-diagram="assignment"
+      className={s.panel}
+      role="group"
+      aria-label="Assign a sample task"
+    >
+      <div className={s.heading}>
+        <Icon name="board" size={18} />
+        <strong>{composing ? ASSIGN.mode : WORDS.taskBoard}</strong>
+        {!composing && (
+          <button
+            type="button"
+            className={s.reset}
+            onClick={() => setStep('compose')}
+          >
+            <ArrowPath aria-hidden="true" />
+            Try again
+          </button>
+        )}
       </div>
-      <fieldset className={s.takers}>
-        <legend>For</legend>
-        <div>
-          {ASSIGN.options.map((name: string) => (
-            <label key={name}>
-              <input
-                type="radio"
-                name={group}
-                value={name}
-                checked={name === selected}
-                onChange={() => setSelected(name)}
-              />
-              <span>{name}</span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <div className={s.result} role="status">
-        {mate ? (
+      <div className={s.compose}>
+        {composing ? (
           <>
-            <b>Reserved for {selected}.</b> {owner} can choose Take in Backlog.
-            Other Mates cannot take this task.
+            <div className={s.brief}>
+              <b>{ASSIGN.title}</b>
+              <span className={s.detail}>
+                Open the public page and report where the walk starts.
+              </span>
+            </div>
+            <fieldset className={s.takers}>
+              <legend>For</legend>
+              <div>
+                {ASSIGN.options.map((option) => (
+                  <label key={option}>
+                    <input
+                      type="radio"
+                      name={group}
+                      value={option}
+                      checked={option === selected}
+                      onChange={() => setSelected(option)}
+                    />
+                    <span>{option}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
           </>
         ) : (
-          <>
-            <b>Open to any eligible Mate.</b> An automated Mate can start as
-            soon as you post it.
-          </>
+          <div className={s.board} key={step}>
+            <div className={s.lane}>
+              <StopGlyph stop={0} tone={taken ? 'own' : 'ahead'} size={15} />
+              <strong>{taken ? 'In progress' : 'Backlog'}</strong>
+              <span className={s.detail}>
+                {owner === 'You' ? 'Your view' : owner + '’s view'}
+              </span>
+            </div>
+            <div className={s.boardRow}>
+              {ASSIGN.title}
+              {!taken && (
+                <button
+                  type="button"
+                  className={s.secondary}
+                  onClick={() => setStep('taken')}
+                >
+                  Take
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+      <div className={s.result}>
+        {(taken || mate) && face}
+        <span role="status">
+          {taken ? (
+            <>
+              <b>{name} is checking the site.</b>
+              <span className={s.detail}>
+                {mate
+                  ? 'Follow the task on the Board or open the conversation.'
+                  : 'You left the task open, so it could start without waiting for you.'}
+              </span>
+            </>
+          ) : !mate ? (
+            <>
+              <b>Any eligible Mate</b>
+              <span className={s.detail}>
+                An automated Mate could start immediately.
+              </span>
+            </>
+          ) : (
+            <>
+              <b>
+                {name} · {owner === 'You' ? 'Your Mate' : owner + '’s Mate'}
+              </b>
+              <span className={s.detail}>
+                {composing
+                  ? 'Only ' + name + ' can take this task.'
+                  : 'Choosing Take starts the check with ' + name + '.'}
+              </span>
+            </>
+          )}
+        </span>
+        {composing && (
+          <button
+            type="button"
+            className={s.press}
+            onClick={() => setStep(mate ? 'backlog' : 'taken')}
+          >
+            Put on board
+          </button>
         )}
       </div>
     </div>

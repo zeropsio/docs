@@ -1,83 +1,87 @@
-import React from 'react';
-import styles from './figures.module.css';
-import { Icon, StopGlyph } from './parts';
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const { PLACES_NOW } = require('./fixture.cjs');
+import React, { useState } from 'react';
+import { ArrowRightMini, GlobeEurope, Window } from '@medusajs/icons';
+import { PLACES_NOW } from './fixture.cjs';
+import NightScene from './NightScene';
+import { StopGlyph } from './parts';
+import s from './gates.module.css';
 
-type Row = {
-  kind: 'draft' | 'main' | 'stage' | 'production';
-  name: string;
-  title?: string;
-  stop?: number;
-  stopWord?: string;
-  status?: string;
-  tag?: string;
-  shows?: string;
-  where?: string;
-  runs?: string;
-  open?: string;
-  line?: string;
-  add?: string;
-  newTab?: string;
-};
+const [draft, main, stage, production] = PLACES_NOW.rows;
+const copies = [
+  {
+    row: draft,
+    source: 'Change card → web',
+    detail: 'Map and photo gallery',
+    mark: <StopGlyph stop={0} />,
+  },
+  {
+    row: main,
+    source: 'Fen → Main preview → web',
+    detail: '#8 and #9 merged',
+    mark: <Window />,
+  },
+  {
+    row: production,
+    source: 'Production → Addresses',
+    detail: 'Public site · ' + production.tag,
+    mark: <GlobeEurope />,
+  },
+];
 
-/**
- * Every copy of Night Walk at one moment, just after #8's Merge, from your work down to your
- * visitors: what each is, what it runs, where you open it and that anyone with its link can open
- * it. Its text twin is convertPlacesNowToMarkdown.
- */
+// A point in time. Choosing a different address never advances the release.
 export default function PlacesNow() {
-  const rows: Row[] = PLACES_NOW.rows;
+  const [selected, setSelected] = useState(2);
+  const { row, source } = copies[selected];
+  const gallery = row.kind === 'draft';
+  const live = row.kind === 'production';
   return (
-    <div className={styles.places}>
-      {rows.map((row) => {
-        if (row.kind === 'stage')
-          return (
-            <div className={`${styles.place} ${styles.placeAbsent}`} key={row.name}>
-              <span className={styles.placeName}>{row.name}</span>
-              <span className={styles.placeSide}>
-                <span className={styles.pressQuiet}>
-                  <Icon name="plus" size={12} />
-                  {row.add}
-                </span>
+    <div className={s.sheet} data-diagram="addresses">
+      <div className={s.split}>
+        <div
+          className={s.choices}
+          role="group"
+          aria-label="View a running copy of Night Walk"
+        >
+          <strong>Open a copy</strong>
+          {copies.map(({ row: copy, detail, mark }, i) => (
+            <button
+              type="button"
+              key={copy.kind}
+              aria-pressed={i === selected}
+              onClick={() => setSelected(i)}
+            >
+              {mark}
+              <span>
+                <strong>{copy.name}</strong>
+                {detail}
               </span>
-              <span className={styles.placeFacts}>{row.line}</span>
-            </div>
-          );
-        return (
-          <div className={`${styles.place} ${row.kind === 'production' ? styles.placeVisitors : ''}`} key={row.name}>
-            <span className={styles.placeName}>
-              {row.name}
-              {row.title ? <span className={styles.muted}>{row.title}</span> : null}
-              {row.tag ? <code className={styles.tag}>{row.tag}</code> : null}
-            </span>
-            <span className={styles.placeSide}>{row.shows ? <span className={styles.shows}>{row.shows}</span> : null}</span>
-            <span className={styles.placeFacts}>
-              {row.stop !== undefined ? (
-                <span className={styles.badge}>
-                  <StopGlyph size={11} stop={row.stop} />
-                  {row.stopWord}
-                </span>
-              ) : null}
-              {row.status ? (
-                <span className={styles.badge}>
-                  <span aria-hidden="true" className={styles.okDot} />
-                  {row.status}
-                </span>
-              ) : null}
-              {row.runs ? <span>{row.runs}</span> : null}
-              {row.where ? <span>{row.where}</span> : null}
-              {row.open ? (
-                <span>
-                  Open: <b>{row.open}</b>
-                </span>
-              ) : null}
-              {row.newTab ? <span>{row.newTab}</span> : null}
-              <span>{row.kind === 'production' ? PLACES_NOW.visitors : PLACES_NOW.anyone}</span>
-            </span>
+              <ArrowRightMini aria-hidden />
+            </button>
+          ))}
+        </div>
+        <div className={s.destination} role="status" aria-atomic="true">
+          <div className={s.note}>{source}</div>
+          <div key={row.kind} className={s.frame}>
+            <NightScene
+              gate={live ? production.shows : main.shows}
+              showMap={!live}
+            />
+            {gallery && (
+              <div
+                className={s.gallery}
+                role="img"
+                aria-label="Photo gallery from previous walks"
+              >
+                <i />
+                <i />
+                <i />
+              </div>
+            )}
           </div>
-        );
-      })}
+        </div>
+      </div>
+      <div className={s.foot}>
+        <strong>{stage.name}</strong> hasn’t been added to this project.
+      </div>
     </div>
   );
 }
