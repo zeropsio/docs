@@ -41,7 +41,7 @@ function sizeCanvas(surface: HTMLCanvasElement) {
 
 function useFilm(
   canvas: React.RefObject<HTMLCanvasElement>,
-  reveal: () => void
+  printsUrl: string
 ) {
   const [phase, setPhase] = useState<Phase>('poster');
   const [playing, setPlaying] = useState(false);
@@ -63,13 +63,18 @@ function useFilm(
     let disposed = false;
     async function load() {
       try {
-        const { createFilm } = await import('./film/draw');
+        const prints = new Image();
+        prints.src = printsUrl;
+        const [{ createFilm }] = await Promise.all([
+          import('./film/draw'),
+          prints.decode(),
+        ]);
         if (disposed) {
           return;
         }
         const surface = canvas.current!;
         sizeCanvas(surface);
-        const paint = createFilm(surface);
+        const paint = createFilm(surface, prints);
         paint(position.current);
         draw.current = (seconds) => {
           try {
@@ -89,7 +94,7 @@ function useFilm(
     return () => {
       disposed = true;
     };
-  }, [phase, fail, canvas]);
+  }, [phase, fail, canvas, printsUrl]);
 
   useEffect(() => {
     if (phase !== 'ready') {
@@ -140,7 +145,6 @@ function useFilm(
       if (time === duration) {
         setNow(duration);
         setPlaying(false);
-        reveal();
         return;
       }
       if (timestamp - sampled >= 200) {
@@ -151,7 +155,7 @@ function useFilm(
     }
     request = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(request);
-  }, [playing, phase, reveal]);
+  }, [playing, phase]);
 
   function seek(t: number) {
     const time = Math.min(duration, Math.max(0, t));
@@ -162,7 +166,6 @@ function useFilm(
       setPhase('loading');
     }
     draw.current?.(time);
-    reveal();
   }
 
   function play(from?: number) {
@@ -173,30 +176,21 @@ function useFilm(
   const pause = useCallback(() => {
     setPlaying(false);
     setNow(position.current);
-    reveal();
-  }, [reveal]);
+  }, []);
 
   return { phase, playing, now, position, seek, play, pause };
 }
 
 export default function ChangeTour() {
+  const printsUrl = useBaseUrl('/img/mate/prints.webp');
   const poster = useBaseUrl('/img/mate/workspace.webp');
   const player = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const hideTimer = useRef<number>();
   const [large, setLarge] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  const [active, setActive] = useState(false);
-
-  const reveal = useCallback(() => {
-    setActive(true);
-    window.clearTimeout(hideTimer.current);
-    hideTimer.current = window.setTimeout(() => setActive(false), 2000);
-  }, []);
-
   const { phase, playing, now, position, seek, play, pause } = useFilm(
     canvas,
-    reveal
+    printsUrl
   );
   const showPoster = phase === 'poster';
   const ended = now >= duration;
@@ -229,7 +223,6 @@ export default function ChangeTour() {
     observer.observe(player.current!);
     return () => {
       observer.disconnect();
-      window.clearTimeout(hideTimer.current);
       document.removeEventListener('visibilitychange', onHide);
       document.removeEventListener('fullscreenchange', changed);
     };
@@ -247,7 +240,6 @@ export default function ChangeTour() {
     } else {
       setExpanded(!expanded);
     }
-    reveal();
   }
 
   function start(from?: number) {
@@ -312,16 +304,8 @@ export default function ChangeTour() {
         ref={player}
         className={s.player}
         data-expanded={expanded}
-        data-playing={playing}
         data-scene={showPoster ? 'poster' : 'movie'}
-        data-active={active}
         onKeyDown={keyboard}
-        onPointerMove={showPoster ? undefined : reveal}
-        onPointerLeave={(e) => {
-          if (e.pointerType === 'mouse') {
-            setActive(false);
-          }
-        }}
       >
         <canvas
           ref={canvas}
@@ -413,9 +397,9 @@ export default function ChangeTour() {
       <details className={s.transcript}>
         <summary>Read the walkthrough</summary>
         <p>
-          Follow one person building Night Walk with Fen. The animation
-          simplifies the screens, prompts and timing to show what each action
-          does.
+          Build Night Walk with Fen, then join Dana and Rook for a second
+          release. This animation simplifies the screens and shortens the wait
+          for builds and deployments.
         </p>
         <ol>
           {chapters.map((ch) => (

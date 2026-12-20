@@ -1,11 +1,13 @@
 // Playback, replay and seeking draw the same frame at the same time.
 // All measurements are in a 1200 by 720 workspace, independent of pixel density.
 import icons from './icons.json';
+import { createPrintShop } from './prints';
+import { createTeam } from './team';
 import { night } from './night';
 const { shapes, logos, z } = icons;
 const W = 1200;
 const H = 720;
-export function createFilm(surface) {
+export function createFilm(surface, prints) {
   const c = surface.getContext('2d', { alpha: false });
   let t = 0;
   const fg = '#19191c';
@@ -362,12 +364,6 @@ export function createFilm(surface) {
   function lineList(lines, x, y, w, sz = 18, dy = 26, col = fg, bold = 483) {
     lines.forEach((v, i) => fit(v, x, y + i * dy, w, sz, col, bold));
   }
-  function timeRange(a, b, fn) {
-    const v = pulse(a - 0.16, b + 0.16, 0.32);
-    if (v > 0) {
-      A(0, (1 - v) * 9, 1, fn, v);
-    }
-  }
   function circleIcon(name, x, y) {
     dot(x, y, 10, null, sr, 1.7);
     icon(name, x, y, 15, sr, 2.1);
@@ -391,9 +387,7 @@ export function createFilm(surface) {
             ? 'Add reservations'
             : t < 98
               ? 'Site is live'
-              : t < 113
-                ? 'West gate map'
-                : 'Map is live';
+              : 'Photo print shop';
     const mine = (label, info, y, tint, shape, active = false) => {
       if (active) {
         rect(8, y - 35, 205, 70, 12, white);
@@ -406,7 +400,7 @@ export function createFilm(surface) {
       0,
       6 * (1 - started),
       1,
-      () => mine('Fen', header, 161, coral, 'pentagon', true),
+      () => mine('Fen', header, 161, coral, 'pentagon', t < 116.73),
       started
     );
     mine('Kai', 'Photo journal', 161 + 77 * started, accents[4], 'gem');
@@ -430,12 +424,12 @@ export function createFilm(surface) {
     ui(right - 267, 15, 131, 37);
     icon('board', right - 248, 34, 17, sr);
     txt('Fen’s tasks', right - 231, 34, 15, fg, 556);
-    if ((t > 31 && t < 69) || (t > 99 && t < 104)) {
+    if ((t > 31 && t < 69) || (t > 105 && t < 124)) {
       dot(right - 241, 26, 4.7, '#eb6957', white, 1);
     }
     ui(right - 126, 15, 110, 37);
     txt(
-      t > 114 || (t > 86 && t < 98) ? 'Released' : 'Release',
+      t > 153 || (t > 86 && t < 98) ? 'Released' : 'Release',
       right - 112,
       34,
       15,
@@ -579,49 +573,138 @@ export function createFilm(surface) {
         0,
         1,
         () => {
-          fen(0, 147, 107);
-          mid('Connect your AI provider', 0, 247, 32, fg, 592);
+          // The provider card expands in place. A single paste submits the code.
+          const expand = e(10.82, 11.06);
+          const connected = e(13.02, 13.21);
+          const space = expand * (1 - connected);
+          const y = 332 - 119 * space;
+          fen(0, 147 - 57 * space, 107 - 58 * space);
+          mid(
+            'Connect your AI provider',
+            0,
+            y - 85 + 13 * space,
+            32 - 6 * space,
+            fg,
+            592
+          );
           mid(
             'Start with your favorite. You can connect more than one.',
             0,
-            291,
-            18,
+            y - 41 + 7 * space,
+            18 - 1.6 * space,
             sr,
             481
           );
-          timeRange(6.7, 10.94, () => {
-            [
-              ['Claude Code', 'Connect with your Claude account', 'ClaudeAI'],
-              ['Codex', 'Connect with your ChatGPT account', 'OpenAI'],
-              ['Grok Build', 'Sign in with your Cursor account', 'GrokIcon'],
-            ].forEach(([name, detail, k], i) => {
-              const y = 332 + 87 * i;
-              const hot = i === 0 && t > 10.23;
-              ui(-228, y, 456, 77, white, 13, hot ? blue : rule);
-              ui(-213, y + 15, 47, 47, soft, 11, hair);
-              logo(k, -189, y + 39, 30);
-              txt(name, -151, y + 25, 18.5, fg, 635);
-              txt(detail, -151, y + 53, 15.6, sub, 472);
-              icon('arrow', 200, y + 38, 18, sr);
+          [
+            ['Claude Code', 'Connect with your Claude account', 'ClaudeAI'],
+            ['Codex', 'Connect with your ChatGPT account', 'OpenAI'],
+            ['Grok Build', 'Sign in with your Cursor account', 'GrokIcon'],
+          ].forEach(([name, detail, k], i) => {
+            const top = y + 87 * i + (i ? 288 * space : 0);
+            if (i === 0 && expand > 0) {
+              ui(-228, top, 456, 77 + 288 * space, white, 13);
+              fade(connected, () => {
+                check(-196, top + 38, 15);
+                txt('Signed in with Claude Code.', -167, top + 38, 18, fg, 618);
+              });
+              fade(space, () => {
+                ui(-215, top + 11, 39, 39, soft, 9, hair);
+                logo(k, -196, top + 31, 23);
+                txt(
+                  'Connect your Claude subscription',
+                  -163,
+                  top + 31,
+                  17.4,
+                  ink,
+                  635
+                );
+                icon('close', 201, top + 31, 15, sr);
+                seg(-228, top + 61, 228, top + 61, hair);
+                const pasted = t >= 12.39;
+                check(-197, top + 88, 13);
+                txt(
+                  'Claude is open in a new tab.',
+                  -167,
+                  top + 88,
+                  16.3,
+                  sub,
+                  491
+                );
+                txt('Open again', -167, top + 121, 15.4, sub, 598);
+                for (const [index, yy] of [
+                  [2, 159],
+                  [3, 254],
+                ]) {
+                  dot(-197, top + yy, 13, rail, hair, 1.3);
+                  mid(String(index), -197, top + yy, 14.4, fg, 640);
+                }
+                txt('Paste the code Claude shows you.', -167, top + 159, 16.6);
+                rect(
+                  -167,
+                  top + 179,
+                  374,
+                  47,
+                  9,
+                  white,
+                  pasted ? rule : '#62b0ff',
+                  pasted ? 1.5 : 2.5
+                );
+                if (!pasted) {
+                  txt('Paste the code', -154, top + 202, 16.5, sr);
+                  if (t > 11.32) {
+                    rect(-156, top + 192, 1.7, 21, 0, blue);
+                  }
+                  // The keystroke is an annotation, outside the input.
+                  fade(pulse(11.44, 12.39, 0.14), () => {
+                    rect(93, top + 184, 103, 37, 8, ink);
+                    mid('⌘ V   Paste', 145, top + 202, 15.5, white, 610);
+                  });
+                } else {
+                  txt('sample…demo', -152, top + 202, 16.3, fg, 553);
+                  spin(29, top + 202, 7, sr);
+                  txt('Checking the code…', 47, top + 202, 14.8, sr, 528);
+                }
+                txt(
+                  'Fen signs in as soon as you paste it.',
+                  -167,
+                  top + 254,
+                  16.5
+                );
+                seg(-227, top + 280, 227, top + 280, hair);
+                fit(
+                  'Fen runs on your account. Only you can give it tasks.',
+                  -210,
+                  top + 305,
+                  420,
+                  15,
+                  sr,
+                  487
+                );
+                txt('Show what’s happening', -210, top + 339, 15, sub, 572);
+              });
+              return;
+            }
+            fade(1 - 0.55 * space, () => {
+              ui(
+                -228,
+                top,
+                456,
+                77,
+                white,
+                13,
+                i === 0 && t > 10.23 ? blue : rule
+              );
+              ui(-213, top + 15, 47, 47, soft, 11, hair);
+              logo(k, -189, top + 39, 30);
+              txt(name, -151, top + 25, 18.5, fg, 635);
+              txt(detail, -151, top + 53, 15.6, sub, 472);
+              icon('arrow', 200, top + 38, 18, sr);
             });
+          });
+          fade(1 - space, () => {
             mid('Show more', -10, 623, 16, sub, 580);
             icon('chev', 51, 623, 15, sr);
             hand(186, 373, 10.79, -96, 123, 0.25);
-          });
-          timeRange(10.94, 13.74, () => {
-            ui(-241, 341, 482, 228, white, 13);
-            logo('ClaudeAI', -199, 387, 33);
-            txt('Claude Code', -163, 387, 22, ink, 623);
-            txt('Paste the code Claude shows you', -211, 446, 19);
-            ui(-212, 482, 424, 54);
-            txt('•'.repeat(Math.floor(18 * e(11.48, 12.12))), -194, 506, 17);
-            if (t >= 12.08 && t < 13.11) {
-              spin(-104, 610, 10);
-              txt('Checking the code…', -81, 610, 18);
-            }
-            if (t >= 13.11) {
-              check(0, 606, 17);
-            }
           });
         },
         1 - e(13.45, 13.92)
@@ -702,7 +785,7 @@ export function createFilm(surface) {
   function workCard(x, y, w, n, second, booking, busy = false) {
     const id = second ? 2 : 1;
     const title = second
-      ? 'West gate map'
+      ? 'Photo print shop'
       : booking
         ? 'Night Walk reservations'
         : 'Night Walk page';
@@ -743,7 +826,7 @@ export function createFilm(surface) {
         return;
       }
       if (!empty) {
-        const hot = (t > 32.2 && t < 33.7) || (t > 47.2 && t < 48.6);
+        const hot = t > 32.2 && t < 33.7;
         ui(
           17,
           98,
@@ -758,7 +841,7 @@ export function createFilm(surface) {
         txt(
           '·  ' +
             (second
-              ? 'West gate map'
+              ? 'Photo print shop'
               : booking
                 ? 'Night Walk with reservations'
                 : 'Night Walk page'),
@@ -776,13 +859,18 @@ export function createFilm(surface) {
         }
         txt('Ask Fen to change it', n ? 130 : 157, 164, 16, ink, 579);
       } else {
-        const label = second ? 'Review release' : 'Put it live';
-        const l = second ? 147 : 111;
+        const label = 'Put it live';
+        const l = 111;
         ui(17, 101, l, 38, light, 9, hair);
         mid(label, 17 + l / 2, 120, 16.5, fg, 618);
+        if (t < 73.6) {
+          spin(149, 120, 7, sr);
+        } else {
+          check(149, 120, 10);
+        }
         txt(
-          second ? 'Serving the previous version' : '',
-          l + 35,
+          t < 73.6 ? 'Updating main preview…' : 'Main preview is up to date',
+          l + 57,
           120,
           15.4,
           sub
@@ -790,21 +878,47 @@ export function createFilm(surface) {
       }
     });
   }
+  // The side panel stays open. Services, the browser and Data are tabs.
   function contentRight() {
-    return (
-      1200 -
-      418 *
-        (e(22.93, 23.44) -
-          e(30.39, 30.75) +
-          e(32.83, 33.64) -
-          e(44.66, 44.98) +
-          e(44.98, 45.46) -
-          e(47.55, 47.94) +
-          e(48.2, 48.76) -
-          e(69.65, 70.13) +
-          e(99, 99.56) -
-          e(103.61, 104.1))
-    );
+    return W - 418 * (e(22.93, 23.44) - e(69.65, 70.13));
+  }
+  function tabs(active) {
+    const browser = t >= 32.87;
+    const data = t > 66.68;
+    const col = t > 54.1 ? review : blue;
+    const selected = (name, x, w) => {
+      if (active === name) {
+        rect(x, 14, w, 36, 8, '#e8eaee');
+      }
+    };
+    if (browser) {
+      selected('web', 9, 161);
+      dot(25, 32, 5, col);
+      fit(
+        t > 47.95 ? '#1 Reservations' : '#1 Night Walk page',
+        37,
+        32,
+        126,
+        14.4,
+        ink,
+        567
+      );
+    }
+    const x = browser ? 174 : 12;
+    selected('services', x, 105);
+    icon('grid', x + 18, 32, 15, sub);
+    txt('Services', x + 32, 32, 15, active === 'services' ? ink : sr, 569);
+    if (data) {
+      selected('data', 281, 74);
+      icon('db', 296, 32, 16, sub);
+      txt('Data', 308, 32, 15, ink, 580);
+    } else {
+      icon('plus', 300, 32, 18, sr);
+      icon('expand', 352, 32, 18, sr);
+    }
+    icon('close', 390, 32, 18, sr);
+    hand(226, 32, 44.47, -68, 112, 0.25);
+    hand(84, 32, 48.34, 135, 81, 0.26);
   }
   function talk(right) {
     const w = Math.min(711, right - 222 - 44);
@@ -843,10 +957,6 @@ export function createFilm(surface) {
       'Let 12 people reserve a spot.',
       'Save bookings in PostgreSQL.',
     ];
-    const update = [
-      'Move the meeting point to West gate.',
-      'Add a map and keep the existing bookings.',
-    ];
     if (t < 30.76) {
       A(
         x,
@@ -864,84 +974,21 @@ export function createFilm(surface) {
       }
       return;
     }
-    const second = t >= 94.8;
     const inWork = t > 41.62 && t < 47.97;
     const isEditing = t >= 37.95 && t <= 41.62;
     const updated = t > 47.55;
-    const booking = second || updated;
-    const n = second
-      ? t < 101.12
-        ? 0
-        : t < 103.61
-          ? 1
-          : 2
-      : t < 54.12
-        ? 0
-        : t < 69.65
-          ? 1
-          : 2;
-    const busy = n === 1 && (second ? t < 102.12 : t < 59.73);
-    const target = second ? update : edit;
+    const n = t < 54.12 ? 0 : t < 69.65 ? 1 : 2;
+    const busy = n === 1 && t < 59.73;
     const open = e(37.96, 38.44) - e(41.47, 41.97);
-    if (t >= 91.82 && t < 98.35) {
-      reply(
-        x,
-        138,
-        w,
-        [
-          'The site is live. Your test booking stayed in development.',
-          'I can read Production logs with permission. I can’t open',
-          'the live database from my development project.',
-        ],
-        'checked the release'
-      );
-      seg(x, 351, x + w, 351, rule);
-      rect(xc - 99, 329, 198, 45, 11, paper);
-      dot(xc - 77, 351, 6, green);
-      mid('Merged #1  ·  Live', xc + 12, 351, 16, sub, 590);
-      composer(x, 504, w, update, 95.3, 97.68);
-      hand(x + w - 27, 603, 98.12, -80, -64);
-      return;
-    }
-    if (t >= 98.35 && t < 98.79) {
-      bubble(x + w - 439, 92, 439, update);
-      A(
-        x,
-        193 + 20 * (1 - e(98.35, 98.61)),
-        1,
-        () => {
-          fen(28, 38, 26);
-          txt('Working', 57, 38, 18, fg, 622);
-          spin(160, 38, 9, sr);
-        },
-        e(98.35, 98.61)
-      );
-      composer(x, 557, w, [], 0, 0, false, true);
-      return;
-    }
     if (inWork) {
-      bubble(x + w - 419, 92, 419, target);
+      bubble(x + w - 419, 92, 419, edit);
       working(x, 198, w, true);
-      hand(465, 34, 44.04, -82, 139, 0.37);
+
       composer(x, 557, w, [], 0, 0, false, true);
       return;
     }
-    const msgs = second
-      ? n === 0
-        ? [
-            'I moved the start to West gate and added a map.',
-            'Try it here. Visitors still see East gate.',
-          ]
-        : n === 1
-          ? [
-              'The map is ready to test with the rest of the site.',
-              'Check the pin before you merge.',
-            ]
-          : [
-              'The new map is on main. Visitors still see East gate.',
-              'Release when you’re ready to change the live site.',
-            ]
-      : n === 0
+    const msgs =
+      n === 0
         ? updated
           ? [
               'I added the booking form and connected PostgreSQL.',
@@ -967,12 +1014,12 @@ export function createFilm(surface) {
                   'Merge to add this change to main.',
                 ]
           : [
-              'Your change is on main. The team can build on it now.',
-              'You decide when to release it to visitors.',
+              'Your change is on main. Your team can build on it now.',
+              'The site is ready to publish.',
             ];
     const top = 89;
-    const req = second ? update : updated ? edit : request;
-    const promptW = updated && !second ? 365 : Math.min(w - 8, 489);
+    const req = updated ? edit : request;
+    const promptW = updated ? 365 : Math.min(w - 8, 489);
     bubble(x + w - promptW, top, promptW, req);
     reply(
       x,
@@ -984,10 +1031,10 @@ export function createFilm(surface) {
         : 'worked for 52s · 1 page checked'
     );
     const topCard = 330 - 13 * open;
-    workCard(x, topCard, w, n, second, booking, busy);
+    workCard(x, topCard, w, n, false, updated, busy);
     const compY = 557 - 25 * open;
     composer(x, compY, w, isEditing ? edit : [], 38.52, 40.86, isEditing);
-    if (busy && !second) {
+    if (busy) {
       tip(
         x + 36,
         topCard + 193,
@@ -1000,8 +1047,7 @@ export function createFilm(surface) {
       );
     }
     hand(465, 34, 65.75, 61, 97, 0.37);
-    hand(x + 96, topCard + 117, 48.22, 65, -40, 0.35);
-    hand(x + 93, topCard + 115, 99.02, 36, -93, 0.26);
+
     if (t < 37) {
       hand(x + 97, topCard + 117, 32.89, 96, -88, 0.48);
     }
@@ -1012,9 +1058,6 @@ export function createFilm(surface) {
     hand(x + 58, topCard + 163, 54.08, 141, 55, 0.35);
     hand(x + 60, topCard + 163, 69.59, 121, 33, 0.36);
     hand(x + 63, topCard + 120, 76.52, 146, 52, 0.24);
-    hand(x + 64, topCard + 163, 101.05, 136, 47, 0.28);
-    hand(x + 60, topCard + 163, 103.53, 125, 33, 0.28);
-    hand(x + 88, topCard + 120, 105.55, 120, 32, 0.34);
   }
 
   const address = 'web-4b2c.prg1.zerops.app';
@@ -1030,46 +1073,23 @@ export function createFilm(surface) {
     };
   }
   function side(right) {
-    const second = t > 95;
-    const reviewing = second ? t > 101.1 : t > 54.1;
-    const loading = reviewing && (second ? t < 102.12 : t < 59.73);
-    const data = t > 66.68 && !second;
-    const db = second ? 0 : e(66.67, 66.96);
-    const title = second
-      ? '#2 West gate map'
-      : t > 47.95
-        ? '#1 Reservations'
-        : '#1 Night Walk page';
+    const reviewing = t > 54.1;
+    const loading = reviewing && t < 59.73;
+    const data = t > 66.68;
+    const db = e(66.67, 66.96);
     const stage = reviewing ? 'Preview' : 'Draft';
     const col = reviewing ? review : blue;
     A(right, 0, 1, () => {
       rect(0, 0, 418, 720, 0, paper);
       seg(0, 0, 0, 720, rule);
-      ui(10, 15, 168, 34, data ? paper : '#e8eaee', 8, data ? paper : hair);
-      dot(27, 32, 6, col);
-      fit(title, 41, 32, 132, 14.4, ink, 567);
-      if (data) {
-        rect(186, 15, 84, 34, 8, '#e8eaee');
-        icon('db', 203, 32, 16, sub);
-        txt('Data', 220, 32, 15, fg, 580);
-      }
-      icon('plus', 285, 32, 19, sr);
-      icon('expand', 356, 32, 18, sub);
-      icon('close', 390, 32, 18, sr);
+      tabs(data ? 'data' : 'web');
       A(
         -db * 30,
         0,
         1,
         () => {
           dot(24, 83, 6, col);
-          txt(
-            stage + ' #' + (second ? 2 : 1) + '  ·  web',
-            38,
-            83,
-            16.5,
-            fg,
-            619
-          );
+          txt(stage + ' #1  ·  web', 38, 83, 16.5, fg, 619);
           icon('chev', 198, 83, 16, sr);
           icon('reload', 310, 83, 17, sr);
           icon('copy', 351, 83, 16, sr);
@@ -1080,15 +1100,13 @@ export function createFilm(surface) {
             mid('Building the Preview', 209, 405, 21, ink, 631);
             mid('It opens here once it’s built.', 209, 445, 17, sr, 501);
           } else {
-            const params = second
-              ? { west: e(99.28, 99.93), book: 1, count: 11 }
-              : reviewing
-                ? booking(65.07, 'alex@example.com')
-                : {
-                    reveal: e(35.23, 35.65),
-                    hot: pulse(35.05, 35.57, 0.14),
-                    book: e(48.27, 49.29),
-                  };
+            const params = reviewing
+              ? booking(65.07, 'alex@example.com')
+              : {
+                  reveal: e(35.23, 35.65),
+                  hot: pulse(35.05, 35.57, 0.14),
+                  book: e(48.48, 49.4),
+                };
             rect(0, 110, 418, 610, 0, '#070d2a');
             A(0, 192, 418 / 540, () => {
               night(c, t, params);
@@ -1173,7 +1191,7 @@ export function createFilm(surface) {
   }
   // Opening the deployed service leaves the Mate workspace for a browser tab.
   function publicTab(second) {
-    const at = second ? 113.87 : 86.88;
+    const at = second ? 153.87 : 86.88;
     const p = e(at - 0.16, at + 0.41);
     A(
       0,
@@ -1197,9 +1215,11 @@ export function createFilm(surface) {
         rect(110, 55, 1055, 36, 19, '#f1f3f5');
         icon('lock', 133, 73, 16, sr);
         txt(address, 154, 73, 16, ink, 570);
-        const scene = second
-          ? { west: e(114.22, 115.08), book: 1, count: 11 }
-          : booking(90.51, 'visitor@example.com');
+        if (second) {
+          storefront(t);
+          return;
+        }
+        const scene = booking(90.51, 'visitor@example.com');
         // Fill the whole tab with the night sky and keep the form in a focused central column.
         rect(0, 100, W, 620, 0, '#070d2a');
         clip(0, 100, W, 620, 0, () => {
@@ -1218,15 +1238,11 @@ export function createFilm(surface) {
           A(600, 415, 1.08, () => {
             c.translate(-270, -250);
             night(c, t, { ...scene, overlay: true });
-            if (!second) {
-              hand(97, 440, 88.18, -10, -81);
-              hand(402, 439, 90.5, -129, 5);
-            }
+            hand(97, 440, 88.18, -10, -81);
+            hand(402, 439, 90.5, -129, 5);
           });
         });
-        if (!second) {
-          hand(159, 23, 92.57, 87, 122, 0.35);
-        }
+        hand(159, 23, 92.57, 87, 122, 0.35);
       },
       p
     );
@@ -1235,12 +1251,12 @@ export function createFilm(surface) {
   // The first release puts the plan above the steps. Updates use the same
   // release timeline, with the version and the confirmation slider instead.
   function ship(second) {
-    const confirm = second ? 109.36 : 80.3;
+    const confirm = second ? 149.36 : 80.3;
     const started = e(confirm, confirm + 0.34);
     const before = 1 - e(confirm, confirm + 0.14);
     const after = e(confirm + 0.16, confirm + 0.34);
     const ends = second
-      ? [110.56, 111.74, 112.69]
+      ? [150.56, 151.74, 152.69]
       : [81.82, 82.99, 84.25, 85.25];
     const liveAt = ends[ends.length - 1];
     const live = e(liveAt, liveAt + 0.34);
@@ -1268,7 +1284,7 @@ export function createFilm(surface) {
       txt('Production', 26, 132, 16, quiet, 520);
       rect(135, 116, 104, 36, 9, '#061b350b');
       rect(135, 114, 104, 36, 9, white, '#cfdaea', 1.3);
-      dot(151, 132, 4.7, !second || t >= 110.56 ? '#64b66d' : '#bdbec1');
+      dot(151, 132, 4.7, !second || t >= 150.56 ? '#64b66d' : '#bdbec1');
       txt('web', 165, 132, 17, ink, 580);
       icon('open', 221, 132, 14, quiet);
     }
@@ -1288,19 +1304,26 @@ export function createFilm(surface) {
       icon('chev', 34, y + 33, 18, quiet);
       const label = live > 0.5 ? 'What went out' : 'What goes out';
       txt(label, 54, y + 33, 17, ink, 615);
-      pill('1', 65 + width(label, 17, 615), y + 33, 23, 14);
+      pill(second ? '2' : '1', 65 + width(label, 17, 615), y + 33, 23, 14);
       rect(54, y + 57, 38, 25, 5, '#eceef1');
       mid(second ? '#2' : '#1', 73, y + 69.5, 15, quiet, 590);
       fen(114, y + 69, 20);
       txt('Fen', 133, y + 69, 16, quiet, 510);
       txt(
-        second ? 'West gate map' : 'Night Walk reservations',
+        second ? 'Photo print shop' : 'Night Walk reservations',
         176,
         y + 69,
         17,
         ink,
         600
       );
+      if (second) {
+        rect(54, y + 89, 38, 25, 5, '#eceef1');
+        mid('#3', 73, y + 101, 15, quiet, 590);
+        fen(114, y + 101, 20, 'squircle', '#86b7eb');
+        txt('Rook', 133, y + 101, 16, quiet, 510);
+        txt('West gate map', 184, y + 101, 17, ink, 600);
+      }
     }
     function timeline(y, gap) {
       const steps = [
@@ -1413,7 +1436,7 @@ export function createFilm(surface) {
       hand(156, 327, confirm, 47, -78, 0.42);
     }
     function updateRelease() {
-      const slide = e(108.0, 109.32);
+      const slide = e(148.0, 149.32);
       fade(before, () => txt('Stage', 26, 132, 16, quiet, 530));
       fade(after, web);
       fade(e(confirm + 0.23, confirm + 0.39), () => {
@@ -1429,7 +1452,7 @@ export function createFilm(surface) {
         fade(1 - cl(slide * 1.55), () => {
           txt('slide to release v0.1.1', 113, 377.5, 18.5, white, 480);
           for (let i = 0; i < 7; i++) {
-            const a = Math.exp(-((i - (t - 106) * 4) ** 2) * 0.48);
+            const a = Math.exp(-((i - (t - 146) * 4) ** 2) * 0.48);
             dot(
               325 + i * 17,
               377.5,
@@ -1445,15 +1468,15 @@ export function createFilm(surface) {
           path('M-7 -5l5 5-5 5M1 -5l5 5-5 5', null, ink, 2)
         );
         mid('Change version number', 257, 437, 16.5, quiet, 550);
-        const u = 1 - e(107.13, 107.95);
+        const u = 1 - e(147.13, 147.95);
         drag(
           knob + 8 + 138 * u,
           386 + 126 * u - 12 * sin(u * PI),
-          e(107.05, 107.4)
+          e(147.05, 147.4)
         );
       });
       fade(live, () => outline(26, 409, 122, 'Roll back…'));
-      changes(470);
+      changes(452);
       seg(0, 583, 514, 583, hair, 1.25);
       rect(27, 607, 17, 17, 3, null, quiet, 1.8);
       seg(31, 611, 31, 618, quiet, 1.65);
@@ -1527,16 +1550,11 @@ export function createFilm(surface) {
     );
   }
   function services(second, right) {
-    const at = second ? 44.98 : 22.93;
+    const at = second ? 44.54 : 22.93;
     A(right, 0, 1, () => {
       rect(0, 0, 418, 720, 0, paper);
       seg(0, 0, 0, 720, rule);
-      ui(12, 14, 108, 36, '#e8eaee', 8, hair);
-      icon('grid', 30, 32, 16, sub);
-      txt('Services', 46, 32, 15.2, ink, 600);
-      icon('plus', 285, 32, 19, sr);
-      icon('expand', 356, 32, 18, sub);
-      icon('close', 390, 32, 18, sr);
+      tabs('services');
       txt('Fen’s Zerops project', 22, 106, 20, ink, 623);
       zerops(342, 105, 19);
       icon('open', 381, 105, 18, sr);
@@ -1592,28 +1610,33 @@ export function createFilm(surface) {
           ['Fen connected the booking form', 'to this PostgreSQL service.'],
           pulse(45.75, 47.83, 0.29)
         );
-        hand(390, 32, 47.53, -84, 109, 0.38);
       } else {
+        // Follow the service that starts while Working is expanded.
         tip(
           16,
           298 + 116 * k,
           385,
           [
-            'Fen has its own cloud computer.',
-            'Your Draft runs here, on Zerops.',
+            'Fen works on its own cloud computer.',
+            'It starts a web server for your Draft.',
           ],
-          pulse(23.67, 27.28, 0.36)
+          pulse(23.37, 26.42, 0.27)
         );
-        tip(
-          16,
-          146,
-          385,
-          ['Open the project in Zerops', 'to inspect the services yourself.'],
-          pulse(27.29, 30.23, 0.41),
-          360
-        );
-        hand(382, 105, 28, -80, 97, 0.65);
-        hand(390, 32, 30.37, -131, 113, 0.38);
+        fade(pulse(26.42, 32.8, 0.34), () => {
+          rect(24, 277, 369, 114, 10, null, '#5394ee', 2);
+          tip(
+            16,
+            412,
+            385,
+            [
+              'Each Draft has its own Git branch',
+              'and dev server in a sandbox.',
+              'Several can run side by side.',
+              'They can share a test database.',
+            ],
+            1
+          );
+        });
       }
     });
   }
@@ -1636,7 +1659,16 @@ export function createFilm(surface) {
   }
   // Keep the application in frame while following the active control.
   function render(time) {
-    t = time < 0 ? 50.52 : time;
+    // Give the sign-in and sandbox explanations three extra seconds each.
+    // Keep the action cues on the original scene clock, speeding up the
+    // wait between merging and the first release.
+    t =
+      time < 0
+        ? 50.52
+        : time -
+          3 * lin(10.9, 16.9, time) -
+          3 * lin(28, 36, time) +
+          3 * lin(76.5, 79.5, time);
     const still = time < 0;
     c.save();
     c.scale(surface.width / W, surface.height / H);
@@ -1650,10 +1682,9 @@ export function createFilm(surface) {
     const focus = still
       ? 0
       : pulse(14.03, 18.55, 0.65) +
-        pulse(20.13, 30.35, 0.93) +
-        pulse(34.15, 38.44, 0.78) +
-        pulse(49.66, 54.44, 0.65) +
-        pulse(60.29, 68.97, 0.65);
+        pulse(20.13, 30.67, 0.86) +
+        pulse(60.29, 68.97, 0.65) +
+        pulse(121.99, 133.12, 0.65);
     const s = 1 + (W / (W - 222) - 1) * (focus + edit);
     A(-W * (s - 1), -edit * 54, s, () => {
       left();
@@ -1662,9 +1693,13 @@ export function createFilm(surface) {
       }
       if (t > 13.45) {
         fade(e(13.45, 13.93), () => {
+          if (t >= 91.82) {
+            nextAct();
+            return;
+          }
           topbar(right);
           const showServices =
-            (t >= 22.93 && t < 30.76) || (t >= 44.98 && t < 47.94);
+            (t >= 22.93 && t < 32.87) || (t >= 44.54 && t < 48.41);
           talk(right);
           if (showServices) {
             services(t > 40, right);
@@ -1674,17 +1709,14 @@ export function createFilm(surface) {
           if (t >= 22 && t < 22.93) {
             navMenu(22);
           }
-          if (t >= 44.04 && t < 44.98) {
-            navMenu(44.04);
-          }
           if (t >= 65.75 && t < 66.69) {
             navMenu(65.75, true);
           }
         });
       }
     });
-    const second = t > 98;
-    const modal = second ? e(105.5, 105.89) : pulse(76.5, 87.65, 0.38);
+    const second = t >= 95;
+    const modal = second ? e(145.5, 145.89) : pulse(76.5, 87.65, 0.38);
     if (modal) {
       rect(0, 0, W, H, 0, 'rgba(239,242,245,' + 0.82 * modal + ')');
       A(
@@ -1696,7 +1728,7 @@ export function createFilm(surface) {
           ship(second);
           const choosing = t < 80.42;
           const shown = second
-            ? pulse(109.76, 113.58, 0.33)
+            ? pulse(149.76, 153.58, 0.33)
             : choosing
               ? pulse(77.04, 80.39, 0.31)
               : pulse(80.48, 85.91, 0.37);
@@ -1728,15 +1760,284 @@ export function createFilm(surface) {
             },
             shown
           );
-          hand(530, 165, second ? 113.78 : 86.69, 148, 95, 0.3);
+          hand(530, 165, second ? 153.78 : 86.69, 148, 95, 0.3);
         },
         modal
       );
     }
-    if ((t >= 86.7 && t < 93.02) || t >= 113.67) {
+    if ((t >= 86.7 && t < 93.02) || t >= 153.67) {
       fade(second ? 1 : 1 - e(92.6, 93), () => publicTab(second));
     }
     c.restore();
+  }
+
+  // The same six images appear in the drop, sent request, shop and live site.
+  // Each cell gets its own crop, with a small inset to avoid neighbouring pixels.
+  const printsView = createPrintShop({
+    c,
+    prints,
+    A,
+    clip,
+    txt,
+    mid,
+    grad,
+    rect,
+    dot,
+    path,
+    seg,
+    night,
+    e,
+    hand,
+  });
+  const { photo, storefront } = printsView;
+  const prompt = [
+    'Add a shop for these six prints at €20 each.',
+    'Let people order online and pay at the walk.',
+  ];
+  const rook = (x, y, size = 25) => fen(x, y, size, 'squircle', '#86b7eb');
+
+  function attachmentRow(x, y, size, start, numbered) {
+    for (let i = 0; i < 6; i++) {
+      const k = e(start + i * 0.055, start + i * 0.055 + 0.31);
+      const gap = numbered ? 6 : 9;
+      A(
+        x + (size + gap) * i,
+        y + (1 - k) * 16,
+        1,
+        () => {
+          photo(i, 0, 0, size, 8);
+          if (numbered) {
+            dot(12, 12, 10, blue, white, 1.3);
+            mid(String(i + 1), 12, 12, 13, white, 658);
+          }
+        },
+        k
+      );
+    }
+  }
+  function upload() {
+    const x = 355;
+    const w = 711;
+    const message = e(96, 96.65);
+    reply(
+      x,
+      138 - 64 * message,
+      w,
+      [
+        'The site is live. Your test booking stayed in development.',
+        'I can read Production logs with permission. I can’t open',
+        'the live database from my development project.',
+      ],
+      'checked the release'
+    );
+    const y = 351 - 64 * message;
+    seg(x, y, x + w, y, rule);
+    rect(611, y - 23, 198, 45, 11, paper);
+    dot(633, y, 6, green);
+    mid('Merged #1  ·  Live', 722, y, 16, sub, 590);
+    const dropTime = 97.65;
+    const added = e(dropTime, dropTime + 0.4);
+    const offset = 504 + 33 * message;
+    composer(x, offset, w, prompt, 98.05, 101.26);
+    if (added > 0) {
+      const h = added * 111;
+      rect(x, offset - h, w, h + 11, 14, white, rule, 1.3);
+      rect(x + 1, offset - 6, w - 2, 28, 0, white);
+      attachmentRow(x + 20, offset - 92, 80, dropTime, false);
+    }
+    fade(pulse(95.66, 97.91, 0.28), () => {
+      rect(232, 73, 958, 637, 15, '#2c78ff0f');
+      c.save();
+      c.setLineDash([9, 7]);
+      rect(232, 73, 958, 637, 15, null, '#75a7e6', 2.2);
+      c.restore();
+      drop(564, 347, 287, 59, 12);
+      icon('paperclip', 601, 376, 25, ink);
+      txt('Drop files to attach', 632, 376, 19, ink, 604);
+      const v = e(95.68, 97.58);
+      A(1105 - v * 313, 151 + 335 * v, 1, () => {
+        for (let i = 3; i >= 0; i--) {
+          A(
+            12 * i,
+            -9 * i,
+            1,
+            () => {
+              rect(-51, -53, 104, 106, 11, white, hair);
+              photo(i, -46, -48, 94, 8);
+            },
+            1,
+            0.085 * (i - 1)
+          );
+        }
+        dot(61, -32, 17, blue, white, 2);
+        mid('6', 61, -32, 17, white, 665);
+        drag(-45, 20);
+      });
+    });
+    hand(x + w - 30, offset + 98, 101.88, -128, -27, 0.25);
+  }
+  function sendingShop() {
+    const k = e(102.02, 102.58);
+    A(
+      0,
+      200 * (1 - k),
+      1,
+      () => {
+        rect(416, 100, 648, 196, 16, '#e9edf2');
+        attachmentRow(435, 118, 96, 101, true);
+        lineList(prompt, 435, 244, 595, 18, 26);
+      },
+      k
+    );
+    const begin = e(102.42, 102.99);
+    A(
+      355,
+      322,
+      1,
+      () => {
+        rect(0, 0, 710, 190, 16, '#f0f2f5');
+        fen(31, 30, 24);
+        txt('Working', 52, 30, 18, ink, 615);
+        icon('chev', 148, 30, 17, sub);
+        [
+          'Preparing six photos for the shop',
+          'Adding the cart and print orders',
+          'Testing pickup at the walk',
+        ].forEach((label, i) => {
+          const at = 102.9 + 0.91 * i;
+          fade(e(at, at + 0.24), () => {
+            const y = 74 + 43 * i;
+            icon(['folder', 'code', 'web'][i], 33, y, 20, sub);
+            txt(label, 58, y, 17, fg, 519);
+            if (t < at + 0.86) {
+              spin(675, y, 9, sub);
+            } else {
+              check(675, y, 12);
+            }
+          });
+        });
+      },
+      begin
+    );
+    composer(355, 557, 711, [], 0, 0, false, true);
+  }
+  function testShop(right) {
+    const w = Math.min(711, right - 266);
+    const x = (right + 222 - w) / 2;
+    const submitted = t >= 113.56;
+    const busy = submitted && t < 115.22;
+    rect(x + w - 486, 83, 486, 127, 13, '#e9edf2');
+    attachmentRow(x + w - 469, 95, 67, 101, true);
+    txt(
+      'Add a shop for these six prints at €20 each.',
+      x + w - 467,
+      186,
+      17,
+      ink,
+      493
+    );
+    reply(
+      x,
+      224,
+      w,
+      submitted
+        ? [
+            'The shop is in review. Visitors still see the walk.',
+            'You can check the changes together on Task Board.',
+          ]
+        : [
+            'I added the print shop. Try adding a print to the cart.',
+            'Orders are paid for in person at the walk.',
+          ],
+      'worked for 3m · 6 images'
+    );
+    workCard(x, 360, w, submitted ? 1 : 0, true, true, busy);
+    composer(x, 570, w);
+    hand(x + 125, 477, 106.98, 130, -94, 0.36);
+    hand(x + 57, 523, 113.5, 160, 52, 0.31);
+    if (right < 1199) {
+      A(right, 0, 1, () => {
+        rect(0, 0, 418, 720, 0, paper);
+        seg(0, 0, 0, 720, rule);
+        rect(10, 14, 206, 35, 8, '#e8eaee');
+        const color = submitted ? review : blue;
+        dot(28, 32, 6, color);
+        txt('#2 Photo print shop', 43, 32, 15.2, ink, 579);
+        icon('plus', 285, 32, 19, sr);
+        icon('expand', 356, 32, 18, sub);
+        icon('close', 390, 32, 18, sr);
+        dot(24, 83, 6, color);
+        txt(
+          (submitted ? 'Preview' : 'Draft') + ' #2  ·  web',
+          38,
+          83,
+          16.5,
+          fg,
+          619
+        );
+        icon('chev', 198, 83, 16, sr);
+        icon('reload', 310, 83, 17, sr);
+        icon('copy', 351, 83, 16, sr);
+        icon('open', 388, 83, 16, sr);
+        if (busy) {
+          spin(209, 343, 15, review);
+          mid('Building the Preview', 209, 405, 21, ink, 631);
+        } else {
+          printsView.sideShop(t, submitted);
+        }
+      });
+    }
+    hand(28, 29, 116.69, 23, 85, 0.31);
+  }
+
+  const team = createTeam({
+    c,
+    A,
+    e,
+    fade,
+    pulse,
+    clip,
+    ui,
+    drop,
+    rect,
+    seg,
+    dot,
+    icon,
+    fen,
+    rook,
+    txt,
+    mid,
+    typed,
+    hand,
+    check,
+    spin,
+    tip,
+    photo,
+    night,
+    ink,
+    sub,
+    rule,
+    white,
+    rail,
+    blue,
+    review,
+    sea,
+    green,
+  });
+  function nextAct() {
+    const right = 1200 - 418 * e(107.02, 107.59);
+    if (t < 116.73) {
+      topbar(right);
+      if (t < 102.02) {
+        upload();
+      } else if (t < 105.92) {
+        sendingShop();
+      } else {
+        testShop(right);
+      }
+    } else {
+      team.show(t);
+    }
   }
 
   return render;
