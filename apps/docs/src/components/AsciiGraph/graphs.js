@@ -2,6 +2,16 @@
 // The markdown export requires this file too, so it stays CommonJS.
 
 module.exports = {
+  mateData: {
+    highlights: ['Development', 'Production', 'dev db', 'live db'],
+    text: `Development
+  Draft #1 ─────┐
+  Draft #2 ─────┼─► dev db
+  Main preview ─┘
+
+Production
+  Live service ───► live db`,
+  },
   developLoop: {
     highlights: ['zcp (local or remote)', 'appdev', 'appstage'],
     text: `    zcp (local or remote)

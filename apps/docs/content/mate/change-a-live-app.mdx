@@ -1,76 +1,42 @@
 ---
-title: Update a live app
-description: Test a new map while visitors still see the old directions. Release it at the same address and check that an earlier booking still counts.
+title: Update a live app safely
+description: Plan a database or API change that keeps existing records usable and older clients working across releases.
 ---
 
-import ChatMessage from '@site/src/components/mate/ChatMessage';
+A compatible update lets people keep using existing data and older clients. Someone with a browser tab open can still submit the old form after you release a new one. Even within one service, [Zerops briefly runs old and new versions together](/features/pipeline#subsequent-deploys).
 
-To change a live app, keep the public site open while you try the new version in development. With manual releases on Zerops, you decide when visitors get the update. If [another system publishes on merge](/mate/release#elsewhere), wait until you’re ready to publish before merging.
+Mate deploys the code you approve. Your application defines how to change the database and what an older client can still read or save.
 
-In this example, the [booking site from the tutorial](/mate/first-project) needs a new meeting point. You’ll check that visitors get the new directions at the same address and that existing bookings still count.
+## Decide what must keep working {#ask}
 
-## Keep the public site open {#visitors}
+Suppose you add a time zone to user profiles. What time should people see before they choose a zone? What happens when an older mobile app saves a profile without sending that field?
 
-On the project page, open **Production**. Note the live version and open the URL under **Domains and addresses** in a private browser window.
+Tell your Mate which behavior to preserve. Ask it to check every place that writes the record, including imports and background jobs. A save can succeed and still erase a value the old client never sent.
 
-Choose **Show meeting point**. On v0.1.0, visitors see **East gate**.
+## Split the change across releases {#release}
 
-If your [demo site has a booking form](/mate/first-project#registration), keep your earlier booking or reserve a spot with `visitor@example.com`. One booking leaves **11 of 12 spots**. Run booking tests on a demo site only.
+A migration changes the structure or contents of a database. When versions overlap, plan the migration and the feature that depends on it as separate changes.
 
-## Ask for the new directions {#ask}
+1. **Prepare the database and API.** Add an optional field. Keep the existing behavior for profiles without a time zone. Have the API preserve the saved zone when a request omits it.
+2. **Release the new controls.** Once every API instance can handle the field, let people choose a time zone. If you fill in older records from a reliable source, update only profiles that still lack a value.
+3. **Decide when to require a value.** Wait until existing records have one and all supported clients can supply it. Keep accepting older requests while clients still depend on them.
 
-Open **Chat** with your Mate, Fen in this example. If you paused development, choose **Start** in Fen’s menu.
+If you control every writer and versions can’t safely overlap, schedule a maintenance window. Pause new writes and let pending work finish before changing the data and code together.
 
-<ChatMessage>Move the start to West gate. When I choose “Show meeting point”, show a simple park map with a pin labeled West gate on the left. If there’s a booking form, update the confirmation too.</ChatMessage>
+## Check how the migration runs {#migration}
 
-### Compare the Draft with the live site {#draft}
+Ask which service runs the migration and how it resumes if it stops halfway. On Zerops, [`run.initCommands`](/zerops-yaml/specification#initcommands-) run whenever a container starts or restarts. [`zsc exec-once`](/references/zsc#exec-once) with a version-specific key can run a command once per deployed version of that service. The migration still needs to recognize work already completed by an earlier version.
 
-Fen builds a new **Draft**. Open **web** on the **In progress** card. Match the Draft number to the card (**#2** here) and try **Show meeting point**.
+## Test with existing records {#check}
 
-- In the Draft, look for **West gate** and the pin at the west entrance.
-- Reload the public site and try the same button. It should still show **East gate**.
+Use a [Stage with manual updates](/mate/which-address#need-stage) and a separate test database.
 
-If the pin is off, tell Fen where to move it in the same chat.
+1. Create a profile in the old version, then update the Stage. Check that the profile still opens and displays times as before.
+2. Set a time zone in the new client. Edit only the name in the old client.
+3. Reopen the profile in the new client. Both edits should survive.
 
-### Check the map before merging {#accept}
+## Release one step at a time {#merge}
 
-Choose **Accept** to build a Preview with the shared code on `main`. When the build passes, open **web** on the **In review** card. Check the map again and [ask for a correction](/mate/review-changes#revise) if needed.
+Before migrating Production, verify that you can restore a recent [database backup](/features/backup). Restoring it can lose later writes. A [code rollback](/mate/running-your-app#roll-back) leaves the migration in place.
 
-If the demo has a form, first confirm the Preview uses a [separate database from Production](/mate/under-the-hood#projects). If you’re unsure, skip this test. Otherwise, book with a fresh test email. The confirmation should say **West gate**. Reload the public site. It should still have 11 spots left.
-
-## Decide when to merge {#merge}
-
-<span id="preview-2"></span>
-
-By default, the next release includes everyone’s merged changes. If another update needs to go live before the new meeting point is confirmed, **leave the map in review**.
-
-Ready for the next release? Choose **Merge** or [request a merge](/mate/team#ask).
-
-On the project page, open [Main preview](/mate/which-address#main-preview) on Fen’s card. If updates are manual and you see **Behind main**, choose **Update**. When it says **Up to date**, open **web**. You should see West gate here and East gate on the public site.
-
-## Publish the confirmed route {#release}
-
-Choose **Review release** on the merged card. Check **What goes out**. If more changes joined the list, test them together in **Main preview**.
-
-Check the version (**v0.1.1** here) and [drag the slider to the globe](/mate/release#next). If a teammate handles deployment, choose [Ask to release](/mate/team#ask) when offered.
-
-### Check the same public address {#check}
-
-Under **Production → Releases**, wait for **Live** beside the new version. Reload the public site in the same private window.
-
-1. Choose **Show meeting point**. Visitors should now see **West gate** and the map.
-2. On the demo site, try booking again with the original email. The form should recognize the booking and decline the duplicate. With no other sign-ups, you still have **11 of 12 spots left**.
-
-Updating the website alone won’t tell people who already booked. Check how you’ll notify them of the new meeting point.
-
-## Investigate a visitor’s report {#problem}
-
-Give your Mate the live version, time and steps to reproduce the problem. With [permission to read Production logs](/mate/under-the-hood#production), it can look for errors at that time.
-
-<ChatMessage>On v0.1.1 at 18:30 UTC today, I tapped “Show meeting point” on my phone and nothing appeared. Can you fix it?</ChatMessage>
-
-[Test the fix](#draft) in development before merging and releasing it. If visitors can’t wait, [check what a rollback would affect](/mate/running-your-app#roll-back).
-
-## Next {#next}
-
-[Recover a failed deployment](/mate/running-your-app#failed-release) or [coordinate a release with teammates](/mate/team#release-takes-all).
+Check **What goes out** before [each release](/mate/release#next). By default, Mate includes merged work. Keep later steps in review until the first release is **Live** and you’ve verified that older clients can still save profiles.

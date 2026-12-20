@@ -2,7 +2,8 @@ import React from 'react';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import styles from './docs.module.css';
 
-// Product components at z3 eaf8a85bc4, rendered with example data at 2x.
+// Product components rendered at 2x with sample data. Repository and change
+// cards use z3 1ce1c44f47, provider and service panels use eaf8a85bc4.
 // Both crops reserve their natural aspect ratio before lazy loading, including
 // when the reader follows a deep link beyond an image.
 const sizes = {
@@ -10,7 +11,8 @@ const sizes = {
   'repo-connect': [680, 293, 350, 324],
   agents: [484, 378, 374, 392],
   'agents-signed-in': [664, 238, 374, 238],
-  'shop-draft': [664, 212, 374, 276],
+  draft: [664, 212, 374, 276],
+  preview: [664, 212, 374, 276],
   services: [574, 415, 374, 435],
 };
 

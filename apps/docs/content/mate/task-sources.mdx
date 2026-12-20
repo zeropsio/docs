@@ -1,0 +1,67 @@
+---
+title: Task sources
+description: Connect Slack, Discord, GitHub or a signed webhook to a project and check who can start or steer a task.
+---
+
+A task source turns a Slack or Discord message, GitHub issue or signed webhook into a task on one project’s **Task Board**. To repeat a fixed brief, [create a schedule](/mate/automated-mates#schedule).
+
+An Owner or Admin adds sources under **Task Board → Task sources**. Use **Add…** after the first source. Everyone in the organization can read the brief and result. Mate can also post questions and results in the original thread or issue.
+
+## Slack {#slack}
+
+1. In **Settings → Automation → Slack**, choose **Connect**. Create the Slack app from the supplied manifest, install it and enter its **Bot token** and **Signing secret** in Mate.
+2. Invite the bot to a channel. Choose the channel under **Task sources → Slack channel** and select **Take tasks**.
+3. Mention the bot in a new message, for example `@Mate Which browsers do our tests cover?` Reply in the thread to update the active task.
+
+By default, only full workspace members can ask. Guests and Slack Connect partners don’t qualify. Linking your Zerops account with `@Mate link` is optional.
+
+## Discord {#discord}
+
+1. Under **Settings → Automation → Discord**, choose **Connect**. Create an application in Discord’s Developer Portal and enter its **Application ID**, **Public key** and **Bot token** in Mate.
+2. After connecting, copy the **Interactions Endpoint URL** into **General Information** in Discord. In Mate, select **Add the bot to a server**.
+3. Under **Task sources → Discord channel**, enter the channel ID and choose **Take tasks**.
+4. Run `/mate link` and open the private link while signed in to Mate. Use `/mate task` in the channel and `/mate reply` in the resulting thread.
+
+By default, you need a linked account with **Edit** or **Full** access on one of the app’s Zerops projects. **Tasks from outside the team** lets you hold outside requests or all requests for approval. Replies still require that access.
+
+## GitHub issues {#github}
+
+1. In **GitHub issues**, select a [connected repository](/mate/git#github) and enter a label. The default is `mate`. For public repositories, enable **Take issues from a public repository**. Anyone can write the issue text Mate receives.
+2. Select **Take tasks**. If Mate shows a **Payload URL** and **Secret**, add them under the repository’s **Settings → Webhooks** and subscribe to issues and issue comments.
+3. Apply the label to an open issue. Its title and body become the task title and brief.
+
+By default, the person applying the label or replying in issue comments needs write, maintain or admin access. Bots can’t start tasks. Removing the label stops active work.
+
+## Signed webhooks {#webhook}
+
+1. Name the **Webhook** and choose **Make webhook**. Save the **URL** and **Secret** in the sending service. Mate shows the secret once.
+2. Prepare a JSON payload. Only `title` is required. The `body` becomes the brief.
+
+   ```json
+   {
+     "title": "Investigate the failed import",
+     "body": "Find the cause of the failure in run 481. Leave the data unchanged.",
+     "dedupeKey": "import-481"
+   }
+   ```
+
+3. Compute HMAC-SHA256 over the exact JSON bytes using the secret as shown. POST those bytes to the URL with `X-Mate-Signature` set to `sha256=` followed by the lowercase hexadecimal digest.
+
+Set the optional `X-Mate-Delivery` header to a unique event ID and reuse it for retries. A new delivery with the same `dedupeKey` can add details to an active task. Without a key, Mate matches identical payloads.
+
+| Status in an HTTP `202` response | What happened |
+| --- | --- |
+| `queued` | A new task entered the queue. |
+| `approval` | A new task awaits approval. |
+| `duplicate` | Mate already received this delivery. |
+| `told` | Mate matched an existing task. An empty body or a copy of the original brief adds no message. |
+
+## Approve incoming work {#approval}
+
+If a request is held for approval, an Owner or Admin can open it in **Backlog**. Check the source, author and requested action. **Accept** puts the task in the queue. **Dismiss** stops it. If the work changes code, [merge approval](/mate/team#merging) is a separate decision.
+
+## Verify the connection {#verify}
+
+Look for the issue or webhook title on the **Task Board**. For Slack or Discord, look for the first line of the request. Check the source on the task. Even a task in **Backlog** confirms delivery. To run it unattended, [set up an automated Mate](/mate/automated-mates#setup).
+
+If nothing arrived, check the selected channel or issue label. The Discord bot needs permission to create public threads and send messages in them. A webhook response of `401` means the signature check failed.
