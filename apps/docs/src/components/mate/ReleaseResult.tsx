@@ -1,42 +1,111 @@
-import React from 'react';
-import tokens from './tokens.module.css';
-import styles from './figures.module.css';
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const { RELEASE_RESULT } = require('./fixture.cjs');
+import React, { useState } from 'react';
+import { Check } from '@medusajs/icons';
+import { Face, Icon } from './parts';
+import { Practice, PublicSite, Timeline, useRollout } from './ReleaseSheet';
+import { PROJECT, RELEASE_RESULT } from './fixture.cjs';
+import s from './delivery.module.css';
 
 type Service = { name: string; steps: string[]; failed?: boolean };
 
-/**
- * A release where one service failed, at the docs scale: each service's steps, web live and api
- * stopped at its deploy with Run again, and the line that says where it failed. Its text twin is
- * convertReleaseResultToMarkdown.
- */
+/** A later service can fail after the website has already updated. */
 export default function ReleaseResult() {
-  const r = RELEASE_RESULT;
+  const { title, services, ask, runAgain, line } = RELEASE_RESULT;
+  const [asked, setAsked] = useState(false);
+  const retry = useRollout();
   return (
-    <div className={`${tokens.kit} ${styles.card}`} role="group" aria-label={r.title}>
-      <div className={styles.cardHead}>
-        <span className={styles.cardTitle}>{r.title}</span>
+    <Practice
+      title={title}
+      reset={() => {
+        setAsked(false);
+        retry.reset();
+      }}
+      publicView={
+        <PublicSite west map={retry.live}>
+          {retry.live ? (
+            <>
+              <b>The map now loads.</b> Only the maps service needed another
+              deployment.
+            </>
+          ) : retry.started ? (
+            <>
+              <b>Retrying maps.</b> Mate builds and deploys the same commit
+              again.
+            </>
+          ) : (
+            <>
+              <b>The meeting point changed, but the map is missing.</b> The web
+              service is already live.
+            </>
+          )}
+        </PublicSite>
+      }
+    >
+      <div className={s.title}>
+        <b>{title}</b>
       </div>
-      {r.services.map((service: Service) => (
-        <span className={styles.serviceSteps} key={service.name}>
-          <b>{service.name}</b>
-          {service.steps.map((step, index) => {
-            const failed = service.failed && index === service.steps.length - 1;
-            return (
-              <span className={`${styles.stopItem} ${failed ? styles.risk : ''}`} key={step}>
-                <span aria-hidden="true" className={failed ? styles.failDot : styles.okDot} />
-                {step}
-              </span>
-            );
-          })}
-          {service.failed ? <span className={styles.pressQuiet}>{r.runAgain}</span> : null}
-        </span>
+      {services.map(({ name, steps, failed }: Service) => (
+        <div className={s.service} key={name}>
+          <div className={s.serviceName}>
+            <Icon
+              name={name === PROJECT.service ? 'globe' : 'cube'}
+              size={15}
+            />
+            <b>{name}</b>
+          </div>
+          {failed && retry.started ? (
+            <Timeline rollout={retry} />
+          ) : (
+            <div className={s.trackSteps}>
+              {steps.map((step, index) => {
+                const stopped = failed && index === steps.length - 1;
+                return (
+                  <span key={step} data-failed={!!stopped}>
+                    {stopped ? (
+                      <Icon name="close" size={14} />
+                    ) : (
+                      <Check
+                        width={14}
+                        height={14}
+                        viewBox="0 0 20 20"
+                        aria-hidden="true"
+                      />
+                    )}
+                    {step}
+                  </span>
+                );
+              })}
+            </div>
+          )}
+          {failed && !retry.started && (
+            <div className={s.actions}>
+              <button
+                type="button"
+                onClick={() => {
+                  setAsked(false);
+                  retry.start();
+                }}
+              >
+                {runAgain}
+              </button>
+              <button
+                type="button"
+                aria-expanded={asked}
+                onClick={() => setAsked(!asked)}
+              >
+                {ask}
+              </button>
+            </div>
+          )}
+        </div>
       ))}
-      <p className={styles.cardLine}>{r.line}</p>
-      <div className={styles.cardRow}>
-        <span className={styles.press}>{r.ask}</span>
-      </div>
-    </div>
+      {asked && (
+        <div className={s.request}>
+          <b>
+            <Face size={18} /> What Fen would receive
+          </b>
+          {line} Find out why, fix it, and release again.
+        </div>
+      )}
+    </Practice>
   );
 }
