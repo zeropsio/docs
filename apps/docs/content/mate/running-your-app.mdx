@@ -1,83 +1,52 @@
 ---
-title: Check logs and recover a release
-description: Find the version a visitor saw. Retry a failed service or release earlier code while keeping the current data.
+title: Diagnose and recover a live app
+description: Trace a failed request in Production and decide when to restart a service, retry a deployment, or roll back a release.
 ---
 
-import Figure from '@site/src/components/mate/Figure';
-import ReleaseResult from '@site/src/components/mate/ReleaseResult';
-import RollbackSheet from '@site/src/components/mate/RollbackSheet';
+On Zerops, check the [deployment log](#failed-release) for a failed build and [runtime logs](#logs) for a failed request. If [another system deploys your app](/mate/git#git-production), use that system for recovery.
 
-If the site behaves differently after an update, start with **Production → Releases**. A [failed deployment](#failed-release) can leave different services on different versions. If [another system deploys your app](/mate/git#git-production), use that system for recovery.
+## Identify the affected version {#verify}
 
-## Check what a visitor saw {#verify}
+Get the URL, action, and time of the failure, including the time zone. In **Production → Releases**, check **What went out** before the problem started. **Live** marks the current release.
 
-Ask for the page URL, what happened and when, including the time zone.
+A failed deployment can leave services on different versions. Open each affected app service under **Production → Services**. In Zerops, **Pipelines & CI / CD settings** highlights its [active version](/features/pipeline#application-versions).
 
-1. In **Production → Releases**, open the version that was live at the time and check **What went out**. The **Live** badge marks the current version.
-2. Check the URL against **Domains and addresses**. Repeat the action in a private window with test data. Stop before placing an order or making a payment.
+After a timeout, check whether the app saved the change before submitting it again. If safe, reproduce the problem with a test account.
 
-## Find the error in the logs {#logs}
+### Check the domain {#domain}
 
-With [read access to Production](/mate/under-the-hood#production), your Mate can compare logs and service versions.
+In **Production → Domains and addresses**, check which service the URL reaches. If only your domain fails, [check DNS and HTTPS](/mate/domains#dns). Choose **Add a domain** to [connect a new name](/mate/domains#destination).
 
-> At 18:30 UTC today, the live store showed an empty cart after I added a product. What happened?
+## Trace a request in the logs {#logs}
 
-To inspect the logs yourself, you need at least [Read only access](/features/rbac#project-access-levels) to Production.
+With [read access to Production](/mate/under-the-hood#production), your Mate can compare logs across services. Give it the details and a request ID if available.
 
-1. In **Production → Services**, select a service to open it in Zerops. Choose **Runtime logs** or, for a database, **Database logs**. For multiple containers, choose **Go to full service log**.
+To inspect logs yourself, open **Production → Services**.
+
+1. Select a service. In Zerops, choose **Runtime logs** or **Database logs**. For multiple containers, choose **Go to full service log**.
 2. Filter around the reported time. The [time picker uses your browser’s time zone](/references/logging#time-zone). Log lines use UTC.
-3. Compare the service logs. Did the cart service receive the store’s request? What did it return?
+3. Follow the request across services. If the web service timed out calling the API, check whether the API received the request and how long it took.
 
-For a Draft or Preview, [open the development services](/mate/under-the-hood#inspect).
+## Restart an unresponsive service {#restart}
+
+A restart runs the same code and can [interrupt ongoing work](/features/pipeline#how-a-container-stops). If a process is stuck, ask your Mate to propose a restart. Check the environment and service before approving an action such as **Restart api**. Verify that requests succeed again.
 
 ## Recover a failed deployment {#failed-release}
 
-**Some services may already be live.** In **Production → Releases**, open the failed version. Find the services that updated and the step that failed. Choose **Open the log** if available.
+Open the failed release. Check which services updated and which step failed. Choose **Open the log** if available.
 
-- **Temporary interruption** — Choose **Run again**. Mate rebuilds and deploys the same commit for the failed service.
-- **Code or configuration error** — Choose **Ask Fen to fix it** (with your Mate’s name). Review and send the prefilled message. Test the fix, merge it and [release the update](/mate/release#next).
-- **Visitors can’t wait for a fix** — Check whether you can [safely roll back](#roll-back).
+| Cause | Action |
+| --- | --- |
+| Temporary interruption | Choose **Run again** to rebuild and deploy the same commit for the failed service. |
+| Invalid deployment key | Choose **Renew the key** when offered. |
+| Error in the code | Choose **Ask [Mate] to fix it**. Review the message, press **Send**, then test, merge, and [release the fix](/mate/release#next). |
 
-Available actions depend on the failure and your permissions. After recovery, [check the public app](#verify).
+## Roll back a release {#roll-back}
 
-<Figure caption="In this example, choose Run again for maps. Does web need to redeploy too?">
-  <ReleaseResult />
-</Figure>
+A rollback deploys earlier code as a new release. It leaves data, service settings, and Vault values in place. Services added since that version may stop. If a [migration](/mate/change-a-live-app#release) made the database incompatible with the old code, release a fix instead.
 
-## Roll back to working code {#roll-back}
+1. In **Production → Releases**, hover over or focus the last working version and choose **Roll back to** that version.
+2. Review **Leaves production**, **Comes back** if shown, and the commits under **Code**.
+3. Slide to confirm or choose **Ask to roll back** if offered.
 
-Mate deploys earlier code as a **new release**. Production keeps its data, service settings and Vault values. Check that the old code still works with them, especially after a database migration. Services added since that version may stop.
-
-1. In **Production → Releases**, find the last version that worked. Hover over its row or focus it and choose **Roll back to** that version. To go back one release, you can also open the live version and choose **Roll back…**.
-2. Review **Leaves production** and, if shown, **Comes back**. Expand **Code** to check commits or **Browse files**.
-3. Check the target version. With [release permission](/mate/release#rights), slide to confirm. Otherwise, choose **Ask to roll back** when offered.
-
-<Figure caption="In this example, slide back to v0.1.0. What happens to the meeting point and the booking?">
-  <RollbackSheet />
-</Figure>
-
-**v0.1.2** runs the code from **v0.1.0**. The booking stays in the database, so 11 places remain.
-
-**A rollback leaves `main` unchanged.** [Check the public app](#verify) and fix the problem on `main` before the next release brings it back.
-
-## Update a key in Vault {#values}
-
-<span id="give-a-development-service-a-test-key"></span>
-<span id="change-a-production-value"></span>
-<span id="if-a-restart-fails"></span>
-
-If the logs show a rejected API key, check which service made the request. You can [set a test key in development](/mate/secrets#give-a-development-service-a-test-key) or [replace a Production key](/mate/secrets#change-a-production-value). Check that each affected service [restarted successfully](/mate/secrets#if-a-restart-fails).
-
-## Connect your domain {#domain}
-
-In **Production → Domains and addresses**, choose **Add a domain…**. [Check the destination, DNS records and HTTPS certificate](/mate/domains).
-
-## Pause development and check costs {#costs}
-
-Closing the browser leaves your Mate running. A [sleeping Preview](/mate/which-address#asleep) pauses only that copy.
-
-**Stop** pauses your Mate’s computer and all services in its Zerops project. Production keeps running. Check with teammates first if your Mate works inside a Stage, because that Stage pauses too.
-
-Wait for your Mate to finish, then choose **Stop** in its menu and confirm. Choose **Start** to resume.
-
-Open **Spend** on the project page and [check which charges continue](/mate/usage#pause).
+Once the new version is **Live**, [verify the original action](#verify). The changes remain on `main`. Fix them before the next release brings them back.

@@ -1,97 +1,61 @@
 ---
-title: See where your app runs and stores data
-description: Find the services behind a Draft or Preview, check where a test record landed and see what your Mate can inspect in Production.
+title: Infrastructure and environments
+description: Understand where your code runs, which services a Preview builds and which versions can share a database.
 ---
 
 import MateScreen from '@site/src/components/mate/MateScreen';
+import AsciiGraph from '@site/src/components/AsciiGraph';
 
-You book one spot in a Preview. A second Preview at a different address now shows one fewer spot too. How can you tell whether the two versions [share a database](#projects)?
+A **project in Mate** is the application your team works on. A **[Zerops project](/features/infrastructure)** is a private network of services with its own access rules and resource usage. One application can use several Zerops projects.
 
-Your Mate can set up a web server and a database, connect them and run your app on Zerops. You can inspect each service and check where that booking went.
+## Development, Stage and Production {#boundaries}
 
-## Find the services behind your app {#inspect}
+- **Development.** Each personal Mate normally has a Zerops project containing its cloud computer and development services. The coding agent can use [ZCP](/zcp/overview) to provision a database, configure a runtime, deploy code and inspect logs.
+- **Stage.** Each [shared test environment](/mate/which-address#need-stage) has its own project. If you [add a Mate inside a Stage](/mate/which-address#stage-mate), that Mate works with the Stage’s services and data.
+- **Production.** A [release on Zerops](/mate/release) runs in a separate project. Its services keep running when you stop your development Mate.
 
-Open **Services** beside the conversation or in your Mate’s settings (**Fen ▾ → Fen’s settings → Services** here).
+An application can use the same runtime and database technology in all three environments. Each can have its own versions, capacity, availability settings and secrets.
 
-<MateScreen name="services" alt="Fen’s computer, the Draft pool, web and db are running. The arrow beside the project name opens Zerops." />
+## Where a test writes data {#projects}
 
-**Fen’s computer** runs the coding agent and its tools. The **Draft pool** runs working copies of the website. In this example, `web` serves pages and `db` stores records.
+Consider a web service backed by PostgreSQL. In this example two changes run side by side. They have separate code and addresses but use the same development database.
 
-Check service status, resource use and, when available, each service’s cost over the last 30 days. Select a row to open that service in Zerops. For the whole project, choose **Open in Platform** (the Zerops logo and **↗** on small screens).
+<AsciiGraph name="mateData" ariaLabel="Two Drafts and Main preview share one development database. The live service uses a separate production database." />
 
-- With [Read only access](/features/rbac#project-access-levels), open **Runtime logs** on the web service or **Database logs** on the database.
-- With **Edit** or **Full** access to the Mate’s Zerops project, open your Mate’s menu or **+** in the side panel. **Files** shows the working code. **Data** gives you a read-only view of databases and object storage. **Terminal** opens a shell on your Mate’s computer. For the web server’s shell, use its [Remote Web Terminal](/references/networking/ssh#connection-methods) in Zerops.
+An entry created in one Draft can appear in the other. Removing a Draft removes its running copy. Data written to the shared database remains. Releasing code doesn’t copy development records to Production.
 
-## Which project are you looking at? {#boundaries}
+Check the app’s actual connections before testing. A Draft can also use a temporary local store, or two environments can point to the same external account.
 
-One **project in Mate** brings together the app’s code, changes and releases. Your organization can run that app in several **Zerops projects**, each with its own services, [access permissions](/mate/team#sees) and [resource costs](/mate/usage#infrastructure).
+## How a change runs {#code}
 
-- **Development.** Each Mate normally has a project for its computer, Drafts, Previews, merged code and development data. Your teammate’s Mate can work on the same code with separate services.
-- **Stage.** Each [shared test environment](/mate/which-address#need-stage) gets a project. A [Mate created inside a Stage](/mate/which-address#stage-mate) shares that project and its data. Stopping that Mate pauses the Stage too.
-- **Production on Zerops.** The released app serves visitors from its own project. You can [stop development](/mate/usage#pause) and leave Production running.
+### Draft pool {#draft-pool}
 
-## Check where a test saves data {#projects}
+Your Mate saves code on a [Git branch](/mate/git#browse). For a web service, the **Draft pool** can run several branches in parallel. Each runs in a separate container with its own development server. Changing one branch leaves the other server running its own code.
 
-Two Previews with different addresses can [write to the same database](/mate/which-address#shared). Even separate projects can use the same external database or payment account. Before testing a checkout, ask your Mate where the order goes and whether payments are in test mode.
+### Preview builds {#accept-traced}
 
-For example, two Previews on one Mate can both show 11 places left after a single test booking. [Try the two Previews](/mate/which-address#shared), then use the steps below to check what your own app saved.
+When you choose **Accept**, the Zerops [build and deployment pipeline](/features/pipeline) tests whether the proposed code builds with `main`. Mate prepares Preview services for the changed parts and for services configured to call them.
 
-With separate databases, releasing code leaves test records in development. Review any database migrations first, since they can change live records.
+For a website that calls an API, the direction of that connection matters.
 
-### Find a booking in your own project {#registration}
+- Change the **website** alone and its Preview can call the API already running in **Main preview**.
+- Change the **API** and Mate can deploy the website from `main` alongside the new API. This lets you try the API through the existing website.
 
-If your [booking form](/mate/first-project#registration) allows one spot per email, submit a fresh test address such as `alex@example.com` twice. Reload between attempts. Use **Preview** because a Draft can use a temporary local database.
+The change card marks edited services with a dot. Expand the **+** count to find additional services under **Unchanged, runs beside it**. After a successful build, [test the Preview](/mate/review-changes#pass).
 
-This example uses PostgreSQL. If your Mate chose a different store, ask where it saved the booking and how to check for duplicates.
+## Inspect services and data {#inspect}
 
-1. With **Edit** or **Full** access to the Mate’s Zerops project, open your Mate’s menu and choose **Data**. Select the PostgreSQL service, called `db` here.
-2. Select the `reservations` table. If it’s already open, choose **Refresh detail**.
-3. Choose **Filter**, select the email column (`email_key` here), keep **=**, enter the address and choose **Apply**.
+Open **Services** beside the conversation or in your Mate’s settings. Select a service to open it in Zerops, or choose **Open in Platform** for the project. On small screens use the arrow beside the Zerops logo.
 
-Look for **one matching row**. If the names differ or you see no match, ask your Mate which service, table and column the Preview uses.
+<MateScreen name="services" alt="The Services panel lists the Mate’s computer, Draft pool, web service and database with their resource usage." />
 
-If a column is unfamiliar, choose **Ask about this table** or open a record and choose **Explain this row**. Check what will go into chat before sending. For a custom check, **SQL → Run** accepts a single read-only `SELECT` where available.
+With **Edit** or **Full** access, open the **+** menu in the side panel.
 
-## Follow a change from Git to Zerops {#code}
+- **Files** shows the working code. **Terminal** opens a shell on the Mate’s computer. Use the [Zerops terminal](/references/networking/ssh#connection-methods) for a specific service.
+- **Data** lets you inspect databases and object storage. Select a table, filter by a test value and choose **Refresh detail** after a write. Where available, **SQL → Run** accepts a single read-only `SELECT`.
 
-Each Mate works on a copy of the project’s [private Git repositories](/mate/git#browse). A branch keeps one change separate from the team’s merged code on `main`.
+## Access to live services {#production}
 
-### Try two branches side by side {#draft-pool}
+With permission, your Mate can read service status, versions and [logs](/mate/running-your-app#logs) in Production or on a Stage without its own Mate. This access doesn’t let it run commands, query a live database or edit those services. Logs can contain sensitive data.
 
-For each website branch in progress, the **Draft pool** (`webpool`) provides a container with its own code, development server and address. You can [compare two layouts](/mate/working-with-your-mate#alternatives) while your Mate edits one. Bookings in a shared database outlast both containers.
-
-### Which services does Accept build? {#accept-traced}
-
-When you choose **Accept**, Mate builds a Preview for the services you changed. It also builds the services configured to call them, following those connections back through the app.
-
-Suppose a shop gets its prices from a separate service, the pricing API.
-
-- **Edit a heading.** Mate builds the website. It uses the API already running in **Main preview**, your Mate’s copy of merged code.
-- **Change how the API calculates discounts.** Mate builds the new API and a copy of the website from `main`. That copy calls the new API so you can check the discount on the page.
-
-On the change card, a small dot in the corner marks a service you changed. If there’s a **+** count, open it for more services. Look for **Unchanged, runs beside it**.
-
-### Match the build to the code {#git-map}
-
-The Preview build is a continuous integration (CI) check. It builds the accepted commits together with `main` across the repositories involved. Once it passes, the Draft closes. Open the Preview from the same card.
-
-In **Services**, you might see `webc1` for change **#1** and `webstage` for **Main preview**, even without a shared Stage.
-
-If `main` moves, the [rebuild policy](/mate/review-changes#main-moves) determines whether Mate repeats the check. **Merge** adds the reviewed change to `main`. Both **Merge** and **Drop** remove the Preview services. Records in a shared database remain.
-
-An optional Stage can follow a selected branch. A [release on Zerops](/mate/release#next) deploys a version of the merged code to Production.
-
-## Ask your Mate to investigate Production {#production}
-
-To investigate a visitor’s report, [open Production logs](/mate/running-your-app#logs) or tell your Mate what happened, on which version and when.
-
-> The catalog showed full prices during the sale at 10:15 UTC today on v1.4.0. Did the pricing API report any errors?
-
-With permission, your Mate can read service status, versions, build logs and runtime logs in Production or on a Stage. Keep secrets out of logs. These diagnostic tools can’t run commands, query the live database, change services or inspect another Mate’s project, including a Stage with its own Mate.
-
-- If your Mate’s current owner lacks access, the owner can choose **Ask for read access** on the project page.
-- If the owner has access and the Mate’s page says **Fen can’t read Stage and Production**, check the owner and choose **Allow** to authorize reads.
-
-Your Mate can use [ZCP](/zcp/overview) to create and change development services while testing a fix. Check the Preview, merge the fix and have someone with [release permission](/mate/release#rights) publish it.
-
-Check the destination before approving a [Vault change](/mate/secrets). Saving a Production value can restart live services immediately.
+If the owner lacks access, choose **Ask for read access** on the project page. If the owner already has access, they can authorize the Mate to read those environments with **Allow**.
