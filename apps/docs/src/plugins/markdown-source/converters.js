@@ -1200,8 +1200,8 @@ function convertPlacesNowToMarkdown(content) {
         '- **' + draft.name + '** · **Change card → web** shows the ' + main.shows + ' map and a photo gallery.',
         '- **' + main.name + '** · **' + MATE + ' → Main preview → web** shows the ' + main.shows +
             ' map without the gallery. Changes #8 and #9 have merged.',
-        '- **' + production.name + '** · **Production → Addresses** still opens ' + production.tag + ' at ' + production.shows + '.',
-        '- **' + stage.name + '** hasn’t been added to this project.',
+        '- **' + production.name + '** · **Production → Domains and addresses** still opens ' + production.tag + ' at ' + production.shows + '.',
+        '- Need a stable demo address? [Set up a ' + stage.name + '](#need-stage).',
     ].join('\n'));
 }
 

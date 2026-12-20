@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import Link from '@docusaurus/Link';
 import { ArrowRightMini, GlobeEurope, Window } from '@medusajs/icons';
 import { PLACES_NOW } from './fixture.cjs';
 import NightScene from './NightScene';
@@ -80,7 +81,7 @@ export default function PlacesNow() {
         </div>
       </div>
       <div className={s.foot}>
-        <strong>{stage.name}</strong> hasn’t been added to this project.
+        Need a stable demo address? <Link to="#need-stage">Set up a {stage.name}</Link>.
       </div>
     </div>
   );
