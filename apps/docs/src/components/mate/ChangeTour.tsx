@@ -44,16 +44,75 @@ function sizeCanvas(surface: HTMLCanvasElement) {
   return true;
 }
 
+// Some static hosts do not implement byte ranges. In that case seeking a
+// streamed MP3 can silently start chapter one. A local object URL makes the
+// short recording seekable everywhere, and only listeners download it.
+function useVoiceover(started: boolean) {
+  const url = useBaseUrl('/audio/mate/night-walk.mp3');
+  const [mode, setMode] = useState<'off' | 'on' | 'failed'>('on');
+  const [track, setTrack] = useState<HTMLAudioElement | null>(null);
+  const voiced = mode === 'on';
+  const unavailable = useCallback(() => setMode('failed'), []);
+
+  useEffect(() => {
+    if (!started || !voiced) {
+      setTrack(null);
+      return;
+    }
+    const controller = new AbortController();
+    const limit = window.setTimeout(() => controller.abort(), 10000);
+    let disposed = false;
+    let source: string | undefined;
+    async function load() {
+      try {
+        const response = await fetch(url, { signal: controller.signal });
+        if (!response.ok) {
+          throw new Error('Voiceover unavailable');
+        }
+        const data = await response.blob();
+        if (!disposed) {
+          source = URL.createObjectURL(data);
+          const sound = new Audio();
+          sound.src = source;
+          setTrack(sound);
+        }
+      } catch {
+        if (!disposed) {
+          unavailable();
+        }
+      } finally {
+        window.clearTimeout(limit);
+      }
+    }
+    void load();
+    return () => {
+      disposed = true;
+      window.clearTimeout(limit);
+      controller.abort();
+      if (source) {
+        URL.revokeObjectURL(source);
+      }
+    };
+  }, [started, voiced, url, unavailable]);
+
+  return {
+    track: voiced ? track : null,
+    voiced,
+    unavailable,
+    toggleVoice: () => setMode(voiced ? 'off' : 'on'),
+    voiceError: mode === 'failed',
+  };
+}
+
 function useFilm(
   canvas: React.RefObject<HTMLCanvasElement>,
   printsUrl: string
 ) {
-  const narration = useBaseUrl('/audio/mate/night-walk.mp3');
-  const audio = useRef<HTMLAudioElement>();
-  const [voiced, setVoiced] = useState(false);
-  const [voiceError, setVoiceError] = useState(false);
-  const [buffering, setBuffering] = useState(false);
   const [phase, setPhase] = useState<Phase>('poster');
+  const { track, voiced, unavailable, toggleVoice, voiceError } = useVoiceover(
+    phase === 'loading' || phase === 'ready'
+  );
+  const buffering = voiced && !track;
   const [playing, setPlaying] = useState(false);
   const [now, setNow] = useState(0);
   const draw = useRef<Draw>();
@@ -138,30 +197,16 @@ function useFilm(
     setNow(position.current);
   }, []);
 
-  // A narrated tour follows the recording, including when it buffers.
-  // Silent playback never creates a media element or requests the track.
+  // The chosen clock drives both the canvas and the scrubber.
   useEffect(() => {
-    if (!playing || phase !== 'ready') {
+    if (!playing || phase !== 'ready' || buffering) {
       return;
     }
-    const track = voiced ? (audio.current ??= new Audio()) : null;
     let stopped = false;
-    let waitLimit: number | undefined;
     function silentFallback() {
       if (!stopped) {
-        setVoiced(false);
-        setVoiceError(true);
+        unavailable();
       }
-    }
-    function waiting() {
-      setBuffering(true);
-      // A stalled optional download must not hold the tour indefinitely.
-      window.clearTimeout(waitLimit);
-      waitLimit = window.setTimeout(silentFallback, 10000);
-    }
-    function audible() {
-      window.clearTimeout(waitLimit);
-      setBuffering(false);
     }
     function interrupted() {
       if (track?.paused && !track.ended && !track.error) {
@@ -171,11 +216,6 @@ function useFilm(
     if (track) {
       track.addEventListener('pause', interrupted);
       track.addEventListener('error', silentFallback);
-      track.addEventListener('waiting', waiting);
-      track.addEventListener('playing', audible);
-      if (!track.src || track.error) {
-        track.src = narration;
-      }
       track.currentTime = position.current;
       void track.play().catch(silentFallback);
     }
@@ -216,19 +256,16 @@ function useFilm(
       if (track) {
         track.removeEventListener('pause', interrupted);
         track.removeEventListener('error', silentFallback);
-        track.removeEventListener('waiting', waiting);
-        track.removeEventListener('playing', audible);
         track.pause();
-        audible();
       }
     };
-  }, [playing, phase, voiced, narration, pause]);
+  }, [playing, phase, track, buffering, unavailable, pause]);
 
   function seek(t: number) {
     const time = Math.min(duration, Math.max(0, t));
     origin.current = performance.now() - time * 1000;
-    if (voiced && audio.current && !audio.current.error) {
-      audio.current.currentTime = time;
+    if (track) {
+      track.currentTime = time;
     }
     position.current = time;
     setNow(time);
@@ -243,11 +280,6 @@ function useFilm(
     seek(from ?? (position.current >= duration ? 0 : position.current));
   }
 
-  function toggleVoice() {
-    setVoiceError(false);
-    setVoiced((on) => !on);
-  }
-
   return {
     phase,
     playing,
@@ -258,7 +290,7 @@ function useFilm(
     pause,
     voiced,
     toggleVoice,
-    buffering,
+    buffering: buffering && playing,
     voiceError,
   };
 }
@@ -268,10 +300,9 @@ function VoiceButton({ on, toggle }: { on: boolean; toggle: () => void }) {
     <button
       type="button"
       className={s.voice}
-      aria-label="English voiceover"
-      aria-pressed={on}
+      aria-label={on ? 'Mute voiceover' : 'Unmute voiceover'}
       onClick={toggle}
-      title={on ? 'Turn off voiceover' : 'Turn on English voiceover'}
+      title={on ? 'Mute English voiceover' : 'Unmute English voiceover'}
     >
       <svg
         width="20"
@@ -291,7 +322,7 @@ function VoiceButton({ on, toggle }: { on: boolean; toggle: () => void }) {
           <path d="m13.5 8 4 4m0-4-4 4" />
         )}
       </svg>
-      <span>Voiceover</span>
+      <span>{on ? 'Mute' : 'Unmute'}</span>
     </button>
   );
 }

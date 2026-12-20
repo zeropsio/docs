@@ -642,7 +642,7 @@ test('Mate animation keeps its timeline and exports the user actions and consequ
     const steps = out.split('\n');
     const { TOUR } = require('../../../components/mate/fixture.cjs');
     assert.equal(steps.length, TOUR.length);
-    assert.equal(TOUR.reduce((total, scene) => total + scene.duration, 0), 196);
+    assert.equal(TOUR.reduce((total, scene) => total + scene.duration, 0), 200);
     assert.match(out, /Maximize panel[\s\S]*Desktop to Phone[\s\S]*Restore panel size[\s\S]*Accept the change/);
     assert.match(out, /commits on your branch[\s\S]*main stays unchanged[\s\S]*two Zerops projects[\s\S]*test booking stays in development[\s\S]*Dana works with Rook[\s\S]*visitor orders a Base camp print/);
     assert.match(out, /sync with GitHub[\s\S]*Put it on your domain[\s\S]*Check now[\s\S]*go\.matewalk\.com[\s\S]*visitor orders[\s\S]*Only manually[\s\S]*Return to Night Walk/);

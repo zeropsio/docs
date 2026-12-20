@@ -335,12 +335,13 @@ const SIDE_BROWSER = {
 // on the drawing timeline, so a change in pace keeps chapter links in sync.
 const TOUR = [
     {
-        id: 'start', duration: 5, cue: 0, title: 'Meet Fen, your AI developer',
+        id: 'start', duration: 8, intro: 3, cue: 0, title: 'Meet Fen, your AI developer',
         caption: 'You name the project Night Walk. Fen gets a cloud computer in your Zerops organization.',
     },
     {
-        id: 'connect', duration: 6, cue: 7.23, title: 'Connect a coding agent',
-        caption: 'Connect your own coding agents with a supported subscription or API key. You can use more than one provider on the same Mate. Here you paste the code from Claude and use Opus.',
+        id: 'connect', duration: 7, cue: 7.23, title: 'Connect your coding agents',
+        guide: { label: 'Switch coding agents', to: '/mate/working-with-your-mate#agents' },
+        caption: 'Connect your own coding agents with a supported subscription or API key. Here you paste the code from Claude and use Opus. In Fen’s settings, open Agents and choose Sign in another agent. You can connect Codex too, then switch agents for a second opinion.',
     },
     {
         id: 'request', duration: 7, cue: 13.93, title: 'Describe the first version',

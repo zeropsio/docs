@@ -18,11 +18,43 @@ function sceneTime(seconds) {
   for (const [i, scene] of TOUR.entries()) {
     if (seconds < scene.duration) {
       const end = TOUR[i + 1]?.cue ?? 195;
-      return scene.cue + ((end - scene.cue) * seconds) / scene.duration;
+      const lead = scene.intro ?? 0;
+      const progress = Math.max(0, seconds - lead) / (scene.duration - lead);
+      return scene.cue + (end - scene.cue) * progress;
     }
     seconds -= scene.duration;
   }
   return 195;
+}
+
+// Start inside the walk itself. Keep the moon and the title in the phone crop.
+const dissolve = 0.53;
+function opening(surface, seconds, duration) {
+  const c = surface.getContext('2d');
+  const w = surface.width;
+  const h = surface.height;
+  const progress = seconds / duration;
+  const scale = Math.max(w / 540, h / 500) * (1.04 - 0.04 * progress);
+  const x = (w - scale * 540) * (w < h ? 0.8 : 0.5);
+  const y = (h - scale * 500) * 0.065;
+  const remaining = duration - seconds;
+  const soften = (t) => {
+    const v = Math.max(0, Math.min(1, t));
+    return v * v * (3 - 2 * v);
+  };
+  c.save();
+  c.globalAlpha = soften(remaining / dissolve);
+  c.translate(x, y);
+  c.scale(scale, scale);
+  night(c, seconds, { landscape: true, book: 1 });
+  // Clear the title before the project form comes into view.
+  c.globalAlpha = soften((remaining - dissolve) / 0.31);
+  c.fillStyle = '#fff9e6';
+  c.font = '590 48px Inter, Arial, sans-serif';
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillText('Night Walk', (w / 2 - x) / scale, 133 + 4 * (1 - progress));
+  c.restore();
 }
 
 export function createFilm(surface, prints) {
@@ -30,7 +62,7 @@ export function createFilm(surface, prints) {
   night(surface.getContext('2d', { alpha: false }), 0, { landscape: true });
   const full = workspace(surface, prints, false);
   let vertical;
-  return (seconds) => {
+  function draw(seconds) {
     if (surface.width >= surface.height) {
       full(seconds);
       return;
@@ -48,6 +80,14 @@ export function createFilm(surface, prints) {
       };
     }
     vertical(seconds);
+  }
+  return (seconds) => {
+    if (seconds < 0 || seconds >= TOUR[0].intro - dissolve) {
+      draw(seconds);
+    }
+    if (seconds >= 0 && seconds < TOUR[0].intro) {
+      opening(surface, seconds, TOUR[0].intro);
+    }
   };
 }
 function workspace(surface, prints, compact) {
@@ -522,6 +562,47 @@ function workspace(surface, prints, compact) {
       rect(x + w - 34, row - 5, 10, 10, 2, white);
     }
   }
+  // Cut from the first sign-in to the same Mate's settings after the owner
+  // has also signed in to Codex. Both accounts stay visible together.
+  function agentSettings() {
+    A(
+      711,
+      350 + 16 * (1 - e(10.88, 11.32)),
+      1,
+      () => {
+        drop(-274, -223, 548, 445, 18);
+        fen(-228, -179, 42);
+        txt('Fen’s settings', -193, -179, 23, ink, 634);
+        icon('close', 238, -179, 19, sr);
+        seg(-274, -140, 274, -140, hair, 1);
+        txt('Agents', -246, -101, 20, fg, 605);
+        ui(-246, -75, 492, 235, white, 13);
+        for (const [i, name] of ['Claude Code', 'Codex'].entries()) {
+          const y = -32 + i * 86;
+          ui(-228, y - 22, 44, 44, soft, 10, hair);
+          logo(i ? 'OpenAI' : 'ClaudeAI', -206, y, 29);
+          txt(name, -166, y - 12, 19, fg, 613);
+          txt('Signed in by you', -166, y + 14, 16, sub, 466);
+          for (const d of [-7, 0, 7]) {
+            dot(212 + d, y, 2.3, sr);
+          }
+          seg(-246, y + 43, 246, y + 43, hair);
+        }
+        txt('Sign in another agent', -222, 129, 18, fg, 566);
+        A(213, 129, 1, () => icon('chev', 0, 0, 18, sr), 1, -PI / 2);
+        tip(
+          -232,
+          175,
+          464,
+          ['Build with Claude Code. Review with Codex.'],
+          pulse(11.51, 13.67, 0.25),
+          90
+        );
+      },
+      pulse(10.88, 13.79, 0.31)
+    );
+  }
+
   function onboarding() {
     const centre = 711;
     const coming = e(7, 7.53);
@@ -607,10 +688,10 @@ function workspace(surface, prints, compact) {
         1,
         () => {
           // The provider card expands in place. A single paste submits the code.
-          const expand = e(10.82, 11.06);
-          const connected = e(13.02, 13.21);
+          const expand = e(8.67, 8.94);
+          const connected = e(10.36, 10.6);
           const space = expand * (1 - connected);
-          const choose = pointer(186, 373, 10.79, -96, 123, 0.25);
+          const choose = pointer(186, 373, 8.64, -96, 123, 0.25);
           const y = 332 - 119 * space;
           fen(0, 147 - 57 * space, 107 - 58 * space);
           mid(
@@ -655,7 +736,7 @@ function workspace(surface, prints, compact) {
                   );
                   icon('close', 201, top + 31, 15, sr);
                   seg(-228, top + 61, 228, top + 61, hair);
-                  const pasted = t >= 12.39;
+                  const pasted = t >= 9.91;
                   check(-197, top + 88, 13);
                   txt(
                     'Claude is open in a new tab.',
@@ -695,7 +776,7 @@ function workspace(surface, prints, compact) {
                       rect(-156, top + 192, 1.7, 21, 0, blue);
                     }
                     // The keystroke is an annotation, outside the input.
-                    fade(pulse(11.44, 12.39, 0.14), () => {
+                    fade(pulse(9.12, 9.91, 0.14), () => {
                       rect(93, top + 184, 103, 37, 8, ink);
                       mid('⌘ V   Paste', 145, top + 202, 15.5, white, 610);
                     });
@@ -748,8 +829,11 @@ function workspace(surface, prints, compact) {
             paintPointer(choose);
           });
         },
-        1 - e(13.45, 13.69)
+        1 - e(10.76, 11.03)
       );
+      if (t >= 10.88) {
+        agentSettings();
+      }
     });
   }
 
@@ -2131,10 +2215,7 @@ function workspace(surface, prints, compact) {
         pulse(117.06, 136.49, 0.65);
     const s = compact ? 1 : 1 + (W / (W - 222) - 1) * (focus + edit);
     A(-W * (s - 1), compact ? 0 : -edit * 54, s, () => {
-      // Frame the entire sign-in view, including the project bar, as one surface.
-      const zoom = compact ? 0 : 0.46 * pulse(10.82, 13.37, 0.41);
-      c.translate(-711 * zoom, -384 * zoom);
-      c.scale(1 + zoom, 1 + zoom);
+      // Keep the frame still while the provider card opens and closes.
       left();
       if (t < 13.9) {
         onboarding();
