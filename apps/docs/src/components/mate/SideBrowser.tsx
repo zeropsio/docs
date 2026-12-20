@@ -1,14 +1,9 @@
 import React from 'react';
 import styles from './figures.module.css';
 import Browser from './Browser';
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const { SIDE_BROWSER } = require('./fixture.cjs');
+import { SIDE_BROWSER } from './fixture.cjs';
 
-/**
- * Mate's side browser beside the conversation, cropped to its bar and the page: the version switch
- * names the copy open (Draft #8), and Open in new tab opens the same address on its own. Its text
- * twin is convertSideBrowserToMarkdown.
- */
+/** Same Draft as the work card, cropped to its browser and version bar. */
 export default function SideBrowser() {
   const s = SIDE_BROWSER;
   return (

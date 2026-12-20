@@ -92,26 +92,16 @@ const TASKS = {
     ],
     groups: [
         { name: 'Drafts to approve', rows: [{ number: 11, press: 'Accept' }] },
-        { name: 'Ready to merge', rows: [{ number: 8, press: 'Merge' }, { number: 10, note: 'Waits for #8' }] },
+        { name: 'Ready to merge to main', rows: [{ number: 8, press: 'Merge' }, { number: 10, note: 'Waits for #8' }] },
     ],
 };
 
-// The release card that Release in a conversation's top bar opens (z3 components/zerops/review/ReleaseCard.tsx
-// RELEASE_CARD_WORDS; effects as phaseWords.ts creationSaid; steps as phaseWords.ts: next, now, done).
+// Review release from a Merged card. Two changes ship together in this example.
 const RELEASE = {
     next: {
-        title: 'Release to production',
-        releasing: 'Releasing to production',
-        goes: '2 changes from 2 mates go live',
         changes: [{ number: 8, mate: 'pip' }, { number: 9, mate: 'rook' }],
         effects: ['Production gets maps.'],
-        slide: 'slide to release v0.1.1',
-        all: 'Show all releases',
-        settings: 'Release settings',
-        version: 'Version number',
         tag: 'v0.1.1',
-        steps: [['Build', 'Building', 'Built'], ['Deploy', 'Deploying', 'Deployed'], ['Check it runs', 'Checking it runs', 'Runs'], ['Live', 'Live', 'Live']],
-        services: [{ name: 'web', at: 1 }, { name: 'maps', at: 0 }],
     },
 };
 
@@ -121,7 +111,7 @@ const PUT_LIVE = {
     ask: 'Who is it for?',
     choices: [
         { title: 'Trying it out', figures: '2 copies \u00b7 free' },
-        { title: 'For real customers', figures: '3 copies \u00b7 paid' },
+        { title: 'For real customers', figures: '5 copies \u00b7 paid' },
     ],
     whatGoesOut: 'What goes out',
     count: 1,
@@ -171,16 +161,12 @@ const RELEASE_RESULT = {
     ask: 'Ask Pip to fix it',
 };
 
-// The roll back sheet (z3 releaseSheet.logic.ts leaves, comesBack; stopped by rollback to vX).
+// Rolling back code keeps the release history.
 const ROLLBACK = {
     title: 'Roll back to v0.1.0',
     to: 'v0.1.0',
     leaves: 'Leaves production',
     left: [8, 9],
-    comesBack: 'Comes back',
-    back: 'Night Walk page',
-    stops: ['maps'],
-    stopped: 'stopped by rollback to v0.1.0',
     savedAs: 'Saved as v0.1.2. #8 and #9 go out again with the next release.',
 };
 
@@ -270,14 +256,14 @@ const CARD = {
     states: {
         asked: { at: 0, line: 'making', presses: [] },
         draft: { at: 0, waits: true, service: 'running', presses: ['Accept ▾', 'ASK'] },
-        accept: { at: 0, waits: true, crop: true, presses: ['Accept ▾', 'ASK'], menu: true },
+        accept: { at: 0, waits: true, crop: false, service: 'running', presses: ['Accept ▾', 'ASK'], menu: true },
         'review-building': { at: 1, service: 'building', presses: [] },
-        'review-passed': { at: 1, waits: true, service: 'running', presses: ['Merge'] },
-        review: { at: 1, waits: true, service: 'running', presses: ['Merge'] },
+        'review-passed': { at: 1, waits: true, service: 'running', presses: ['Merge', 'ASK'] },
+        review: { at: 1, waits: true, service: 'running', presses: ['Merge', 'ASK'] },
         merged: { at: 2, waits: true, presses: ['Put it live'] },
         'merged-next': { at: 2, presses: ['Review release'] },
         waits: { at: 1, line: 'waits', presses: [] },
-        failed: { at: 1, line: 'failed', presses: [] },
+        failed: { at: 1, line: 'failed', waits: true, presses: ['ASK'] },
         live: { at: 3, line: 'live', presses: [] },
     },
     // The merged and live card folds to one line (z3 ChangeWorkCard.tsx MergedLiveLine).
@@ -286,7 +272,7 @@ const CARD = {
     mergedLive: (number, tag) => 'Merged #' + number + ' \u00b7 Live in ' + tag,
     builtOn: 'Built on',
     waitsOn: (number) => ({ line: 'It passed its check, and can be merged once #' + number + ' is', word: 'Waits for #' + number }),
-    failed: { cause: 'The check failed', fixing: MATE + ' is fixing it' },
+    failed: { cause: "Didn’t build", fixing: MATE + ' is fixing it' },
 };
 
 // A Mate's main preview, as the Main preview door on its card on the project page opens it
@@ -335,58 +321,78 @@ const SHARED_PREVIEW = {
 // Mate's side browser (z3 components/zerops/mateBrowser/MateBrowser.tsx; a version's name is its
 // tab's, as appAddresses.ts siteTab names it: Draft #8, Preview #8).
 const SIDE_BROWSER = {
-    version: 'Draft #8',
+    version: '#8 West gate',
     shows: 'West gate',
-    versions: 'The switch lists every copy you can open here, such as Draft #8 and, after Accept, Preview #8.',
+    versions: 'Use the switch to check which copy you’re viewing. Look for the change number and title or the site’s hostname.',
 };
 
 // One clock for the film, chapter menu, transcript and Markdown export.
 // Durations are seconds of screen time, not deployment estimates.
 const TOUR = [
     {
-        id: 'start', duration: 8, title: 'Create a project',
-        caption: 'Name the app Night Walk and start a project. Pip, your AI developer, gets a cloud computer in your organization. Connect your AI provider to start working.',
+        id: 'start', duration: 8, title: 'Start a project',
+        request: 'Build a single-page website called Night Walk for an evening walk. Use a dark night sky with stars and hills. Add a Show meeting point button that reveals East gate. Run it and test the button in your browser. Keep it in Draft for me to try.',
+        caption: 'We named the project Night Walk. With an AI provider connected, Fen can build and test our page.',
     },
     {
-        id: 'draft', duration: 12, title: 'Try the first Draft',
-        request: 'Build a site for Night Walk. A button should reveal our meeting point at East gate.',
-        caption: 'Pip writes the code and starts a web server. Open web on card #1 to try the Draft beside the conversation. Show meeting point reveals East gate.',
+        id: 'working', duration: 10, title: 'Watch Fen build and test',
+        caption: 'Fen starts a web service in your Zerops project. Open Working to see Fen test the button in a browser.',
     },
     {
-        id: 'form', duration: 15, title: 'Add a database',
-        request: 'Let 12 walkers reserve spots. Save each booking and show how many spots are left.',
-        caption: 'Ask Pip to change the same Draft. Pip connects the form to PostgreSQL. Open Services to see the computer, web service and database in your development project.',
+        id: 'draft', duration: 9, title: 'Open the running Draft',
+        caption: 'Select web on change #3. The Draft opens beside the conversation. Try Show meeting point.',
     },
     {
-        id: 'check', duration: 17, title: 'Review and merge',
-        caption: 'Choose Accept. Mate builds a Preview from the saved commit and main, the shared branch in private Git. Open web and book one test spot. Check the row in Data. Merge adds the reviewed change to main.',
+        id: 'booking', duration: 10, title: 'Add a booking form',
+        request: 'Let 12 walkers reserve spots. Add an email field and a Reserve a spot button. Save each booking in PostgreSQL, count each address only once and show how many spots are left after a refresh. Don\'t send emails or display addresses. Keep the look and the meeting point. Include database setup for release. Use test data only, leave the 12 places free for my test and keep the result in Draft.',
+        caption: '“Ask Fen to change it” links your next message to #3. Fen adds a form and a PostgreSQL service.',
     },
     {
-        id: 'publish', duration: 18, title: 'Put the app live',
-        caption: 'Open the project and choose Put it live. Review the services and the change before confirming. Production starts with a separate database and all 12 spots. A visitor books one of them.',
+        id: 'review', duration: 8, title: 'Review a failed build',
+        caption: 'Accept starts a Preview build for the pull request. The check failed. Merge stayed disabled while Fen investigated.',
     },
     {
-        id: 'update', duration: 18, title: 'Change a live app',
-        request: 'Move the meeting point to West gate. Keep all existing bookings.',
-        caption: 'Dana merges a map while Pip changes the location. Accept the new location, check the pin in the combined Preview and merge. Visitors still see East gate at the Production address.',
+        id: 'preview', duration: 15, title: 'Test the repaired version',
+        caption: 'Fen put the fix in a fresh Draft (#5). We chose Accept again, opened web when the build passed and tried to book a test spot twice.',
     },
     {
-        id: 'release', duration: 16, title: 'Release the update',
-        caption: 'Open Release, check what goes out and slide to release v0.1.1. Open the same Production URL. Visitors see West gate on the new map and the original booking is still there.',
+        id: 'merge', duration: 8, title: 'Check the data and merge',
+        caption: 'One email, one reservation in Data. Merge adds the tested code to main in private Git. The app is still unpublished.',
+    },
+    {
+        id: 'publish', duration: 10, title: 'Put it live',
+        caption: 'Choose Put it live. Zerops creates separate web and database services in Production, then deploys v0.1.0.',
+    },
+    {
+        id: 'public', duration: 7, title: 'Book on the live site',
+        caption: 'The public site starts with all 12 spots. A visitor books one. Eleven remain.',
+    },
+    {
+        id: 'update', duration: 10, title: 'Change a live app',
+        request: 'Move the meeting point from East gate to West gate. When a visitor selects Show meeting point, reveal a small illustrated route map with a clear pin on the west entrance. Update the reservation confirmation too. Keep all existing bookings and services. Start a new Draft from main, test it and leave it for review.',
+        caption: 'Ask Fen for a map. Preview #6 shows West gate. After Merge, people using the live site still see East gate.',
+    },
+    {
+        id: 'release', duration: 8, title: 'Release the map',
+        caption: 'Review release shows the change going live. Slide to release v0.1.1 and wait for Live in production.',
+    },
+    {
+        id: 'verify', duration: 7, title: 'Check the original booking',
+        caption: 'Reload the same address to see West gate on the map. The original booking still counts. The form refuses a duplicate.',
     },
 ];
 
 // Where things are on Mate's screen (Build your first app): the conversation with your message, #1's card
 // and its service, the message box, and the side browser beside it (z3 MateBrowser.tsx, Composer).
 const ORIENTATION = {
-    message: 'Build a single web page called Night Walk with a night sky background. Add a button labeled Meeting point. When someone clicks it, reveal the words East gate. Try it in your browser and tell me what you saw.',
-    reply: 'The page is ready. I tried the button and saw East gate.',
+    message: 'Build a single-page website called Night Walk for an evening walk. Use a dark night sky with stars and hills. Add a Show meeting point button that reveals East gate. Run it and test the button in your browser. Keep it in Draft for me to try.',
+    reply: 'I opened the Draft and clicked Show meeting point. It revealed East gate.',
     number: 1,
     title: 'Night Walk page',
     box: WORDS.composer,
     mode: WORDS.mode,
-    version: 'Draft #1',
-    button: 'Meeting point',
+    version: '#1 Night Walk page',
+    button: 'Show meeting point',
     shows: 'East gate',
 };
 

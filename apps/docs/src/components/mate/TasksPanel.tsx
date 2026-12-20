@@ -1,80 +1,163 @@
-import React from 'react';
-import styles from './kit.module.css';
-import tokens from './tokens.module.css';
-import { Face, Icon, Mark } from './parts';
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const { TASKS, CHANGES, MATES, WORDS, MATE } = require('./fixture.cjs');
+import React, { useState } from 'react';
+import { RocketLaunch } from '@medusajs/icons';
+import Link from '@docusaurus/Link';
+import { Face, Icon } from './parts';
+import { CHANGES, MATE, TASKS, WORDS } from './fixture.cjs';
+import WorkCard from './WorkCard';
+import s from './delivery.module.css';
 
-/** The app bar's button that opens the panel: the Mate's tasks, how many, the dot of what waits. */
-export function TasksButton({ count = 3, mark }: { count?: number; mark?: number }) {
+function Branch() {
   return (
-    <span className={`${styles.secondary} ${styles.barButton}`}>
-      {mark ? <Mark className={styles.markBar} n={mark} /> : null}
-      <span className={styles.waitsIcon}>
-        <Icon name="board" size={15} />
-        <span aria-hidden="true" className={styles.countDot} />
-      </span>
-      {WORDS.tasks(MATE)}
-      <span className={styles.countTag}>{count}</span>
-    </span>
+    <svg
+      aria-hidden="true"
+      width="13"
+      height="13"
+      viewBox="0 0 16 16"
+      stroke="currentColor"
+      fill="none"
+      strokeWidth="1.5"
+    >
+      <path d="M4 2v10 M4 11C4 6 12 10 12 4" />
+      <circle cx="4" cy="13" r="2" />
+      <circle cx="12" cy="3" r="2" />
+    </svg>
   );
 }
 
-/** The panel: the way a task goes with counts, then the tasks by step, each with its press. */
-export function TasksBody() {
-  const pip = MATES.pip;
+// Fixed-size labels over a flexible line keep the branch readable on a phone.
+function TaskWay({ active }: { active: number | null }) {
+  const [, drafts, prs, merged, live] = TASKS.way;
+  const activeGroup = TASKS.groups.findIndex(({ rows }: TaskGroup) =>
+    rows.some(({ number }) => number === active)
+  );
   return (
-    <div className={styles.tasks}>
-      <div className={styles.tasksHead}>
-        <b>{TASKS.title}</b>
-        <span className={styles.spring} />
-        <span className={styles.secondary}>
-          <Icon name="board" size={14} />
-          {WORDS.taskBoard}
-        </span>
-        <Icon name="close" size={15} />
-      </div>
-      <ol aria-label="The way a task goes" className={styles.way}>
-        {TASKS.way.map((step: { name: string; kind?: string; count?: number }) => (
-          <li className={styles.wayStep} key={step.name}>
-            {step.kind === 'mate' ? (
-              <Face shape={pip.shape} size={18} tint={pip.tint} />
-            ) : (
-              <span className={step.count === undefined ? styles.wayDot : styles.wayCount}>{step.count ?? ''}</span>
-            )}
-            <span className={styles.wayName}>{step.name}</span>
-          </li>
-        ))}
-      </ol>
-      {TASKS.groups.map((group: { name: string; rows: { number: number; press?: string; note?: string }[] }) => (
-        <div className={styles.taskGroup} key={group.name}>
-          <p className={styles.taskGroupName}>{group.name}</p>
-          {group.rows.map((row) => (
-            <p className={styles.taskRow} key={row.number}>
-              <span className={styles.number}>#{row.number}</span>
-              <span className={styles.changeTitle}>{CHANGES[row.number].title}</span>
-              {row.note ? <span className={styles.builtOn}>{row.note}</span> : null}
-              <span className={styles.spring} />
-              {row.press ? <span className={styles.secondary}>{row.press}</span> : null}
-              <Icon name="right" size={14} />
-            </p>
-          ))}
-        </div>
-      ))}
+    <div className={s.way}>
+      <svg
+        className={s.route}
+        aria-hidden="true"
+        viewBox="0 0 380 120"
+        preserveAspectRatio="none"
+      >
+        <path d="M33 78H349 M190 41H212 Q227 41 235 59 Q243 78 267 78" />
+        <path d="M78 78V60Q78 41 98 41H190" strokeDasharray="4 4" />
+      </svg>
+      <span className={s.agent}>
+        <Face size={19} />
+        {MATE}
+      </span>
+      <span className={s.branch}>
+        <Branch />
+        {active && '#' + active}
+      </span>
+      <span className={s.draft} data-lit={activeGroup === 0}>
+        {drafts.name}
+        <b>{drafts.count}</b>
+      </span>
+      <span className={s.pr} data-lit={activeGroup === 1}>
+        {prs.name}
+        <b>{prs.count}</b>
+      </span>
+      <span className={s.main}>
+        <b>
+          <Branch />
+          main
+        </b>
+        {merged.name}
+      </span>
+      <span className={s.live}>
+        <b>
+          <RocketLaunch />
+        </b>
+        {live.name}
+      </span>
     </div>
   );
 }
 
-/**
- * Pip's tasks: the app bar's button and the panel it opens, Tasks to review,
- * with Drafts to approve and Ready to merge. Its text twin is
- * convertTasksPanelToMarkdown.
- */
+type TaskGroup = {
+  name: string;
+  rows: { number: number; press?: string; note?: string }[];
+};
+
 export default function TasksPanel() {
+  const [open, setOpen] = useState(true);
+  const [pointed, setPointed] = useState<number | null>(null);
+  const [selected, setSelected] = useState<number | null>(null);
   return (
-    <figure aria-label={`${WORDS.tasks(MATE)}`} className={`${tokens.kit} ${styles.stage} ${styles.tasksStage}`}>
-      <TasksButton />
-      <TasksBody />
-    </figure>
+    <div className={s.demo}>
+      <div className={s.practice}>
+        Demo · Open a change
+        <button
+          type="button"
+          className={s.tasksButton}
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          <Icon name="board" />
+          {WORDS.tasks(MATE)}{' '}
+          <span className={s.tag}>
+            {TASKS.way[1].count + TASKS.way[2].count}
+          </span>
+        </button>
+      </div>
+      {open && (
+        <div className={s.sheet} role="group" aria-label={TASKS.title}>
+          <div className={s.taskHead}>
+            <b>{TASKS.title}</b>
+            <Link to="/mate/automated-mates" title="Read the Task Board guide">
+              <Icon name="board" size={14} />
+              {WORDS.taskBoard}
+              <Icon name="open" size={12} />
+            </Link>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              aria-label="Close tasks"
+            >
+              <Icon name="close" />
+            </button>
+          </div>
+          <TaskWay active={pointed ?? selected} />
+          {TASKS.groups.map(({ name, rows }: TaskGroup) => (
+            <div className={s.tasks} key={name}>
+              <b>{name}</b>
+              {rows.map(({ number, note, press }) => {
+                const expanded = number === selected;
+                return (
+                  <React.Fragment key={number}>
+                    <button
+                      type="button"
+                      aria-expanded={expanded}
+                      onClick={() => setSelected(expanded ? null : number)}
+                      onPointerEnter={() => setPointed(number)}
+                      onPointerLeave={() => setPointed(null)}
+                      onFocus={() => setPointed(number)}
+                      onBlur={() => setPointed(null)}
+                    >
+                      <span className={s.tag}>#{number}</span>
+                      <span>{CHANGES[number].title}</span>
+                      <span className={s.muted}>{note ?? press}</span>
+                      <Icon name="right" size={15} />
+                    </button>
+                    {expanded && (
+                      <WorkCard
+                        number={number}
+                        state={
+                          note
+                            ? 'waits'
+                            : press === 'Accept'
+                              ? 'draft'
+                              : 'review-passed'
+                        }
+                      />
+                    )}
+                  </React.Fragment>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
