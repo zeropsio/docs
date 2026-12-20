@@ -5,12 +5,12 @@ import { Face, Icon } from './parts';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { NEW_PROJECT, MATES } = require('./fixture.cjs');
 
-/** Pip's face as the form shows it, large, with the pencil that renames it. */
+/** Fen's face as the form shows it, large, with the pencil that renames it. */
 function FormFace() {
-  const pip = MATES.pip;
+  const fen = MATES.fen;
   return (
     <span className={styles.formFace}>
-      <Face shape={pip.shape} size={40} tint={pip.tint} />
+      <Face shape={fen.shape} size={40} tint={fen.tint} />
       <span className={styles.formPencil}>
         <Icon name="pencil" size={11} />
       </span>
@@ -26,7 +26,10 @@ function FormFace() {
  */
 export default function NewProjectForm() {
   return (
-    <figure aria-label="The New project form when something stops it" className={`${tokens.kit} ${styles.stage}`}>
+    <figure
+      aria-label="The New project form when something stops it"
+      className={`${tokens.kit} ${styles.stage}`}
+    >
       <div className={styles.formPair}>
         <div className={styles.formPane}>
           <FormFace />
@@ -37,7 +40,8 @@ export default function NewProjectForm() {
           <span className={styles.formField}>{NEW_PROJECT.name}</span>
           <span className={styles.formStart}>{NEW_PROJECT.start}</span>
           <p className={styles.formLimit}>
-            {NEW_PROJECT.limit} <span className={styles.formLink}>{NEW_PROJECT.credit}</span>
+            {NEW_PROJECT.limit}{' '}
+            <span className={styles.formLink}>{NEW_PROJECT.credit}</span>
           </p>
         </div>
       </div>

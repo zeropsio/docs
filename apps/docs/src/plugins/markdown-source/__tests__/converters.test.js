@@ -637,13 +637,14 @@ test('convertUnorderedListToMarkdown: renders the data items, nested arrays as o
     assert.equal(C.convertUnorderedListToMarkdown('<UnorderedList data={data.java.readable}/>', getData).trim(), '- 21\n- 17');
 });
 
-test('Mate film export preserves the test booking, fresh Production and later update', () => {
+test('Mate animation keeps its timeline and exports the user actions and consequences in order', () => {
     const out = C.convertMateKitToMarkdown('<ChangeTour />');
     const steps = out.split('\n');
-    assert.equal(steps.length, 12);
-    assert.match(out, /#3[\s\S]*check failed[\s\S]*fresh Draft \(#5\)[\s\S]*Preview #6[\s\S]*v0\.1\.1/);
+    const { TOUR } = require('../../../components/mate/fixture.cjs');
+    assert.equal(steps.length, TOUR.length);
+    assert.equal(TOUR.reduce((total, scene) => total + scene.duration, 0), 120);
     assert.ok(steps.every((step, i) => step.startsWith((i + 1) + '. ')));
-    assert.match(out, /test spot[\s\S]*Put it live[\s\S]*12 spots[\s\S]*visitor books[\s\S]*West gate[\s\S]*original booking/);
+    assert.match(out, /private Git[\s\S]*Draft[\s\S]*PostgreSQL[\s\S]*pull request[\s\S]*test spot[\s\S]*Merge[\s\S]*Put it live[\s\S]*12 spots[\s\S]*visitor books[\s\S]*West gate[\s\S]*original booking/);
 });
 
 test('Mate release demos export the review sheet and rollback controls', () => {
@@ -664,14 +665,14 @@ test('Two Previews share a test booking without affecting Production', () => {
 
 test('Mate infrastructure includes the data boundary of all four environments', () => {
     const out = C.convertMateKitToMarkdown('<Layers />');
-    for (const text of ['Pip’s database', 'Rook’s database', 'Test database', 'Live database']) {
+    for (const text of ['Fen’s database', 'Rook’s database', 'Test database', 'Live database']) {
         assert.ok(out.includes(text), text);
     }
 });
 
 test('Mate diagrams preserve parallel work and the two Preview policies', () => {
     const team = C.convertMateKitToMarkdown('<ChangeLife variant="team" />');
-    assert.match(team, /You and Pip.*Dana and Rook.*\n2\. .*Both changes on main/);
+    assert.match(team, /You and Fen.*Dana and Rook.*\n2\. .*Both changes on main/);
     const review = C.convertMateKitToMarkdown('<ChangeLife variant="main-moves" />');
     assert.match(review, /Build once.*Follow main/);
 });

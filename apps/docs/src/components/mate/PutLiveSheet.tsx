@@ -80,7 +80,7 @@ export default function PutLiveSheet() {
         {!rollout.live && (
           <Changes
             heading={PUT_LIVE.whatGoesOut}
-            changes={[{ number: 1, mate: 'pip' }]}
+            changes={[{ number: 1, mate: 'fen' }]}
           />
         )}
       </div>

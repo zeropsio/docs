@@ -883,6 +883,12 @@ function workCardText(state, number, title) {
     if (facts.service === 'building') parts.push('Its tile says **' + CARD.building + '**; there is nothing to open yet.');
     if (facts.line === 'live') parts.push('It folds to one line: "' + CARD.mergedLive(number, releaseOf(number).tag) + '".');
     if (facts.line === 'failed') parts.push('**' + CARD.failed.cause + '** appears beside the service. **Merge** is disabled while ' + MATE + ' checks the failure.');
+    if (state === 'review-passed' && number === 1) {
+        parts.push('Reserve a spot as alex@example.com. The count drops from 12 to 11 and stays there after Reload or a duplicate booking.');
+    }
+    if (state === 'review-passed' && number === 2) {
+        parts.push('Choose **Show meeting point** to check the West gate map and pin.');
+    }
     if (facts.line === 'waits') {
         const base = (CHANGES[number] && CHANGES[number].builtOn) || 8;
         const words = CARD.waitsOn(base);
@@ -1037,7 +1043,7 @@ function convertLayersToMarkdown(content) {
     return replaceMateTag(content, 'Layers', () => [
         '**' + PROJECT.name + ' · Test and live data**',
         '',
-        'Make a test booking in Pip’s Preview. Pip’s database gains a test record. The public site still has its original visitor booking and 11 spots left.',
+        'Make a test booking in Fen’s Preview. Fen’s database gains a test record. The public site still has its original visitor booking and 11 spots left.',
         '',
         ...LAYERS.map((place) => '- **' + place.title + '** (' + place.purpose + ') — ' + place.data + '. ' + place.example),
     ].join('\n'));
@@ -1129,7 +1135,7 @@ function convertMergingDialogToMarkdown(content) {
     if (!/<(?:MergingDialog|TaskAssignment)\b/.test(content)) return content;
     const { MERGING, PEOPLE, ASSIGN } = mateContent();
     const out = replaceMateTag(content, 'TaskAssignment', () =>
-        '**' + ASSIGN.mode + '** → **For** → **' + ASSIGN.selected + '**. ' + ASSIGN.title + '.');
+        '**' + ASSIGN.mode + '** → **For** → **' + ASSIGN.selected + '**. ' + ASSIGN.title + '. Only ' + ASSIGN.selected + ' can take it. Choosing **Any Mate** allows an eligible automated Mate to pick it up.');
     return replaceMateTag(out, 'MergingDialog', () =>
         '**' + MERGING.title + '** — ' + MERGING.choices[1] + '.\n\n' +
         MERGING.reviewers.map(({who, role, allowed}) => '- ' + PEOPLE[who].name + ' (' + role + ') · ' + (allowed ? 'selected' : 'unchecked')).join('\n'));
@@ -1152,7 +1158,7 @@ function convertTwoAnswersToMarkdown(content) {
     return replaceMateTag(content, 'TwoAnswers', () => [
         '*One project, two meeting points at the same time.*',
         '',
-        '- **' + t.mate.head + '** · ' + t.mate.line + ' shows **' + t.mate.shows + '** (new location).',
+        '- **' + t.mate.head + '** · ' + t.mate.line + ' shows **' + t.mate.shows + '** on the new map.',
         '- **' + t.visitors.head + '** · ' + t.visitors.line + ' ' + t.visitors.tag + ' still shows **' + t.visitors.shows + '**.',
         '',
         ...CHANGE_LIFE.one.map(([step], i) => (i + 1) + '. **' + step.title + '** — ' + step.detail),
@@ -1166,7 +1172,7 @@ function convertMainPreviewPopToMarkdown(content) {
     return replaceMateTag(content, 'MainPreviewPop', (attrs) => {
         const status = getAttr(attrs, 'status') || 'current';
         const stands = status === 'current' ? '**' + w.current + '**' : '**' + w.behind + '**, with **' + (status === 'updating' ? w.updating : w.update) + '**';
-        return '*The panel **' + w.title + '** says ' + stands + ', then "' + w.is + '" Its tile **' + CARD.service + '**, **' + CARD.running +
+        return '*The panel **' + w.title + '** says ' + stands + ', then "' + (status === 'current' ? w.is : w.earlier) + '" Its tile **' + CARD.service + '**, **' + CARD.running +
             '**, opens it. Its last row opens **' + w.tasks + '**.*';
     });
 }

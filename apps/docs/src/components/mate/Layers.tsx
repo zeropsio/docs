@@ -1,80 +1,44 @@
 import React, { useState } from 'react';
-import {
-  ArrowPath,
-  CircleStack,
-  GlobeEurope,
-  Check,
-  ServerStack,
-} from '@medusajs/icons';
-import { Face } from './parts';
-import { LAYERS } from './fixture.cjs';
+import { MATE } from './fixture.cjs';
+import ProjectDiagram, { Environment, Service, Site } from './ProjectDiagram';
 import s from './boundary.module.css';
 
-/** One example write. The public service and its existing row stay in place. */
+/** A test write never crosses from one project's database to the other. */
 export default function Layers() {
-  const [test, setTest] = useState(false);
-  const [pip, , , live] = LAYERS;
+  const [booked, setBooked] = useState(false);
   return (
-    <div className={s.demo}>
-      <div className={s.environments}>
-        {[pip, live].map((project, i) => (
-          <div className={s.environment} key={project.title} data-live={!!i}>
-            <strong>
-              {i ? <GlobeEurope /> : <Face />}
-              {i ? 'Production' : 'Development'}
-            </strong>
-            <div className={s.server}>
-              <ServerStack />
-              {i ? 'Public site' : 'Pip’s Preview'}
-            </div>
-            <div className={s.storage} data-written={!i && test}>
-              <span>
-                <CircleStack />
-                {project.data}
-              </span>
-              <b key={i ? 'live' : String(test)}>
-                {i
+    <ProjectDiagram
+      action={booked ? undefined : 'Make a test booking'}
+      update={() => setBooked(!booked)}
+      message={
+        booked
+          ? `Only ${MATE}’s database gained a row. The public site still has 11 spots left.`
+          : `Reserve a spot in ${MATE}’s Preview. Which database will store it?`
+      }
+    >
+      {[false, true].map((live) => (
+        <Environment key={String(live)} live={live}>
+          <div className={s.path} data-active={!live && booked}>
+            <Site
+              title={live ? 'Public site' : MATE + '’s Preview'}
+              booked={live || booked}
+              changed={!live && booked}
+            />
+            <div className={s.link} />
+            <div className={s.site}>
+              <Service storage />
+              <span>PostgreSQL</span>
+              <strong>
+                {live
                   ? 'Visitor booking'
-                  : test
-                    ? 'New test booking'
+                  : booked
+                    ? '✓ Test booking'
                     : 'No bookings'}
-              </b>
-              <span>
-                {i
-                  ? test
-                    ? '11 spots left · Unchanged'
-                    : '11 spots left'
-                  : test
-                    ? '12 → 11 spots left'
-                    : '12 spots left'}
-              </span>
+              </strong>
             </div>
           </div>
-        ))}
-      </div>
-      <div className={s.experiment}>
-        <button onClick={() => setTest(!test)} type="button">
-          {test ? (
-            <>
-              <ArrowPath />
-              Reset demo
-            </>
-          ) : (
-            'Make a test booking'
-          )}
-        </button>
-        <div role="status">
-          {test ? (
-            <>
-              <Check />
-              Only Pip’s database changed. All 11 public spots are still
-              available.
-            </>
-          ) : (
-            'Try the form in Pip’s Preview. Will the public site lose a spot?'
-          )}
-        </div>
-      </div>
-    </div>
+        </Environment>
+      ))}
+    </ProjectDiagram>
   );
 }

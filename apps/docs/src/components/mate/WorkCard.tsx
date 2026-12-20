@@ -4,7 +4,15 @@ import styles from './figures.module.css';
 import s from './cues.module.css';
 import Browser from './Browser';
 import { Chevron, Face, Icon, StopGlyph, WaitsOnYou } from './parts';
-import { CARD, STOPS, CHANGES, MATES, titleOf, releaseOf } from './fixture.cjs';
+import {
+  CARD,
+  STOPS,
+  CHANGES,
+  MATES,
+  titleOf,
+  releaseOf,
+  TWO_ANSWERS,
+} from './fixture.cjs';
 
 /** The dot belongs to the current step. The badge is at the other end of the row. */
 export function StepRow({
@@ -86,6 +94,7 @@ export default function WorkCard({
   const failed = facts.line === 'failed';
   const review =
     facts.at === 1 && facts.service === 'running' && Boolean(change?.shows);
+  const booking = review && number === 1;
   const [preview, setPreview] = useState(false);
   const [menu, setMenu] = useState(Boolean(facts.menu));
   const service = (
@@ -93,7 +102,11 @@ export default function WorkCard({
       <span aria-hidden="true" className={styles.okDot} />
       <span>
         <b>{CARD.service}</b> ·{' '}
-        {number === 1 ? 'Night Walk page with the meeting point button' : name}
+        {booking
+          ? 'Night Walk with reservations'
+          : number === 1
+            ? 'Night Walk page with the meeting point button'
+            : name}
       </span>
       <Icon name="open" size={15} />
     </>
@@ -120,7 +133,7 @@ export default function WorkCard({
 
         {facts.line === 'making' && (
           <p className={styles.cardLine}>
-            <Face shape={MATES.pip.shape} size={14} tint={MATES.pip.tint} />
+            <Face shape={MATES.fen.shape} size={14} tint={MATES.fen.tint} />
             {CARD.making.line} {CARD.making.next}
           </p>
         )}
@@ -233,7 +246,7 @@ export default function WorkCard({
             )}
             {failed && (
               <span className={styles.cardLine}>
-                <Face shape={MATES.pip.shape} size={14} tint={MATES.pip.tint} />
+                <Face shape={MATES.fen.shape} size={14} tint={MATES.fen.tint} />
                 {CARD.failed.fixing}
               </span>
             )}
@@ -241,8 +254,16 @@ export default function WorkCard({
         )}
       </div>
       {menu && <AcceptMenu number={number} />}
-      {preview && (
-        <Browser version={`#${number} ${name}`} shows={change.shows} preview />
+      {review && (
+        <div hidden={!preview}>
+          <Browser
+            version={`#${number} ${name}`}
+            shows={change.shows}
+            showMap={number === TWO_ANSWERS.change}
+            booking={booking}
+            preview
+          />
+        </div>
       )}
     </div>
   );
