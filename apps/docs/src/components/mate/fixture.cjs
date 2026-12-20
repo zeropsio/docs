@@ -103,7 +103,7 @@ const RELEASE = {
     },
 };
 
-// The Put it live sheet (z3 apps/web/src/zerops/putLive.logic.ts putLiveShapes, PutLiveSheet.tsx).
+// First release dialog (PlaceConfirms.tsx) and plan choices (putLiveShapes).
 const PUT_LIVE = {
     title: 'Put it live',
     ask: 'Who is it for?',
@@ -119,11 +119,11 @@ const PUT_LIVE = {
             summary: 'uses paid Serious Core for a redundant web service. Night Walk’s Production configuration already specifies high availability (HA) for PostgreSQL.',
         },
     ],
-    whatGoesOut: 'What goes out',
+    whatGoesOut: 'Goes out',
     count: 1,
 };
 
-// Production's page: its version, Releases, Addresses, Services, Vault.
+// Production's page: its version, Releases, Domains and addresses, Services, Vault.
 const PRODUCTION = {
     back: 'Night Walk',
     title: 'Production',
@@ -137,7 +137,7 @@ const PRODUCTION = {
     open: 'Open',
     services: [{ name: 'web', containers: '1 container', cost: '$0.25' }],
     noValues: 'No values yet.',
-    sections: { releases: 'Releases', addresses: 'Addresses', services: 'Services', vault: 'Vault' },
+    sections: { releases: 'Releases', addresses: 'Domains and addresses', services: 'Services', vault: 'Vault' },
 };
 
 // A value only you have, asked for on a card in the conversation, for Production (z3
@@ -298,8 +298,8 @@ const PLACES_NOW = {
     rows: [
         { kind: 'draft', name: 'Draft #11', title: 'Photo gallery', stop: 0, stopWord: 'In progress', where: MATE + '\u2019s work, in ' + MATE + '\u2019s project', open: 'its card' },
         { kind: 'main', name: MATE + '\u2019s main preview', status: 'Up to date', shows: 'West gate', runs: 'Everything merged, #8 and #9 included', open: 'Main preview on ' + MATE + '\u2019s card' },
-        { kind: 'stage', name: 'Stage', add: 'Add a Stage', line: 'Optional: a shared test environment with its own services and data.' },
-        { kind: 'production', name: 'Production', tag: 'v0.1.0', shows: 'East gate', runs: 'The last release', open: 'Production, then Addresses', newTab: 'Opens in a new tab' },
+        { kind: 'stage', name: 'Stage', add: 'Add a Stage…', line: 'Optional: a shared test environment with its own services and data.' },
+        { kind: 'production', name: 'Production', tag: 'v0.1.0', shows: 'East gate', runs: 'The last release', open: 'Production, then Domains and addresses', newTab: 'Opens in a new tab' },
     ],
     anyone: 'Anyone with the link can open it',
     visitors: 'Your visitors\u2019 address',
@@ -348,7 +348,7 @@ const TOUR = [
         caption: 'Expand Working to see Fen check the project and start the web service.',
     },
     {
-        id: 'infrastructure', duration: 10, cue: 22, title: 'See what runs behind the page',
+        id: 'infrastructure', duration: 9, cue: 22, title: 'See what runs behind the page',
         caption: 'Fen starts a real web service and saves the code in private Git. Choose Fen → Services to see the Draft pool beside Fen’s computer. Each Draft runs in its own sandbox with a Git branch and a dev server. Several can run in parallel and share a development database.',
     },
     {
@@ -361,28 +361,31 @@ const TOUR = [
         caption: 'Fen connects the form to PostgreSQL in the development project. You can inspect the database in Data.',
     },
     {
-        id: 'review', duration: 5, cue: 54.1, title: 'Accept the change for review',
-        caption: 'Accept starts a build. Preview combines the commits on your branch with the latest code on main. Test the pull request while main stays unchanged.',
+        id: 'review', duration: 9, cue: 54.1, title: 'Accept the change for review',
+        guide: { label: 'How a Preview builds', to: '/mate/under-the-hood#accept-traced' },
+        caption: 'The project has its own private Git repository. Fen saved the page and the form as commits on one branch. Accept starts a build. Preview combines the commits on your branch with the latest code on main. Test the pull request while main stays unchanged.',
     },
     {
         id: 'preview', duration: 10, cue: 59.74, title: 'Test before merging',
         caption: 'Book one test spot in the Preview. With Full access, choose Fen → Data, open db and select reservations to see the new row. You or a teammate can review the result.',
     },
     {
-        id: 'merge', duration: 4, cue: 69.65, title: 'Merge the tested code',
-        caption: 'Merge brings the page and the booking form onto main. Your team can build on them. You choose when to release.',
+        id: 'merge', duration: 6, cue: 69.65, title: 'Merge the tested code',
+        guide: { label: 'Connect GitHub', to: '/mate/git#github' },
+        caption: 'Merge brings the page and the booking form onto main. Your team can build on them. You can also connect the repository to keep main in sync with GitHub’s default branch. You choose when to release on Zerops.',
     },
     {
         id: 'publish', duration: 10, cue: 76.54, title: 'Put it live',
         caption: 'Choose Trying it out for this example and confirm. Lightweight Core is free. Zerops still charges for running services. Production gets its own web service and database. Test bookings stay in development.',
     },
     {
-        id: 'visitor', duration: 10, cue: 86.87, title: 'Take the first real booking',
-        caption: 'The public site starts with 12 spots. A visitor books one. The two Zerops projects each have their own PostgreSQL database. Alex’s test booking stays in development. Only the visitor’s booking counts in Production. With permission, Fen can read Production logs.',
+        id: 'visitor', duration: 9, cue: 86.87, title: 'Take the first real booking',
+        caption: 'The public site starts with 12 spots. A visitor books one. The two Zerops projects each have their own PostgreSQL database. The test booking stays in development. Only the visitor’s booking counts in Production. With permission, Fen can read Production logs.',
     },
     {
         id: 'prints', duration: 9, cue: 95.67, title: 'Turn six photos into a shop',
         request: 'Add a shop for these six prints at €20 each. Let people order online and pay at the walk.',
+        guide: { label: 'Attach files', to: '/mate/working-with-your-mate#attachments' },
         caption: 'Drop six photos into the conversation and send your request. Fen starts a second change while visitors can still book a spot.',
     },
     {
@@ -390,29 +393,55 @@ const TOUR = [
         caption: 'Open web, choose a print, add it to the cart and place a test order. When you see the correct price and pickup details, open the arrow beside Accept. Choose Accept and merge so #2 joins main automatically once all checks and merge requirements pass.',
     },
     {
-        id: 'projects', duration: 8, cue: 116.75, title: 'Find the team’s project',
-        caption: 'Find Night Walk in Overview. You work with Fen and Dana works with Rook. Each Mate has its own development project. Both contribute to the same app through private Git.',
+        id: 'projects', duration: 7, cue: 116.75, title: 'Find the team’s project',
+        caption: 'The walk now has two organizers. Find Night Walk in Overview. You work with Fen and Dana works with Rook. Each Mate has its own development project. Both contribute to the same app through private Git.',
     },
     {
         id: 'task', duration: 7, cue: 121.92, title: 'Post a task for the team',
         request: 'Move the meeting point to West gate. Show the route on a map.',
-        caption: 'In Task Board, select New task. Choose Put on board to leave the request in Backlog until someone takes it.',
+        guide: { label: 'Choose who takes a task', to: '/mate/automated-mates#assign' },
+        caption: 'In Task Board, select New task. Choose Put on board. Here the task waits in Backlog for a teammate. An automated Mate could pick it up instead.',
     },
     {
         id: 'board', duration: 7, cue: 128.2, title: 'See who took the task',
         caption: 'Dana takes the task with Rook and accepts the map for review. Two changes are now in review. The shop can merge automatically. The map needs your review.',
     },
     {
-        id: 'review-team', duration: 11, cue: 133.7, title: 'Check a teammate’s change',
-        caption: 'The checks pass and Mate merges the shop. Open #3 and try Show meeting point in its Preview. The pin matches West gate. You have permission to merge, so choose Merge. Both changes are on main. Visitors still see the previous release.',
+        id: 'review-team', duration: 9, cue: 133.7, title: 'Check a teammate’s change',
+        caption: 'When the checks pass, Mate merges the shop. Open #3 and try Show meeting point in its Preview. The pin matches West gate. You have permission to merge, so choose Merge.',
+    },
+    {
+        id: 'together', duration: 5, cue: 142.87, title: 'See what’s ready to release',
+        guide: { label: 'Open Main preview', to: '/mate/which-address#main-preview' },
+        caption: 'Both changes have joined main. Check them together in an up-to-date Main preview. Visitors still see the booking page without the map or the shop.',
     },
     {
         id: 'release', duration: 8, cue: 145.5, title: 'Release both changes together',
+        guide: { label: 'Release an update', to: '/mate/release#next' },
         caption: 'Check the shop and the map under “What goes out”. Slide to release v0.1.1. Zerops builds, deploys and checks the update.',
     },
     {
-        id: 'verify', duration: 9, cue: 153.85, title: 'Verify the update',
-        caption: 'The same address now shows the West gate map and all six prints. There are still 11 spots left because the original booking stayed in Production. A visitor orders a Base camp print for €20 and will pay at pickup. Tell anyone who booked earlier about the new meeting point.',
+        id: 'domain', duration: 12, cue: 153.85, title: 'Use your own domain',
+        guide: { label: 'Connect a domain', to: '/mate/running-your-app#domain' },
+        caption: 'The site is already live. In Overview, open the project menu and choose Put it on your domain. Enter a domain you own. Copy the records Mate shows you to your DNS provider, then choose Check now. DNS and HTTPS can take time. Here the new address is walk.example.org.',
+    },
+    {
+        id: 'verify', duration: 9, cue: 165.85, title: 'Verify the update',
+        caption: 'The new address opens the same site, now with the West gate map and all six prints. There are still 11 spots left because the original booking stayed in Production. A visitor orders a Base camp print for €20 and will pay at pickup. Tell anyone who booked earlier about the new meeting point.',
+    },
+    {
+        id: 'parallel', duration: 9, cue: 174, title: 'Try several ideas in parallel',
+        guide: { label: 'Work in parallel', to: '/mate/team#mates' },
+        caption: 'The organizers are adding more walks. Kit, Dana and Jo each work with a Mate on a different change. Each accepted change gets its own Preview when its build passes. A reviewer can try each one while the public site keeps taking bookings.',
+    },
+    {
+        id: 'demo', duration: 7, cue: 183, title: 'Keep a demo ready',
+        guide: { label: 'Set up a Stage', to: '/mate/which-address#need-stage' },
+        caption: 'The organizers need a stable link for a demo. Choose Add a Stage… on the project page. Open Options and name it Demo. Build from main, choose Only manually and use sample data. The Stage runs in a separate Zerops project and incurs its own charges.',
+    },
+    {
+        id: 'recap', duration: 5, cue: 190, title: 'Return to Night Walk',
+        caption: 'Three Mates now contribute to the same repository. The organizers can keep showing Demo while changes are in review. Visitors at walk.example.org still use Production v0.1.1.',
     },
 ];
 

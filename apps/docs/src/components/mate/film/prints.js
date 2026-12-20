@@ -171,17 +171,17 @@ export function createPrintShop({
         c.translate(-270, -250);
         night(c, time, {
           west: 1,
-          reveal: e(154.84, 155.4),
+          reveal: e(166.84, 167.4),
           book: 1,
           count: 11,
           overlay: true,
         });
-        hand(271, 146, 154.8, 130, 79, 0.37);
+        hand(271, 146, 166.8, 130, 79, 0.37);
       });
-      const chosen = time >= 157.04;
-      const cart = time >= 158.06;
-      const placed = e(159.17, 159.72);
-      const enter = e(154.98, 155.57);
+      const chosen = time >= 169.04;
+      const cart = time >= 170.06;
+      const placed = e(171.17, 171.72);
+      const enter = e(166.98, 167.57);
       A(
         603 + 42 * (1 - enter),
         134,
@@ -197,7 +197,7 @@ export function createPrintShop({
               txt('€20 each  ·  Pay at the walk', 33, 84, 17.7, dim, 496);
               basket(499, 56, cart);
               for (let i = 0; i < 6; i++) {
-                const v = e(155.24 + i * 0.09, 155.77 + i * 0.09);
+                const v = e(167.24 + i * 0.09, 167.77 + i * 0.09);
                 A(
                   31 + 170 * (i % 3),
                   119 + 175 * Math.floor(i / 3) + (1 - v) * 17,
@@ -237,9 +237,9 @@ export function createPrintShop({
                 chosen ? navy : ivory,
                 650
               );
-              hand(106, 195, 157, 201, 97, 0.27);
-              hand(280, 500, 158.02, -140, -198, 0.28);
-              hand(280, 500, 159.13, 33, -7, 0.22);
+              hand(106, 195, 169, 201, 97, 0.27);
+              hand(280, 500, 170.02, -140, -198, 0.28);
+              hand(280, 500, 171.13, 33, -7, 0.22);
             },
             1 - placed
           );

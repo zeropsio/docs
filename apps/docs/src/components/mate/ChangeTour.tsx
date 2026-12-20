@@ -1,4 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import tokens from './tokens.module.css';
+import Link from '@docusaurus/Link';
+import { Face, Icon } from './parts';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import {
   ArrowsPointingOut,
@@ -132,13 +135,13 @@ function useFilm(
       return;
     }
     origin.current = performance.now() - position.current * 1000;
-    let lastFrame = Math.floor(position.current * 30);
+    let lastFrame = Math.floor(position.current * 60);
     let sampled = 0;
     let request: number;
     function tick(timestamp: number) {
       const elapsed = Math.max(0, (timestamp - origin.current) / 1000);
       const time = Math.min(duration, elapsed);
-      const frame = Math.floor(time * 30);
+      const frame = Math.floor(time * 60);
       if (frame !== lastFrame) {
         position.current = time;
         draw.current?.(time);
@@ -183,6 +186,69 @@ function useFilm(
   return { phase, playing, now, position, seek, play, pause };
 }
 
+function Guides() {
+  return (
+    <nav className={s.guides} aria-label="Continue with a Mate guide">
+      <div className={s.breadcrumb}>
+        <span>
+          <Icon name="folder" /> Night Walk <Icon name="right" />
+        </span>
+        Mate guides
+      </div>
+      <strong>What would you like to try?</strong>
+      {[
+        [
+          'fen',
+          'Build your first app',
+          'Start with the booking page you just saw.',
+          '/mate/first-project',
+        ],
+        [
+          'folder',
+          'Bring your own code',
+          'Run a copy from Git or work on an existing project.',
+          '/mate/existing-project',
+        ],
+        [
+          'team',
+          'Review a teammate’s work',
+          'Try their Preview and decide what to merge.',
+          '/mate/review-changes#teammate',
+        ],
+        [
+          'globe',
+          'Set up a demo',
+          'Give the team a Stage with its own address.',
+          '/mate/which-address#need-stage',
+        ],
+        [
+          'board',
+          'Automate a task',
+          'Have a Mate test the live site every Monday.',
+          '/mate/automated-mates#schedule',
+        ],
+      ].map(([icon, title, line, to]) => (
+        <Link key={to} to={to}>
+          <span className={s.guideIcon}>
+            {icon === 'fen' ? (
+              <Face size={29} />
+            ) : icon === 'team' ? (
+              <Face shape="square" tint="blue" size={28} />
+            ) : (
+              <Icon name={icon} size={22} />
+            )}
+          </span>
+          <span>
+            {title}
+            <small>{line}</small>
+          </span>
+          <Icon name="arrow" size={18} />
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
 export default function ChangeTour() {
   const printsUrl = useBaseUrl('/img/mate/prints.webp');
   const poster = useBaseUrl('/img/mate/workspace.webp');
@@ -195,7 +261,7 @@ export default function ChangeTour() {
     printsUrl
   );
   const showPoster = phase === 'poster';
-  const ended = now >= duration;
+  const ended = now >= duration && !playing && phase === 'ready';
 
   // The text equivalent sits outside the fullscreen surface.
   useEffect(() => {
@@ -265,7 +331,12 @@ export default function ChangeTour() {
   }
 
   function keyboard(e: React.KeyboardEvent) {
-    if (e.altKey || e.ctrlKey || e.metaKey) {
+    if (
+      e.altKey ||
+      e.ctrlKey ||
+      e.metaKey ||
+      (e.target instanceof HTMLAnchorElement && e.key !== 'Escape')
+    ) {
       return;
     }
     switch (e.key) {
@@ -299,7 +370,7 @@ export default function ChangeTour() {
     large || expanded ? 'Exit full screen' : 'Full screen';
   return (
     <section
-      className={s.tour}
+      className={[s.tour, tokens.kit].join(' ')}
       aria-label="Build and release Night Walk in Zerops Mate"
     >
       <div
@@ -330,16 +401,25 @@ export default function ChangeTour() {
           <>
             <button
               type="button"
-              className={s.screenAction}
+              className={ended ? s.replay : s.screenAction}
               aria-label={action + ' animation'}
               onClick={toggle}
             >
               {showPoster && (
-                <span>
+                <span className={s.launch} aria-hidden="true">
+                  <Face size={30} />
                   <PlaySolid viewBox="0 0 20 20" />
+                  Play tour <time>{clock(duration)}</time>
                 </span>
               )}
+              {ended && (
+                <>
+                  <ReplaySolid viewBox="0 0 20 20" />
+                  Replay
+                </>
+              )}
             </button>
+            {ended && <Guides />}
             {phase === 'loading' && (
               <span role="status" className={s.waiting}>
                 Loading…
@@ -401,7 +481,8 @@ export default function ChangeTour() {
         <p>
           Build Night Walk with Fen, then join Dana and Rook for a second
           release. This animation simplifies the screens and shortens the wait
-          for builds and deployments.
+          for builds, deployments and DNS updates. The diagrams marked Behind
+          the scenes explain what happens outside the interface.
         </p>
         <ol>
           {chapters.map((ch) => (
@@ -416,6 +497,12 @@ export default function ChangeTour() {
               </button>{' '}
               <strong>{ch.title}.</strong>
               {ch.request && ' “' + ch.request + '”'} {ch.caption}
+              {ch.guide && (
+                <>
+                  {' '}
+                  <Link to={ch.guide.to}>{ch.guide.label}</Link>
+                </>
+              )}
             </li>
           ))}
         </ol>
