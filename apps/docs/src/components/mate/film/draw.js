@@ -1,6 +1,7 @@
 // Playback, replay and seeking draw the same frame at the same time.
 // All measurements are in a 1200 by 720 workspace, independent of pixel density.
 import icons from './icons.json';
+import { portrait } from './portrait';
 import { PUT_LIVE, TOUR } from '../fixture.cjs';
 import { createPrintShop } from './prints';
 import { createTeam } from './team';
@@ -22,6 +23,29 @@ function sceneTime(seconds) {
 }
 
 export function createFilm(surface, prints) {
+  const full = workspace(surface, prints, false);
+  let vertical;
+  return (seconds) => {
+    if (surface.width >= surface.height) {
+      full(seconds);
+      return;
+    }
+    // Render to the same drawing coordinates for both edits. Reuse the backing
+    // surface across frames, including a return from landscape fullscreen.
+    if (!vertical) {
+      const frame = document.createElement('canvas');
+      frame.width = 1800;
+      frame.height = 1080;
+      const paint = workspace(frame, prints, true);
+      vertical = (time) => {
+        paint(time);
+        portrait(surface, frame, sceneTime(time));
+      };
+    }
+    vertical(seconds);
+  };
+}
+function workspace(surface, prints, compact) {
   const c = surface.getContext('2d', { alpha: false });
   let t = 0;
   const fg = '#19191c';
@@ -751,7 +775,7 @@ export function createFilm(surface, prints) {
           ['Connecting the form to the database', 'code'],
         ]
       : [
-          ['Checking the project', 'git'],
+          ['Checking the project and creating a Git branch', 'git'],
           ['Starting the web service', 'terminal'],
           ['Building and testing the page', 'code'],
         ];
@@ -943,6 +967,93 @@ export function createFilm(surface, prints) {
     hand(226, 32, 44.47, -68, 112, 0.25);
     hand(84, 32, 48.34, 135, 81, 0.26);
   }
+  // A cutaway into the repository. The branch joins main only on Merge.
+  function repository(x, w) {
+    const appear = e(54.12, 54.57);
+    A(
+      x,
+      83 + 9 * (1 - appear),
+      1,
+      () => {
+        const start = 107;
+        const end = w - 84;
+        const page = start + (end - start) * 0.35;
+        const form = start + (end - start) * 0.77;
+        const merge = e(69.95, 71.19);
+        const built = t >= 59.73;
+        const dark = '#42516a';
+        const track = '#c9d3df';
+        const branch = review;
+        const lane = 142;
+        const top = 88;
+        const head = w - 36;
+        rect(0, 0, w, 220, 15, '#edf1f6');
+        icon('lock', 29, 27, 18, dark);
+        txt('Private Git', 47, 27, 19, ink, 641);
+        txt('Night Walk   /   2 commits', w - 22, 27, 16, sub, 550, 'right');
+        icon('git', 29, top, 19, branch);
+        txt('#1', 49, top, 17, branch, 662);
+        txt('main', 22, lane, 18, dark, 650);
+        seg(start - 27, lane, head, lane, track, 4);
+        const fork = `M${start} ${lane} C${start + 45} ${lane} ${start + 21} ${top} ${start + 68} ${top} H${form}`;
+        clip(start - 3, 45, (form - start + 12) * e(54.5, 56.9), 112, 0, () => {
+          path(fork, null, branch, 4);
+        });
+        dot(start, lane, 8, white, dark, 4);
+        [
+          [page, 'Page', 55.35],
+          [form, 'Bookings', 56.4],
+        ].forEach(([pos, title, at]) => {
+          const k = e(at, at + 0.39);
+          fade(k, () => {
+            dot(pos, top, 9 * k, white, branch, 4);
+            mid(title, pos, 62 + 4 * (1 - k), 17, ink, 603);
+          });
+        });
+        if (merge > 0) {
+          clip(form - 2, top - 5, (end - form + 10) * merge, 72, 0, () => {
+            path(
+              `M${form} ${top} C${end - 40} ${top} ${end - 57} ${lane} ${end} ${lane}`,
+              null,
+              green,
+              4
+            );
+          });
+          fade(e(70.83, 71.3), () => {
+            seg(start + 10, lane, head, lane, green, 4);
+            dot(end, lane, 12, green, white, 2);
+            icon('check', end, lane, 14, white, 2.4);
+          });
+        }
+        seg(21, 167, w - 21, 167, '#d7dee7', 1.3);
+        if (merge === 1) {
+          check(31, 193, 12);
+        } else if (!built) {
+          icon('git', 31, 193, 20, review);
+        } else {
+          icon('pr', 31, 193, 20, review);
+        }
+        fit(
+          !built
+            ? 'Preview combines #1 and main without merging.'
+            : t < 65.4
+              ? 'Test the pull request. Main is unchanged.'
+              : t < 69.65
+                ? 'Check the saved booking before merging.'
+                : merge < 1
+                  ? 'Merging #1 into main…'
+                  : 'Your team has the code. Release it when you’re ready.',
+          53,
+          193,
+          w - 70,
+          17.4,
+          ink,
+          553
+        );
+      },
+      appear
+    );
+  }
   function talk(right) {
     const w = Math.min(711, right - 222 - 44);
     const x = (right + 222 - w) / 2;
@@ -994,7 +1105,7 @@ export function createFilm(surface, prints) {
       );
       if (t > 21.3 && t < 23) {
         if (t < 22.13) {
-          hand(465, 34, 22, 25, 84, 0.19);
+          hand(compact ? 577 : 465, 34, 22, 25, 84, 0.19);
         }
       }
       return;
@@ -1012,49 +1123,32 @@ export function createFilm(surface, prints) {
       composer(x, 557, w, [], 0, 0, false, true);
       return;
     }
-    const msgs =
-      n === 0
-        ? updated
-          ? [
-              'I added the booking form and connected PostgreSQL.',
-              'Try the Draft. Accept it to build a Preview for review.',
-            ]
-          : [
-              'I built a Draft and checked the button in my browser.',
-              'Open web below to try it beside our chat.',
-            ]
-        : n === 1
-          ? busy
-            ? [
-                'Accept opened a pull request in private Git.',
-                'I’m building #1 with the latest code from main.',
-              ]
-            : t < 67.71
-              ? [
-                  'Try a test booking before you merge.',
-                  'Open Data to check the saved record.',
-                ]
-              : [
-                  'The test booking is in the development database.',
-                  'Merge to add this change to main.',
-                ]
-          : [
-              'Your change is on main. Your team can build on it now.',
-              'The site is ready to publish.',
-            ];
-    const top = 89;
-    const req = updated ? edit : request;
-    const promptW = updated ? 365 : Math.min(w - 8, 489);
-    bubble(x + w - promptW, top, promptW, req);
-    reply(
-      x,
-      186,
-      w,
-      msgs,
-      updated
-        ? 'worked for 1m 28s · 3 commands'
-        : 'worked for 52s · 1 page checked'
-    );
+    if (n === 0) {
+      const msgs = updated
+        ? [
+            'I added the booking form and connected PostgreSQL.',
+            'Try the Draft. Accept it to build a Preview for review.',
+          ]
+        : [
+            'I saved the page in private Git and tested the button.',
+            'Open web below to try it beside our chat.',
+          ];
+      const top = 89;
+      const req = updated ? edit : request;
+      const promptW = updated ? 365 : Math.min(w - 8, 489);
+      bubble(x + w - promptW, top, promptW, req);
+      reply(
+        x,
+        186,
+        w,
+        msgs,
+        updated
+          ? 'worked for 1m 28s · 3 commands'
+          : 'worked for 52s · 1 page checked'
+      );
+    } else {
+      repository(x, w);
+    }
     const topCard = 330 - 13 * open;
     workCard(x, topCard, w, n, false, updated, busy);
     const compY = 557 - 25 * open;
@@ -1113,7 +1207,14 @@ export function createFilm(surface, prints) {
           if (loading) {
             spin(209, 343, 15, review);
             mid('Building the Preview', 209, 405, 21, ink, 631);
-            mid('Test the result here before merging.', 209, 445, 17, sr, 501);
+            mid(
+              'You can try the result here in your browser.',
+              209,
+              445,
+              17,
+              sr,
+              501
+            );
           } else {
             const params = reviewing
               ? booking(65.07, 'alex@example.com')
@@ -1200,7 +1301,7 @@ export function createFilm(surface, prints) {
               rect(0, 0, 374, 52, 7, '#e5f6ec');
               txt('1', 15, 26, 17.6);
               txt('alex@example.com', 74, 26, 18, fg, 532);
-              txt('1 row', 0, 91, 16, sr);
+              txt('Rows 1–1', 0, 91, 16, sr);
             });
           });
         },
@@ -1209,62 +1310,135 @@ export function createFilm(surface, prints) {
     });
   }
   // Opening the deployed service leaves the Mate workspace for a browser tab.
-  function publicTab(second) {
-    const at = second ? 153.87 : 86.88;
-    const p = t >= at ? 1 : 0;
-    A(
-      0,
-      21 * (1 - p),
-      1,
-      () => {
-        rect(0, 0, W, H, 0, '#e9ebef');
-        ['#ed8879', '#f4bd5f', '#86c891'].forEach((v, i) =>
-          dot(22 + 21 * i, 23, 6, v)
+  function projectData(edge, booked) {
+    // Match the row seen in Fen → Data. Only the public site writes to Production.
+    A(edge, 0, 1, () => {
+      rect(0, 0, 588, H, 0, paper);
+      seg(0, 0, 0, H, rule);
+      zerops(49, 60, 30);
+      txt('Two Zerops projects', 86, 60, 31, ink, 660);
+      txt(
+        'A release deploys code. Test data stays in development.',
+        35,
+        110,
+        19,
+        sub,
+        490,
+        'left',
+        520
+      );
+      [false, true].forEach((live) => {
+        const color = live ? sea : review;
+        const row = live ? booked : 1;
+        const show = e(live ? 87.64 : 87.18, live ? 88 : 87.53);
+        A(
+          34,
+          (live ? 424 : 162) + 12 * (1 - show),
+          1,
+          () => {
+            ui(0, 0, 520, 242, white, 16);
+            if (live) {
+              icon('web', 41, 42, 27, color);
+            } else {
+              fen(41, 42, 33);
+            }
+            txt(live ? 'Production' : 'Development', 73, 41, 23, ink, 646);
+            txt(live ? 'v0.1.0' : 'Fen', 492, 41, 19, color, 592, 'right');
+            seg(24, 78, 496, 78, hair, 1.3);
+            icon('db', 40, 115, 22, sub);
+            txt('PostgreSQL', 65, 115, 19, ink, 599);
+            txt('/   reservations', 193, 115, 18, sub);
+            rect(
+              23,
+              151,
+              474,
+              64,
+              10,
+              live ? (row ? '#e1f6ed' : soft) : '#f2edfc'
+            );
+            if (!row) {
+              txt('No bookings yet', 45, 183, 20, sub, 489);
+            } else {
+              A(
+                44,
+                183 + 8 * (1 - row),
+                1,
+                () => {
+                  txt(
+                    live ? 'visitor@example.com' : 'alex@example.com',
+                    0,
+                    0,
+                    20,
+                    ink,
+                    553
+                  );
+                  txt(
+                    live ? 'Visitor booking' : 'Test booking',
+                    432,
+                    0,
+                    18,
+                    color,
+                    615,
+                    'right'
+                  );
+                },
+                row
+              );
+            }
+          },
+          show
         );
-        fen(108, 24, 19);
-        txt('Night Walk · Mate', 126, 24, 15, sub, 514);
-        rect(298, 6, 226, 52, 12, white);
-        icon('web', 319, 26, 17, sub);
-        txt('Night Walk', 339, 26, 16, ink, 581);
-        icon('close', 501, 25, 14, sr);
-        icon('plus', 549, 24, 17, sr);
-        rect(0, 45, W, 55, 0, white);
-        icon('back', 30, 73, 19, sub);
-        icon('reload', 76, 73, 19, sr);
-        rect(110, 55, 1055, 36, 19, '#f1f3f5');
-        icon('lock', 133, 73, 16, sr);
-        txt(address, 154, 73, 16, ink, 570);
-        if (second) {
-          storefront(t);
-          return;
-        }
-        const scene = booking(90.51, 'visitor@example.com');
-        // Fill the whole tab with the night sky and keep the form in a focused central column.
-        rect(0, 100, W, 620, 0, '#070d2a');
-        clip(0, 100, W, 620, 0, () => {
-          A(0, 100, 1200 / 540, () =>
-            night(c, t, { landscape: true, book: 1 })
-          );
-          rect(
-            0,
-            100,
-            W,
-            620,
-            0,
-            grad(0, 100, 0, 720, '#070d2a16', '#070d2a20', '#070d2ad9')
-          );
-
-          A(600, 415, 1.08, () => {
-            c.translate(-270, -250);
-            night(c, t, { ...scene, overlay: true });
-            hand(97, 440, 88.18, -10, -81);
-            hand(402, 439, 90.5, -129, 5);
-          });
-        });
-        hand(159, 23, 92.57, 87, 122, 0.35);
-      },
-      p
+      });
+    });
+  }
+  function publicTab(second) {
+    rect(0, 0, W, H, 0, '#e9ebef');
+    ['#ed8879', '#f4bd5f', '#86c891'].forEach((v, i) =>
+      dot(22 + 21 * i, 23, 6, v)
     );
+    fen(108, 24, 19);
+    txt('Night Walk · Mate', 126, 24, 15, sub, 514);
+    rect(298, 6, 226, 52, 12, white);
+    icon('web', 319, 26, 17, sub);
+    txt('Night Walk', 339, 26, 16, ink, 581);
+    icon('close', 501, 25, 14, sr);
+    icon('plus', 549, 24, 17, sr);
+    rect(0, 45, W, 55, 0, white);
+    icon('back', 30, 73, 19, sub);
+    icon('reload', 76, 73, 19, sr);
+    const pane = second ? W : W - 588 * (compact ? 1 : e(86.97, 87.75));
+    rect(110, 55, pane - 145, 36, 19, '#f1f3f5');
+    icon('lock', 133, 73, 16, sr);
+    txt(address, 154, 73, 16, ink, 570);
+    if (second) {
+      storefront(t);
+      return;
+    }
+    const scene = booking(90.81, 'visitor@example.com');
+    // Fill the whole tab with the night sky and keep the form in a focused central column.
+    rect(0, 100, W, 620, 0, '#070d2a');
+    clip(0, 100, W, 620, 0, () => {
+      A(0, 100, Math.max(pane / 540, 1.24), () =>
+        night(c, t, { landscape: true, book: 1 })
+      );
+      rect(
+        0,
+        100,
+        W,
+        620,
+        0,
+        grad(0, 100, 0, 720, '#070d2a16', '#070d2a20', '#070d2ad9')
+      );
+
+      A(pane / 2, 415, 1.08, () => {
+        c.translate(-270, -250);
+        night(c, t, { ...scene, overlay: true });
+        hand(97, 440, 88.48, -10, -81);
+        hand(402, 439, 90.8, -129, 5);
+      });
+    });
+    projectData(pane, scene.confirmed);
+    hand(159, 23, 93.97, 87, 122, 0.35);
   }
 
   // The first release puts the plan above the steps. Updates use the same
@@ -1486,8 +1660,8 @@ export function createFilm(surface, prints) {
         mid('Change version number', 257, 437, 16.5, quiet, 550);
         const u = 1 - e(147.13, 147.95);
         drag(
-          knob + 8 + 138 * u,
-          386 + 126 * u - 12 * sin(u * PI),
+          knob + 8 - 86 * u,
+          386 + 64 * u - 12 * sin(u * PI),
           e(147.05, 147.4)
         );
       });
@@ -1612,7 +1786,8 @@ export function createFilm(surface, prints) {
               );
             });
             if (state > 0.86) {
-              dot(345, 34, 6, '#64b77b');
+              dot(275, 34, 5, '#64b77b');
+              txt('Running', 288, 34, 15, green, 566);
             }
           },
           state
@@ -1623,7 +1798,7 @@ export function createFilm(surface, prints) {
           16,
           525,
           385,
-          ['Fen connected the booking form', 'to this PostgreSQL service.'],
+          ['PostgreSQL is running in Fen’s', 'development project.'],
           pulse(45.75, 47.83, 0.29)
         );
       } else {
@@ -1632,11 +1807,7 @@ export function createFilm(surface, prints) {
           16,
           294 + 116 * k,
           385,
-          [
-            'Fen runs on your cloud computer.',
-            'Your organization pays for the',
-            'resources it uses on Zerops.',
-          ],
+          ['Fen runs on a cloud computer', 'in your Zerops organization.'],
           pulse(23.1, 26.76, 0.23)
         );
         fade(pulse(26.76, 32.8, 0.3), () => {
@@ -1646,9 +1817,9 @@ export function createFilm(surface, prints) {
             412,
             385,
             [
-              'Drafts run side by side. Each sandbox',
-              'has its own Git branch and dev server.',
-              'They can share a test database.',
+              'Each Draft has its own sandbox,',
+              'Git branch and dev server. Drafts',
+              'can run side by side.',
             ],
             1
           );
@@ -1683,8 +1854,17 @@ export function createFilm(surface, prints) {
     c.scale(surface.width / W, surface.height / H);
     c.lineJoin = 'round';
     c.lineCap = 'round';
-    const right = contentRight();
+    const right = compact
+      ? t < 22.93 || t >= 69.65
+        ? W
+        : W - 418
+      : contentRight();
     rect(0, 0, W, H, 0, paper);
+    if ((t >= 86.88 && t < 94.06) || t >= 153.87) {
+      publicTab(t >= 153.87);
+      c.restore();
+      return;
+    }
     // When the detail needs room, move the whole sidebar out of view.
     // Keep the project, Mate menu and panel tabs on screen for every click.
     const edit = pulse(0.15, 6.99, 1.04);
@@ -1692,10 +1872,14 @@ export function createFilm(surface, prints) {
       ? 0
       : pulse(14.03, 18.55, 0.65) +
         pulse(20.13, 30.67, 0.86) +
-        pulse(60.29, 69.64, 0.56) +
-        pulse(121.99, 136.49, 0.65);
-    const s = 1 + (W / (W - 222) - 1) * (focus + edit);
-    A(-W * (s - 1), -edit * 54, s, () => {
+        pulse(54.13, 69.64, 0.56) +
+        pulse(117.06, 136.49, 0.65);
+    const s = compact ? 1 : 1 + (W / (W - 222) - 1) * (focus + edit);
+    A(-W * (s - 1), compact ? 0 : -edit * 54, s, () => {
+      // Frame the entire sign-in view, including the project bar, as one surface.
+      const zoom = compact ? 0 : 0.46 * pulse(10.82, 13.37, 0.41);
+      c.translate(-711 * zoom, -384 * zoom);
+      c.scale(1 + zoom, 1 + zoom);
       left();
       if (t < 13.9) {
         onboarding();
@@ -1716,7 +1900,7 @@ export function createFilm(surface, prints) {
             side(right);
           }
           if (t >= 22 && t < 22.93) {
-            navMenu(22);
+            A(compact ? 110 : 0, compact ? 42 : 0, 1, () => navMenu(22));
           }
           if (t >= 65.75 && t < 66.69) {
             navMenu(65.75, true);
@@ -1726,12 +1910,12 @@ export function createFilm(surface, prints) {
     });
     const second = t >= 95;
     const modal = second ? e(145.5, 145.89) : pulse(76.5, 87.65, 0.38);
-    if (modal) {
+    if (modal && (!compact || t >= (second ? 145.68 : 76.73))) {
       rect(0, 0, W, H, 0, 'rgba(239,242,245,' + 0.82 * modal + ')');
       A(
         600,
-        360 + (1 - modal) * 39,
-        0.95 + 0.05 * modal,
+        compact ? 360 : 360 + (1 - modal) * 39,
+        compact ? 1 : 0.95 + 0.05 * modal,
         () => {
           c.translate(-600, -360);
           ship(second);
@@ -1759,12 +1943,14 @@ export function createFilm(surface, prints) {
                   'All 12 spots are available.',
                 ];
           A(
-            867 + 9 * (1 - shown),
-            second ? 214 : choosing ? 233 : 357,
+            compact ? 882 : 867 + 9 * (1 - shown),
+            compact ? 122 : second ? 214 : choosing ? 233 : 357,
             1,
             () => {
               rect(0, 0, 312, 104, 11, '#18191deb');
-              path('M1 34l-10 9 10 9Z', '#18191deb');
+              if (!compact) {
+                path('M1 34l-10 9 10 9Z', '#18191deb');
+              }
               lineList(note, 18, 27, 276, 17.8, 24, white, 511);
             },
             shown
@@ -1773,11 +1959,6 @@ export function createFilm(surface, prints) {
         },
         modal
       );
-    }
-    if ((t >= 86.7 && t < 93.02) || t >= 153.67) {
-      if (second || t < 92.66) {
-        publicTab(second);
-      }
     }
     c.restore();
   }
@@ -1835,8 +2016,8 @@ export function createFilm(surface, prints) {
       138 - 64 * message,
       w,
       [
-        'Night Walk is live. Test bookings stayed in development.',
-        'With permission, I can check Production logs for errors.',
+        'Night Walk is live. With permission, I can read',
+        'Production logs to help diagnose problems.',
       ],
       'checked the release'
     );
@@ -2020,6 +2201,7 @@ export function createFilm(surface, prints) {
     mid,
     typed,
     hand,
+    drag,
     check,
     spin,
     tip,
@@ -2035,7 +2217,11 @@ export function createFilm(surface, prints) {
     green,
   });
   function nextAct() {
-    const right = 1200 - 418 * e(107.02, 107.59);
+    const right = compact
+      ? t >= 107.32
+        ? W - 418
+        : W
+      : W - 418 * e(107.02, 107.59);
     if (t < 116.73) {
       topbar(right);
       if (t < 102.02) {

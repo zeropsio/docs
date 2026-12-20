@@ -21,16 +21,18 @@ const clock = (v: number) =>
 type Phase = 'poster' | 'loading' | 'ready' | 'failed';
 type Draw = (seconds: number) => void;
 
-// Keep a 5:3 drawing surface in fullscreen, even on a portrait screen.
+// The narrow edit uses the whole width for the active pane. Rotating a
+// phone or entering fullscreen can switch edits without restarting playback.
 function sizeCanvas(surface: HTMLCanvasElement) {
   const { width, height } = surface.getBoundingClientRect();
-  const scale = Math.min(
-    432,
-    Math.min(width / 5, height / 3) * window.devicePixelRatio
+  const narrow = width < 560 && height > width;
+  const ratio = narrow ? 6 / 7 : 5 / 3;
+  const pixels = Math.min(
+    narrow ? 1260 : 2160,
+    Math.min(width, height * ratio) * window.devicePixelRatio
   );
-  // Round each edge separately so a 358 px canvas doesn't downsample 360 px text.
-  const w = Math.max(1, Math.round(5 * scale));
-  const h = Math.max(1, Math.round(3 * scale));
+  const w = Math.max(1, Math.round(pixels));
+  const h = Math.max(1, Math.round(pixels / ratio));
   if (surface.width === w && surface.height === h) {
     return false;
   }

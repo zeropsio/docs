@@ -361,24 +361,24 @@ const TOUR = [
         caption: 'Fen connects the form to PostgreSQL in the development project. You can inspect the database in Data.',
     },
     {
-        id: 'review', duration: 4, cue: 54.1, title: 'Accept the change for review',
-        caption: 'Accept starts a build. Mate combines your commit with the shared code on main so you can test the pull request in a Preview.',
+        id: 'review', duration: 5, cue: 54.1, title: 'Accept the change for review',
+        caption: 'Accept starts a build. Preview combines the commits on your branch with the latest code on main. Test the pull request while main stays unchanged.',
     },
     {
-        id: 'preview', duration: 9, cue: 59.74, title: 'Test before merging',
+        id: 'preview', duration: 10, cue: 59.74, title: 'Test before merging',
         caption: 'Book one test spot in the Preview. With Full access, choose Fen → Data, open db and select reservations to see the new row. You or a teammate can review the result.',
     },
     {
-        id: 'merge', duration: 3, cue: 69.65, title: 'Merge the tested code',
-        caption: 'Merge adds the change to main. You can keep working or publish this version now.',
+        id: 'merge', duration: 4, cue: 69.65, title: 'Merge the tested code',
+        caption: 'Merge brings the page and the booking form onto main. Your team can build on them. You choose when to release.',
     },
     {
         id: 'publish', duration: 10, cue: 76.54, title: 'Put it live',
         caption: 'Choose Trying it out for this example and confirm. Lightweight Core is free. Zerops still charges for running services. Production gets its own web service and database. Test bookings stay in development.',
     },
     {
-        id: 'visitor', duration: 7, cue: 86.87, title: 'Take the first real booking',
-        caption: 'The public site starts with 12 spots. A visitor books one. The development database stays separate. With permission, Fen can read Production logs.',
+        id: 'visitor', duration: 10, cue: 86.87, title: 'Take the first real booking',
+        caption: 'The public site starts with 12 spots. A visitor books one. The two Zerops projects each have their own PostgreSQL database. Alex’s test booking stays in development. Only the visitor’s booking counts in Production. With permission, Fen can read Production logs.',
     },
     {
         id: 'prints', duration: 9, cue: 95.67, title: 'Turn six photos into a shop',
@@ -390,8 +390,8 @@ const TOUR = [
         caption: 'Open web, choose a print, add it to the cart and place a test order. When you see the correct price and pickup details, open the arrow beside Accept. Choose Accept and merge so #2 joins main automatically once all checks and merge requirements pass.',
     },
     {
-        id: 'projects', duration: 4, cue: 116.75, title: 'Find the team’s project',
-        caption: 'Open Overview to see your projects. Choose Night Walk. Fen works with you and Rook works with Dana. While the shop builds, you can give the team another task.',
+        id: 'projects', duration: 8, cue: 116.75, title: 'Find the team’s project',
+        caption: 'Find Night Walk in Overview. You work with Fen and Dana works with Rook. Each Mate has its own development project. Both contribute to the same app through private Git.',
     },
     {
         id: 'task', duration: 7, cue: 121.92, title: 'Post a task for the team',
@@ -399,8 +399,8 @@ const TOUR = [
         caption: 'In Task Board, select New task. Choose Put on board to leave the request in Backlog until someone takes it.',
     },
     {
-        id: 'board', duration: 6, cue: 128.2, title: 'See who took the task',
-        caption: 'Dana takes the task with Rook and accepts the map for review. The board now shows two pull requests. The shop can merge automatically. The map needs your review.',
+        id: 'board', duration: 7, cue: 128.2, title: 'See who took the task',
+        caption: 'Dana takes the task with Rook and accepts the map for review. Two changes are now in review. The shop can merge automatically. The map needs your review.',
     },
     {
         id: 'review-team', duration: 11, cue: 133.7, title: 'Check a teammate’s change',
@@ -411,8 +411,8 @@ const TOUR = [
         caption: 'Check the shop and the map under “What goes out”. Slide to release v0.1.1. Zerops builds, deploys and checks the update.',
     },
     {
-        id: 'verify', duration: 7, cue: 153.85, title: 'Verify the update',
-        caption: 'The same address now shows the West gate map and all six prints. Add one to the cart. There are still 11 spots left because the original booking stayed in Production. Tell anyone who booked earlier about the new meeting point.',
+        id: 'verify', duration: 9, cue: 153.85, title: 'Verify the update',
+        caption: 'The same address now shows the West gate map and all six prints. There are still 11 spots left because the original booking stayed in Production. A visitor orders a Base camp print for €20 and will pay at pickup. Tell anyone who booked earlier about the new meeting point.',
     },
 ];
 
@@ -439,7 +439,7 @@ const TWO_ANSWERS = {
 const CHANGE_LIFE = {
     one: [
         [{ phase: 0, title: 'Draft #2', detail: 'Fen adds the West gate map on a separate branch in private Git. Visitors still see East gate on v0.1.0.' }],
-        [{ phase: 1, title: 'Accept → Preview #2', detail: 'Mate opens a pull request and builds #2 with main. Check the pin on the map.' }],
+        [{ phase: 1, title: 'Accept → Preview #2', detail: 'Mate builds #2 with main. Test the pull request in Preview and check the pin on the map.' }],
         [{ phase: 2, title: 'Merge → main', detail: 'The main preview now shows West gate. Visitors still see East gate.' }],
         [{ phase: 3, title: 'Release v0.1.1 → Production', detail: 'Visitors now see the West gate map at the same address.' }],
     ],

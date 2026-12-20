@@ -170,67 +170,97 @@ export function createPrintShop({
       A(309, 399, 1.04, () => {
         c.translate(-270, -250);
         night(c, time, {
-          west: e(154.17, 154.84),
+          west: 1,
+          reveal: e(154.84, 155.4),
           book: 1,
           count: 11,
           overlay: true,
         });
+        hand(271, 146, 154.8, 130, 79, 0.37);
       });
-      const chosen = time > 158.07;
-      const cart = time >= 159.9;
-      const enter = e(155.43, 156.08);
+      const chosen = time >= 157.04;
+      const cart = time >= 158.06;
+      const placed = e(159.17, 159.72);
+      const enter = e(154.98, 155.57);
       A(
         603 + 42 * (1 - enter),
         134,
         1,
         () => {
           rect(0, 0, 555, 540, 23, '#080e28ed', '#ffffff39', 1.3);
-          txt('Photo prints', 32, 49, 32, ivory, 614);
-          txt('€20 each  ·  Pay at the walk', 33, 84, 17.7, dim, 496);
-          basket(499, 56, cart);
-          for (let i = 0; i < 6; i++) {
-            const v = e(155.63 + i * 0.09, 156.18 + i * 0.09);
-            A(
-              31 + 170 * (i % 3),
-              119 + 175 * Math.floor(i / 3) + (1 - v) * 17,
-              1,
-              () => {
-                tile(i, 0, 0, 151, chosen && i === 0);
-                mid(
-                  titles[i],
-                  76,
-                  165,
-                  14.8,
-                  chosen && i === 0 ? cream : ivory,
-                  530
+          A(
+            0,
+            -12 * placed,
+            1,
+            () => {
+              txt('Photo prints', 32, 49, 32, ivory, 614);
+              txt('€20 each  ·  Pay at the walk', 33, 84, 17.7, dim, 496);
+              basket(499, 56, cart);
+              for (let i = 0; i < 6; i++) {
+                const v = e(155.24 + i * 0.09, 155.77 + i * 0.09);
+                A(
+                  31 + 170 * (i % 3),
+                  119 + 175 * Math.floor(i / 3) + (1 - v) * 17,
+                  1,
+                  () => {
+                    tile(i, 0, 0, 151, chosen && i === 0);
+                    mid(
+                      titles[i],
+                      76,
+                      165,
+                      14.8,
+                      chosen && i === 0 ? cream : ivory,
+                      530
+                    );
+                  },
+                  v
                 );
-              },
-              v
-            );
-          }
-          rect(
-            31,
-            479,
-            492,
-            41,
-            12,
-            chosen ? cream : '#ffffff12',
-            chosen ? cream : '#ffffff44'
+              }
+              rect(
+                31,
+                479,
+                492,
+                41,
+                12,
+                chosen ? cream : '#ffffff12',
+                chosen ? cream : '#ffffff44'
+              );
+              mid(
+                cart
+                  ? 'Place order   ·   €20'
+                  : chosen
+                    ? 'Add to cart   ·   €20'
+                    : 'Choose a print',
+                277,
+                499,
+                17.3,
+                chosen ? navy : ivory,
+                650
+              );
+              hand(106, 195, 157, 201, 97, 0.27);
+              hand(280, 500, 158.02, -140, -198, 0.28);
+              hand(280, 500, 159.13, 33, -7, 0.22);
+            },
+            1 - placed
           );
-          mid(
-            cart
-              ? 'In your cart   ·   Base camp   ·   €20'
-              : chosen
-                ? 'Add to cart   ·   €20'
-                : 'Choose a print',
-            277,
-            499,
-            17.3,
-            chosen ? navy : ivory,
-            650
+          A(
+            0,
+            20 * (1 - placed),
+            1,
+            () => {
+              dot(271, 87, 33, cream);
+              seg(257, 86, 267, 97, navy, 4);
+              seg(267, 97, 286, 77, navy, 4);
+              mid('Order confirmed', 277, 170, 38, ivory, 653);
+              rect(41, 222, 473, 181, 17, '#ffffff0d', '#ffffff35');
+              tile(0, 67, 248, 129, false);
+              txt('Base camp', 225, 274, 27, ivory, 609);
+              txt('1 print', 225, 315, 20, dim, 492);
+              txt('€20 due at pickup', 225, 355, 23, cream, 578);
+              mid('Pick up your print at West gate', 277, 466, 23, ivory, 548);
+            },
+            placed
           );
-          hand(106, 195, 158.02, 213, 94, 0.48);
-          hand(280, 500, 159.85, -160, -196, 0.49);
         },
         enter
       );
