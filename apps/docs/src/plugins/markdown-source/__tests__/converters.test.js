@@ -698,8 +698,9 @@ test('Mate reviewers, role limits and task recipients have distinct outcomes', (
 test('Mate release demos export the review sheet and rollback controls', () => {
     const first = C.convertMateKitToMarkdown('<PutLiveSheet />');
     assert.match(first, /bills.*either plan/);
-    assert.match(first, /1 web server.*1 PostgreSQL.*Lightweight Core/);
-    assert.match(first, /2 web servers.*3 PostgreSQL.*Serious Core/);
+    assert.match(first, /Trying it out.*Lightweight Core.*test setup/);
+    assert.match(first, /For real customers.*Serious Core.*redundant web service.*high availability.*PostgreSQL/);
+    assert.doesNotMatch(first, /\d+ (?:copies|web servers|PostgreSQL)/);
     assert.match(first, /What goes out.*#1.*Put it live.*Set up Production.*db and web.*12 of 12.*stayed in development/);
     const update = C.convertMateKitToMarkdown('<ReleaseSheet />');
     assert.match(update, /Release v0\.1\.1.*What goes out.*#8.*#9.*Change version number.*slide to release v0\.1\.1/);
