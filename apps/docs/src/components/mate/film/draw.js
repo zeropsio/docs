@@ -27,42 +27,12 @@ function sceneTime(seconds) {
   return 195;
 }
 
-// Start inside the walk itself. Keep the moon and the title in the phone crop.
-const dissolve = 0.53;
-function opening(surface, seconds, duration) {
-  const c = surface.getContext('2d');
-  const w = surface.width;
-  const h = surface.height;
-  const progress = seconds / duration;
-  const scale = Math.max(w / 540, h / 500) * (1.04 - 0.04 * progress);
-  const x = (w - scale * 540) * (w < h ? 0.8 : 0.5);
-  const y = (h - scale * 500) * 0.065;
-  const remaining = duration - seconds;
-  const soften = (t) => {
-    const v = Math.max(0, Math.min(1, t));
-    return v * v * (3 - 2 * v);
-  };
-  c.save();
-  c.globalAlpha = soften(remaining / dissolve);
-  c.translate(x, y);
-  c.scale(scale, scale);
-  night(c, seconds, { landscape: true, book: 1 });
-  // Clear the title before the project form comes into view.
-  c.globalAlpha = soften((remaining - dissolve) / 0.31);
-  c.fillStyle = '#fff9e6';
-  c.font = '590 48px Inter, Arial, sans-serif';
-  c.textAlign = 'center';
-  c.textBaseline = 'middle';
-  c.fillText('Night Walk', (w / 2 - x) / scale, 133 + 4 * (1 - progress));
-  c.restore();
-}
-
 export function createFilm(surface, prints) {
   // Prepare the landscape once during loading, before the Draft opens.
   night(surface.getContext('2d', { alpha: false }), 0, { landscape: true });
   const full = workspace(surface, prints, false);
   let vertical;
-  function draw(seconds) {
+  return (seconds) => {
     if (surface.width >= surface.height) {
       full(seconds);
       return;
@@ -80,14 +50,6 @@ export function createFilm(surface, prints) {
       };
     }
     vertical(seconds);
-  }
-  return (seconds) => {
-    if (seconds < 0 || seconds >= TOUR[0].intro - dissolve) {
-      draw(seconds);
-    }
-    if (seconds >= 0 && seconds < TOUR[0].intro) {
-      opening(surface, seconds, TOUR[0].intro);
-    }
   };
 }
 function workspace(surface, prints, compact) {
@@ -263,11 +225,18 @@ function workspace(surface, prints, compact) {
       n -= l.length;
     });
   }
-  function fen(x, y, size = 45, shape = 'pentagon', tint = accents[0]) {
+  function fen(
+    x,
+    y,
+    size = 45,
+    shape = 'pentagon',
+    tint = accents[0],
+    age = t
+  ) {
     A(x, y, size / 100, () => {
       c.translate(-50, -50);
       path(shapes[shape].d, tint);
-      eyes(size);
+      eyes(size, age);
     });
   }
   function zerops(x, y, w = 30) {
@@ -399,13 +368,13 @@ function workspace(surface, prints, compact) {
   const review = '#6d28d9';
   const soft = '#f6f7f9';
   const hair = '#e4e6ea';
-  function eyes(size) {
+  function eyes(size, age = t) {
     const close = [
       0.88, 3.54, 6.41, 12.3, 14.18, 21.5, 23.98, 27.75, 45.68, 49, 71.3, 92.9,
       118.4, 176.38, 190.28, 192.88, 194.62,
-    ].reduce((r, u) => r + Math.exp(-((t - u) ** 2) / 0.0038), 0);
+    ].reduce((r, u) => r + Math.exp(-((age - u) ** 2) / 0.0038), 0);
     const h = (size >= 39 ? 1 - 0.94 * close : 1) * 24;
-    const look = size > 60 ? 2.45 * sin(t * 1.35) : 0;
+    const look = size > 60 ? 2.45 * sin(age * 1.35) : 0;
     for (const x of [29, 59]) {
       rect(x + look, 47 - h * 0.5, 12, h, 6, '#17130f');
     }
@@ -562,6 +531,66 @@ function workspace(surface, prints, compact) {
       rect(x + w - 34, row - 5, 10, 10, 2, white);
     }
   }
+  // The middle Mate lands on the avatar in the new-project form. Keep
+  // the same point in view in the portrait crop and in the full workspace.
+  function opening(seconds) {
+    const remaining = TOUR[0].intro - seconds;
+    const settle = e(0, 0.82, remaining);
+    const x = compact ? 711 : 711 - 111 * settle;
+    const y = 230 + 22 * settle;
+    fade(e(0, 0.43, remaining), () => rect(0, 0, W, H, 0, paper));
+
+    const center = compact ? 711 : 600;
+    fade(e(0.44, 0.85, remaining), () => {
+      const title = 'Zerops Mate';
+      const size = compact ? 52 : 62;
+      const mark = size * 0.76;
+      const gap = size * 0.34;
+      const start = center - (width(title, size, 637) + mark + gap) / 2;
+      zerops(start + mark / 2, 393, mark);
+      txt(title, start + mark + gap, 393, size, ink, 637);
+      mid(
+        'Build, release and update an app',
+        center,
+        465,
+        compact ? 27 : 32,
+        sub,
+        475
+      );
+    });
+    for (const side of [-1, 1]) {
+      const age = seconds - side * 0.24;
+      const spread =
+        e(0, 0.62, seconds + 0.05 - side * 0.05) * e(0.3, 0.82, remaining);
+      const lift = sin(PI * spread);
+      const right = side > 0;
+      A(
+        x + side * spread * 135,
+        y + 20 - 22 * lift,
+        spread,
+        () =>
+          fen(
+            0,
+            0,
+            94,
+            right ? 'squircle' : 'flower',
+            accents[right ? 3 : 2],
+            age
+          ),
+        spread,
+        side * (0.09 + 0.15 * lift)
+      );
+    }
+    fen(
+      x,
+      y,
+      142 - 12 * settle,
+      'seal',
+      accents[6],
+      Math.min(seconds, 1.65) * settle
+    );
+  }
+
   // Cut from the first sign-in to the same Mate's settings after the owner
   // has also signed in to Codex. Both accounts stay visible together.
   function agentSettings() {
@@ -603,7 +632,7 @@ function workspace(surface, prints, compact) {
     );
   }
 
-  function onboarding() {
+  function onboarding(showAvatar = true) {
     const centre = 711;
     const coming = e(7, 7.53);
     A(
@@ -616,7 +645,9 @@ function workspace(surface, prints, compact) {
         const ty = -116 - 13 * picking;
         const shape = t < 1.83 ? 'seal' : 'pentagon';
         const accent = t < 2.66 ? accents[6] : coral;
-        fen(0, ty, 142 - 10 * picking, shape, accent);
+        if (showAvatar) {
+          fen(0, ty, 142 - 10 * picking, shape, accent);
+        }
         if (picking > 0) {
           for (let i = 0; i < 8; i++) {
             const a = ((i + 1) * 20 * PI) / 180;
@@ -2139,6 +2170,15 @@ function workspace(surface, prints, compact) {
         : W - 418
       : contentRight();
     rect(0, 0, W, H, 0, paper);
+    if (!still && time < TOUR[0].intro) {
+      if (time > TOUR[0].intro - 0.43) {
+        left();
+        onboarding(false);
+      }
+      opening(time);
+      c.restore();
+      return;
+    }
     if (t >= 153.85 && t < 165.85) {
       left();
       team.overview(t);

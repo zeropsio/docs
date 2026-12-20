@@ -534,7 +534,7 @@ export default function ChangeTour() {
   return (
     <section
       className={[s.tour, tokens.kit].join(' ')}
-      aria-label="Build and release Night Walk in Zerops Mate"
+      aria-label="Build, review and release an app with Zerops Mate"
     >
       <div
         ref={player}
@@ -547,7 +547,7 @@ export default function ChangeTour() {
           ref={canvas}
           role="img"
           aria-hidden={ended}
-          aria-label="Night Walk, an animated guide to building an app in Zerops Mate"
+          aria-label="Zerops Mate tour, from the first draft to updating a live app"
           style={
             phase !== 'ready'
               ? { backgroundImage: 'url(' + poster + ')' }
@@ -573,7 +573,7 @@ export default function ChangeTour() {
                 <span className={s.launch} aria-hidden="true">
                   <Face size={30} />
                   <PlaySolid viewBox="0 0 20 20" />
-                  Play tour <time>{clock(duration)}</time>
+                  Play Mate tour <time>{clock(duration)}</time>
                 </span>
               )}
               {ended && (
@@ -650,11 +650,11 @@ export default function ChangeTour() {
       <details className={s.transcript}>
         <summary>Read the walkthrough</summary>
         <p>
-          Build Night Walk with Fen, then join Dana and Rook for a second
-          release. This animation simplifies the screens and shortens the wait
-          for builds, deployments and DNS updates. The close-ups show how a
-          branch becomes a Preview and what changes when you merge. The optional
-          English voiceover uses an AI voice.{' '}
+          Follow a change from Draft through review to Production, then see how
+          a team updates the app while people use it. The example is a booking
+          site for an evening walk. The animation simplifies the screens and
+          shortens the wait for builds, deployments and DNS updates. The English
+          narration uses an AI voice.{' '}
           <Link href={voiceText}>Read the voiceover transcript</Link>.
         </p>
         <ol>
