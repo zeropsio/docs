@@ -1,50 +1,37 @@
 import React from 'react';
-import styles from './kit.module.css';
-import tokens from './tokens.module.css';
-import { Face, Icon } from './parts';
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const { NEW_PROJECT, MATES } = require('./fixture.cjs');
+import { NEW_PROJECT } from './fixture.cjs';
+import { Icon } from './parts';
+import styles from './firstAction.module.css';
 
-/** Fen's face as the form shows it, large, with the pencil that renames it. */
-function FormFace() {
-  const fen = MATES.fen;
-  return (
-    <span className={styles.formFace}>
-      <Face shape={fen.shape} size={40} tint={fen.tint} />
-      <span className={styles.formPencil}>
-        <Icon name="pencil" size={11} />
-      </span>
-    </span>
-  );
-}
-
-/**
- * The New project form as it says what stops it, two ways side by side:
- * someone without the right to create projects sees the reason in the
- * form's place; an organization at Zerops' project limit sees the line under
- * Start a project, which waits. Its text twin is convertNewProjectFormToMarkdown.
- */
+/** Match the exact message to the person or setting that can clear it. */
 export default function NewProjectForm() {
   return (
-    <figure
+    <div
+      data-diagram=""
+      className={styles.blockers}
+      role="group"
       aria-label="The New project form when something stops it"
-      className={`${tokens.kit} ${styles.stage}`}
     >
-      <div className={styles.formPair}>
-        <div className={styles.formPane}>
-          <FormFace />
-          <p className={styles.formClosed}>{NEW_PROJECT.rights}</p>
+      <div className={styles.issue}>
+        <div>
+          <strong>
+            <Icon name="key" size={18} /> Your permissions
+          </strong>
+          The form is missing.
         </div>
-        <div className={styles.formPane}>
-          <FormFace />
-          <span className={styles.formField}>{NEW_PROJECT.name}</span>
-          <span className={styles.formStart}>{NEW_PROJECT.start}</span>
-          <p className={styles.formLimit}>
-            {NEW_PROJECT.limit}{' '}
-            <span className={styles.formLink}>{NEW_PROJECT.credit}</span>
-          </p>
+        <div className={styles.message}>{NEW_PROJECT.rights}</div>
+      </div>
+      <div className={styles.issue}>
+        <div>
+          <strong>
+            <Icon name="folder" size={18} /> Project limit
+          </strong>
+          {NEW_PROJECT.start} is disabled.
+        </div>
+        <div className={styles.message}>
+          {NEW_PROJECT.limit} <strong>{NEW_PROJECT.credit}</strong>
         </div>
       </div>
-    </figure>
+    </div>
   );
 }

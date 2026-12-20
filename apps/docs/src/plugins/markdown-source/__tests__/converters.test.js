@@ -647,32 +647,124 @@ test('Mate animation keeps its timeline and exports the user actions and consequ
     assert.match(out, /private Git[\s\S]*Draft[\s\S]*PostgreSQL[\s\S]*pull request[\s\S]*test spot[\s\S]*Merge[\s\S]*Put it live[\s\S]*12 spots[\s\S]*visitor books[\s\S]*West gate[\s\S]*original booking/);
 });
 
+test('Mate’s first edit stays on Draft #1 and can be verified in the service', () => {
+    const out = C.convertMateKitToMarkdown('<Orientation />');
+    assert.match(out, /Draft #1.*Night Walk page/);
+    assert.match(out, /Ask Fen to change it.*On #1.*booking form.*12 walkers/);
+    assert.match(out, /PostgreSQL.*web.*same Draft/);
+    assert.match(out, /Reserve a spot.*11 of 12 spots left.*East gate/);
+    const browser = C.convertMateKitToMarkdown('<SideBrowser />');
+    assert.match(browser, /#8 West gate.*Show meeting point.*West gate.*Reload.*hides it/);
+});
+
+test('Mate work cards distinguish accept, automatic merge, manual review and a failed build', () => {
+    const start = C.convertMateKitToMarkdown('<WorkCard state="accept" />');
+    assert.match(start, /Accept.*pull request.*Preview #1.*main.*unchanged/);
+    assert.match(start, /arrow.*How far #1 goes.*Accept and merge.*checks.*approvals.*unpublished/);
+    assert.doesNotMatch(start, /arrow is open|Ask Fen|Select \*\*web/);
+    const review = C.convertMateKitToMarkdown('<WorkCard state="review-passed" number={2} title="West gate map" />');
+    assert.match(review, /Preview #2.*West gate and the map pin.*Merge.*main.*East gate until release/);
+    assert.match(review, /Ask Fen.*feedback.*#2.*In progress/);
+    const failure = C.convertMateKitToMarkdown('<WorkCard state="failed" number={8} />');
+    assert.match(failure, /Didn’t build.*Merge.*disabled.*Fen/);
+    assert.doesNotMatch(failure, /Ask Fen/);
+});
+
+test('Mate Workspace separates Mates’ conversations, main previews and dependent PRs', () => {
+    const project = C.convertMateKitToMarkdown('<ProjectPage />');
+    assert.match(project, /Fen.*#8 West gate/);
+    assert.match(project, /Rook.*Dana.*#9 Map of the walk/);
+    assert.match(project, /Main preview.*East gate.*in review/);
+    assert.doesNotMatch(project, /changes to review/);
+    const tasks = C.convertMateKitToMarkdown('<TasksPanel />');
+    assert.match(tasks, /#11 Photo gallery.*Accept.*Preview build/);
+    assert.match(tasks, /#10 Directions.*Waits for #8.*#8 West gate/);
+    assert.match(tasks, /Merge.*#8.*#10.*can merge.*East gate/);
+});
+
+test('Mate reviewers, role limits and task recipients have distinct outcomes', () => {
+    const access = C.convertMateKitToMarkdown('<AccessPanel />');
+    assert.match(access, /Works on every project.*Dana and Ada/);
+    assert.match(access, /Reads every project.*Sam/);
+    assert.doesNotMatch(access, /Invite|Change role|Everyone working here can merge/);
+    const rule = C.convertMateKitToMarkdown('<MergingDialog />');
+    assert.match(rule, /Save.*Kit and Dana can merge.*Sam.*developer access.*Ada.*request a merge/);
+    const task = C.convertMateKitToMarkdown('<TaskAssignment />');
+    assert.match(task, /Rook.*Dana.*Take.*In progress/);
+    assert.match(task, /Fen.*your Mate.*Take/);
+    assert.match(task, /Any Mate.*automated Mate.*immediately/);
+});
+
 test('Mate release demos export the review sheet and rollback controls', () => {
     const first = C.convertMateKitToMarkdown('<PutLiveSheet />');
-    assert.match(first, /Set up Production.*db and web.*What goes out.*#1.*Put it live/);
+    assert.match(first, /bills.*either plan/);
+    assert.match(first, /1 web server.*1 PostgreSQL.*Lightweight Core/);
+    assert.match(first, /2 web servers.*3 PostgreSQL.*Serious Core/);
+    assert.match(first, /What goes out.*#1.*Put it live.*Set up Production.*db and web.*12 of 12.*stayed in development/);
     const update = C.convertMateKitToMarkdown('<ReleaseSheet />');
     assert.match(update, /Release v0\.1\.1.*What goes out.*#8.*#9.*Change version number.*slide to release v0\.1\.1/);
     assert.doesNotMatch(update, /gear|undefined/);
+    assert.match(update, /newer than.*West gate map.*original booking.*11 of 12/);
+    const partial = C.convertMateKitToMarkdown('<ReleaseResult />');
+    assert.match(partial, /web.*live.*maps.*Deploy failed.*West gate without the map/);
+    assert.match(partial, /Run again.*only maps.*same commit/);
+    assert.match(partial, /Ask Fen to fix it/);
     const rollback = C.convertMateKitToMarkdown('<RollbackSheet />');
     assert.match(rollback, /Leaves production.*#8.*#9.*Code.*roll back to v0\.1\.0.*Saved as v0\.1\.2/);
+    assert.match(rollback, /East gate.*original booking.*11 of 12/);
 });
 
 test('Two Previews share a test booking without affecting Production', () => {
     const out = C.convertMateKitToMarkdown('<SharedPreview />');
-    assert.match(out, /Preview #8.*Preview #11.*11 spots left/);
+    assert.match(out, /Preview #11.*One row.*11 spots left/);
+    assert.match(out, /Preview #12.*still shows 12.*Reload.*11 spots left.*one booking/);
     assert.match(out, /Production.*12 spots left/);
 });
 
-test('Mate infrastructure includes the data boundary of all four environments', () => {
+test('Mate development adds a test row while the original visitor booking stays live', () => {
     const out = C.convertMateKitToMarkdown('<Layers />');
-    for (const text of ['Fen’s database', 'Rook’s database', 'Test database', 'Live database']) {
-        assert.ok(out.includes(text), text);
-    }
+    assert.match(out, /Reserve a spot.*12 to 11.*Fen → Data → db → reservations.*email_key.*alex@example\.com/);
+    assert.match(out, /Production.*one visitor booking and 11 spots/);
+    const places = C.convertMateKitToMarkdown('<PlacesNow />');
+    assert.match(places, /Draft #11.*map and a photo gallery/);
+    assert.match(places, /Main preview.*map without the gallery/);
+    assert.match(places, /Production.*v0\.1\.0.*East gate/);
 });
 
 test('Mate diagrams preserve parallel work and the two Preview policies', () => {
     const team = C.convertMateKitToMarkdown('<ChangeLife variant="team" />');
-    assert.match(team, /You and Fen.*Dana and Rook.*\n2\. .*Both changes on main/);
+    assert.match(team, /You and Fen.*#8.*West gate.*Dana and Rook.*#9.*\n2\. .*Both changes on main.*East gate/);
+    const crew = C.convertMateKitToMarkdown('<ChangeLife variant="crew" />');
+    assert.match(crew, /One Draft.*11 spots.*Already booked.*one booking/);
+    const automatic = C.convertMateKitToMarkdown('<ChangeLife variant="automation" />');
+    assert.match(automatic, /Monday.*09:00 Europe\/Prague/);
+    assert.match(automatic, /West gate.*No code changed.*No location appeared.*separate task/);
     const review = C.convertMateKitToMarkdown('<ChangeLife variant="main-moves" />');
-    assert.match(review, /Build once.*Follow main/);
+    assert.match(review, /Build once.*Update Preview.*Follow main/);
+    const single = C.convertMateKitToMarkdown('<TwoAnswers />');
+    assert.match(single, /private Git.*\n2\. .*pull request.*\n3\. .*Merge.*East gate.*\n4\. .*Release v0\.1\.1.*West gate/);
+});
+
+test('Mate figures keep informative captions but replace player controls with results', () => {
+    const out = C.convertMateKitToMarkdown([
+        '  <Figure caption="Try Accept, then Reset.">',
+        '    <WorkCard state="accept" />',
+        '  </Figure>',
+        '<Figure variant="object" caption="Your project\'s address is unique.">',
+        '  <ProductionPage part="top" tag="v0.1.0" />',
+        '</Figure>',
+    ].join('\n'));
+    assert.match(out, /^ {2}\*\*#1.*Preview #1/);
+    assert.doesNotMatch(out, /Reset|<Figure|<WorkCard|<ProductionPage/);
+    assert.match(out, /v0\.1\.0.*Dec 18.*Addresses.*\n\n\*Your project's address is unique\.\*/);
+});
+
+test('Every Mate page has a text equivalent for each embedded component', () => {
+    const folder = path.resolve(__dirname, '../../../../content/mate');
+    const docs = fs.readdirSync(folder).filter((file) => file.endsWith('.mdx'));
+    assert.ok(docs.includes('overview.mdx'));
+    for (const file of docs) {
+        const out = C.convertMateKitToMarkdown(fs.readFileSync(path.join(folder, file), 'utf8'));
+        assert.doesNotMatch(out, /<\/?[A-Z]\w*\b|\bundefined\b|\[object Object\]/, file);
+    }
 });
