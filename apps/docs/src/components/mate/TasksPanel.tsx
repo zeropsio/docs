@@ -170,7 +170,7 @@ export default function TasksPanel() {
         <div className={s.tasks} role="group" aria-label={TASKS.title}>
           <div className={way.taskHead}>
             <b>{TASKS.title}</b>
-            <Link to="/mate/automated-mates" title="Read the Task Board guide">
+            <Link to="/mate/task-board" title="Read the Task Board guide">
               <Icon name="board" size={14} />
               {WORDS.taskBoard}
               <Icon name="open" size={12} />

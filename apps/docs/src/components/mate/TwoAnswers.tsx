@@ -20,7 +20,7 @@ const moves = [
     branch: 'Pull request',
   },
   {
-    label: 'Release v0.1.1',
+    label: 'Simulate release',
     headline: 'The map is on main. Visitors still see East gate.',
     detail: 'Release publishes the shared code to Production.',
     branch: '#2 is on main',

@@ -46,7 +46,7 @@ function useDocTOC() {
 export default function DocItemLayout({ children }: Props): JSX.Element {
   const docTOC = useDocTOC();
   const {
-    metadata: { unlisted, previous, next },
+    metadata: { id, unlisted, previous, next },
   } = useDoc();
   const sidebarContext = useSidebar();
   const location = useLocation();
@@ -59,6 +59,7 @@ export default function DocItemLayout({ children }: Props): JSX.Element {
       <div
         className={clsx(
           'col',
+          id.startsWith('mate/') && id !== 'mate/overview' && 'mate-guide',
           'my-0 mx-auto max-w-main-content w-full ml-auto lg:py-0 py-0 px-1',
           !docTOC.hidden && 'w-9/12 !max-w-[760px]',
           docTOC.hidden && 'flex justify-center !max-w-[920px]'

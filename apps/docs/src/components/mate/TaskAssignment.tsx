@@ -10,7 +10,7 @@ function focusAction(button: HTMLButtonElement | null) {
 
 // A local task, first in the conversation and then on the recipient's Board.
 export default function TaskAssignment() {
-  const [selected, setSelected] = useState(ASSIGN.selected);
+  const [selected, setSelected] = useState(ASSIGN.options[0]);
   const [step, setStep] = useState<'compose' | 'backlog' | 'taken'>('compose');
   const group = useId();
   const mate = Object.values(MATES).find((m) => m.name === selected);
@@ -41,7 +41,10 @@ export default function TaskAssignment() {
             ref={taken ? focusAction : undefined}
             type="button"
             className={s.reset}
-            onClick={() => setStep('compose')}
+            onClick={() => {
+              setSelected(ASSIGN.options[0]);
+              setStep('compose');
+            }}
           >
             <ArrowPath aria-hidden="true" />
             Try again
@@ -109,7 +112,7 @@ export default function TaskAssignment() {
               <span className={s.detail}>
                 {mate
                   ? 'Follow the task on the Board or open the conversation.'
-                  : 'You left the task open, so it could start without waiting for you.'}
+                  : 'In this example an automated Mate was free. Otherwise the task waits in Backlog.'}
               </span>
             </>
           ) : !mate ? (
