@@ -879,7 +879,7 @@ function workCardText(state, number, title) {
         ? 'The work card **#' + number + ' ' + name + '**, its Accept arrow open.'
         : 'The work card **#' + number + ' ' + name + '** is **' + STOPS[facts.at] + '**' + (facts.waits ? '. Your input is needed.' : '.')];
     if (facts.line === 'making') parts.push('It says "' + CARD.making.line + ' ' + CARD.making.next + '"');
-    if (facts.service === 'running') parts.push('Its tile **' + CARD.service + '**, **' + CARD.running + '**, opens the copy.');
+    if (facts.service === 'running') parts.push('Select **' + CARD.service + '** beside the green dot to open this copy.');
     if (facts.service === 'building') parts.push('Its tile says **' + CARD.building + '**; there is nothing to open yet.');
     if (facts.line === 'live') parts.push('It folds to one line: "' + CARD.mergedLive(number, releaseOf(number).tag) + '".');
     if (facts.line === 'failed') parts.push('It says "' + CARD.failed.cause + '", then, after ' + MATE + '\u2019s face, "' + CARD.failed.fixing + '".');
@@ -955,10 +955,10 @@ function releaseText(kind) {
 // <PutLiveSheet /> -> the sheet in one paragraph.
 function convertPutLiveSheetToMarkdown(content) {
     if (!/<PutLiveSheet\b/.test(content)) return content;
-    const { PUT_LIVE: p } = mateContent();
+    const { PUT_LIVE: p, CHANGES } = mateContent();
     return replaceMateTag(content, 'PutLiveSheet', () => '*The sheet **' + p.title + '** asks **' + p.ask + '**: ' +
         p.choices.map((choice) => '**' + choice.title + '** (' + choice.figures + ')').join(' or ') + '. Under it, **' + p.whatGoesOut +
-        '** (' + p.count + ') is folded, above the button **' + p.title + '**.*');
+        '** (' + p.count + ') shows #1 ' + CHANGES[1].title + ' above the button **' + p.title + '**.*');
 }
 
 // <ReleaseSheet kind="next|first" /> -> one paragraph: what goes out and the press.
@@ -1041,9 +1041,9 @@ function convertLayersToMarkdown(content) {
     if (!/<Layers\b/.test(content)) return content;
     const { LAYERS, PROJECT } = mateContent();
     return replaceMateTag(content, 'Layers', () => [
-        '**' + PROJECT.name + ' · Booking demo**',
+        '**' + PROJECT.name + ' · Test and live data**',
         '',
-        'All four databases start with 0 bookings. Reserve one spot on Pip. Its count becomes 1 while Rook, Stage and Production stay at 0.',
+        'Make a test booking in Pip’s Preview. Pip’s database gains a test record. The public site still has its original visitor booking and 11 spots left.',
         '',
         ...LAYERS.map((place) => '- **' + place.title + '** (' + place.purpose + ') — ' + place.data + '. ' + place.example),
     ].join('\n'));
@@ -1064,7 +1064,7 @@ function convertRollbackSheetToMarkdown(content) {
     const { ROLLBACK: r, CHANGES } = mateContent();
     return replaceMateTag(content, 'RollbackSheet', () => '*The sheet **' + r.title + '**. **' + r.leaves + '**: ' +
         r.left.map((number) => '#' + number + ' ' + CHANGES[number].title).join(', ') + '. **' + r.comesBack + '**: ' + r.to + ' ' + r.back + '. ' +
-        r.stops.map((service) => '**' + service + '**: "' + r.stopped + '".').join(' ') + ' Available action: **' + r.title + '**.*');
+        'Confirm with **slide to roll back to ' + r.to + '**.*');
 }
 
 function productionReleasesText() {
@@ -1130,14 +1130,15 @@ function convertAccessPanelToMarkdown(content) {
     ].join('\n'));
 }
 
-// <MergingDialog /> -> the dialog's two settings and their choices.
+// The task recipient and permission selections are examples, not site defaults.
 function convertMergingDialogToMarkdown(content) {
-    if (!/<MergingDialog\b/.test(content)) return content;
-    const { MERGING } = mateContent();
-    const list = (choices) => choices.map((choice, index) => '**' + choice + '**' + (index === 0 ? ' (set)' : '')).join(', ');
-    return replaceMateTag(content, 'MergingDialog', () =>
-        '*The dialog **' + MERGING.manage + '** opens is titled **' + MERGING.title + '**: "' + MERGING.line + '" Its choices: ' +
-        list(MERGING.choices) + ', then **' + MERGING.save + '**. Under them, **' + MERGING.newWork.title + '**: ' + list(MERGING.newWork.choices) + '.*');
+    if (!/<(?:MergingDialog|TaskAssignment)\b/.test(content)) return content;
+    const { MERGING, PEOPLE, ASSIGN } = mateContent();
+    const out = replaceMateTag(content, 'TaskAssignment', () =>
+        '**' + ASSIGN.mode + '** → **For** → **' + ASSIGN.selected + '**. ' + ASSIGN.title + '.');
+    return replaceMateTag(out, 'MergingDialog', () =>
+        '**' + MERGING.title + '** — ' + MERGING.choices[1] + '.\n\n' +
+        MERGING.reviewers.map(({who, role, allowed}) => '- ' + PEOPLE[who].name + ' (' + role + ') · ' + (allowed ? 'selected' : 'unchecked')).join('\n'));
 }
 
 function convertChangeLifeToMarkdown(content) {
@@ -1153,12 +1154,14 @@ function convertChangeLifeToMarkdown(content) {
 // <TwoAnswers /> -> what you try in Mate, then what visitors use, at the same moment.
 function convertTwoAnswersToMarkdown(content) {
     if (!/<TwoAnswers\b/.test(content)) return content;
-    const { TWO_ANSWERS: t } = mateContent();
+    const { TWO_ANSWERS: t, CHANGE_LIFE } = mateContent();
     return replaceMateTag(content, 'TwoAnswers', () => [
         '*One project, two meeting points at the same time.*',
         '',
         '- **' + t.mate.head + '** · ' + t.mate.line + ' shows **' + t.mate.shows + '** (new location).',
         '- **' + t.visitors.head + '** · ' + t.visitors.line + ' ' + t.visitors.tag + ' still shows **' + t.visitors.shows + '**.',
+        '',
+        ...CHANGE_LIFE.one.map(([step], i) => (i + 1) + '. **' + step.title + '** — ' + step.detail),
     ].join('\n'));
 }
 

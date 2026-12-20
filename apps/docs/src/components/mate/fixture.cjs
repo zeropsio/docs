@@ -120,8 +120,8 @@ const PUT_LIVE = {
     title: 'Put it live',
     ask: 'Who is it for?',
     choices: [
-        { title: 'Trying it out', figures: '1 copy \u00b7 free' },
-        { title: 'For real customers', figures: '2 copies \u00b7 paid' },
+        { title: 'Trying it out', figures: '2 copies \u00b7 free' },
+        { title: 'For real customers', figures: '3 copies \u00b7 paid' },
     ],
     whatGoesOut: 'What goes out',
     count: 1,
@@ -228,16 +228,27 @@ const ACCESS = {
     grant: { title: 'By a grant', rule: 'Developers reach only what they are given here', press: 'Give access…', none: 'No grants.' },
 };
 
-// Manage merging: who can merge and release, and where new work starts while a change waits.
+// Manage merging: selected reviewers for the permissions example.
 const MERGING = {
     manage: 'Manage merging',
     title: 'Who can merge and release',
     line: 'Merging adds a change to the project, and releasing puts it live. Limit this when not everyone working here should decide what goes live.',
     choices: ['Everyone working on this project', 'Only the Owner, Admins and people you pick'],
     save: 'Save',
-    newWork: { title: 'New work while a change waits to be merged', choices: ['Ask me', 'Build on the newest', 'Start from main'] },
+    reviewers: [
+        { who: 'you', role: 'Owner · always', allowed: true },
+        { who: 'ada', role: 'Works on every project', allowed: false },
+        { who: 'teammate', role: 'Works on every project', allowed: true },
+        { who: 'sam', role: 'Sees every project', allowed: false },
+    ],
 };
 
+const ASSIGN = {
+    mode: 'Task · as written',
+    title: 'Check the Night Walk meeting point',
+    options: ['Any Mate', MATES.pip.name, MATES.rook.name],
+    selected: MATES.rook.name,
+};
 // A change's work card in the conversation, in the states the pages walk through. The words are
 // the Mate web's own (z3 packages/client-runtime/src/zerops/work/changeCard.ts, phaseWords.ts).
 const CARD = {
@@ -333,51 +344,35 @@ const SIDE_BROWSER = {
 // Durations are seconds of screen time, not deployment estimates.
 const TOUR = [
     {
-        id: 'start', duration: 8, title: 'Start a project',
-        caption: 'Name the app Night Walk. Pip, your AI developer, gets a cloud computer in a separate Zerops project you control.',
+        id: 'start', duration: 8, title: 'Create a project',
+        caption: 'Name the app Night Walk and start a project. Pip, your AI developer, gets a cloud computer in your organization. Connect your AI provider to start working.',
     },
     {
-        id: 'site', duration: 8, title: 'Ask for a working page',
-        request: 'Build a site for Night Walk. We meet at East gate.',
-        caption: 'Pip writes the code, sets up a web service and runs a working copy called a Draft.',
+        id: 'draft', duration: 12, title: 'Try the first Draft',
+        request: 'Build a site for Night Walk. A button should reveal our meeting point at East gate.',
+        caption: 'Pip writes the code and starts a web server. Open web on card #1 to try the Draft beside the conversation. Show meeting point reveals East gate.',
     },
     {
-        id: 'signup', duration: 9, title: 'Add reservations',
-        request: 'Let 12 walkers reserve spots. Save bookings in PostgreSQL.',
-        caption: 'Pip adds a database, connects the form to it and updates the Draft. The page now has 12 bookable spots.',
+        id: 'form', duration: 15, title: 'Add a database',
+        request: 'Let 12 walkers reserve spots. Save each booking and show how many spots are left.',
+        caption: 'Ask Pip to change the same Draft. Pip connects the form to PostgreSQL. Open Services to see the computer, web service and database in your development project.',
     },
     {
-        id: 'inspect', duration: 9, title: 'Open your cloud services',
-        caption: 'Select web in Pip’s Services to inspect the running server in Zerops. With Full access you can also open a terminal on Pip’s computer.',
+        id: 'check', duration: 17, title: 'Review and merge',
+        caption: 'Choose Accept. Mate builds a Preview from the saved commit and main, the shared branch in private Git. Open web and book one test spot. Check the row in Data. Merge adds the reviewed change to main.',
     },
     {
-        id: 'accept', duration: 9, title: 'Check the code before merging',
-        caption: 'Choose Accept. Mate builds the saved version of your code, called a commit, together with the shared branch, main. Then you can try the Preview.',
+        id: 'publish', duration: 18, title: 'Put the app live',
+        caption: 'Open the project and choose Put it live. Review the services and the change before confirming. Production starts with a separate database and all 12 spots. A visitor books one of them.',
     },
     {
-        id: 'booking', duration: 10, title: 'See where the booking goes',
-        caption: 'Book one test spot in the Preview. Open Data to see the saved row in the development database. Reload the page. Eleven spots remain.',
+        id: 'update', duration: 18, title: 'Change a live app',
+        request: 'Move the meeting point to West gate. Keep all existing bookings.',
+        caption: 'Dana merges a map while Pip changes the location. Accept the new location, check the pin in the combined Preview and merge. Visitors still see East gate at the Production address.',
     },
     {
-        id: 'merge', duration: 7, title: 'Merge the reviewed change',
-        caption: 'Merge adds the reviewed code to main in your private Git repository. The app is ready to release.',
-    },
-    {
-        id: 'deploy', duration: 10, title: 'Publish the first version',
-        caption: 'Choose Put it live. Zerops creates a separate Production project with its own database. All 12 spots are available.',
-    },
-    {
-        id: 'visitor', duration: 8, title: 'Stop development for the night',
-        caption: 'Stop Pip to pause development. Production keeps running. A visitor books a spot, leaving 11 available.',
-    },
-    {
-        id: 'change', duration: 11, title: 'Update the app while it’s live',
-        request: 'Move the meeting point to West gate.',
-        caption: 'Start Pip again. Try the new location, check the Preview and merge. Visitors still see East gate.',
-    },
-    {
-        id: 'release', duration: 10, title: 'Release the update',
-        caption: 'Release v0.1.1 and check the public site. Visitors now see West gate. The original booking is still there.',
+        id: 'release', duration: 16, title: 'Release the update',
+        caption: 'Open Release, check what goes out and slide to release v0.1.1. Open the same Production URL. Visitors see West gate on the new map and the original booking is still there.',
     },
 ];
 
@@ -466,5 +461,5 @@ const titleOf = (number) => (CHANGES[number] ? CHANGES[number].title : CARD.titl
 module.exports = {
     MATE, STOPS, PEOPLE, MATES, PROJECT, CHANGES, RELEASES, WORDS, TOUR,
     TASKS, RELEASE, CARD, titleOf, releaseOf,
-    PRODUCTION, VAULT_ASK, NEW_PROJECT, CONTEXT, WAKE, ACCESS, MERGING, CHANGE_LIFE, TWO_ANSWERS, MAIN_PREVIEW_POP, PLACES_NOW, SHARED_PREVIEW, PUT_LIVE, RELEASE_RESULT, ROLLBACK, SIDE_BROWSER, LAYERS, ORIENTATION,
+    PRODUCTION, VAULT_ASK, NEW_PROJECT, CONTEXT, WAKE, ACCESS, MERGING, ASSIGN, CHANGE_LIFE, TWO_ANSWERS, MAIN_PREVIEW_POP, PLACES_NOW, SHARED_PREVIEW, PUT_LIVE, RELEASE_RESULT, ROLLBACK, SIDE_BROWSER, LAYERS, ORIENTATION,
 };

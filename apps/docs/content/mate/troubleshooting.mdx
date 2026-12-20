@@ -1,6 +1,6 @@
 ---
 title: Troubleshooting
-description: Find out why a change is waiting, a build failed, a link shows the wrong version or a release looks different in Production.
+description: Find the next step when a site shows the wrong version, a link fails, a change stalls or a task never appears.
 ---
 
 import ChatMessage from '@site/src/components/mate/ChatMessage';
@@ -10,21 +10,57 @@ import NewProjectForm from '@site/src/components/mate/NewProjectForm';
 import ServiceWake from '@site/src/components/mate/ServiceWake';
 import WorkCard from '@site/src/components/mate/WorkCard';
 
-For a problem affecting visitors, [check Production first](#live). For work in progress, find the change number and read the status on its card. The examples below use a Mate named Pip.
+If visitors are affected, [check the public app](#live) first. For work in progress, find the change number and read the status on its card. The examples use a Mate named Pip.
 
-| Symptom | Start here |
+| What happened? | Where to start |
 | --- | --- |
-| Setup stops | [Project creation or sign-in](#cant-start) |
-| The conversation stops or loses detail | [Waiting](#waiting) · [Context](#forgot) |
+| A key or password appeared in chat | [Replace the exposed credential](#secret) |
+| The app won’t load or looks out of date | [Development URL](#link) · [Live app](#live) |
+| I can’t start a project | [Project creation or sign-in](#cant-start) |
+| My Mate stopped or missed an instruction | [Waiting](#waiting) · [Conversation context](#forgot) |
 | A change won’t progress | [Unavailable actions](#buttons) · [Failed or repeated builds](#build) |
-| A page won’t load or looks out of date | [Development URL](#link) · [Live app](#live) |
 | A task is missing or waiting | [No task appeared](#missing-task) · [Backlog and budget](/mate/automated-mates#limits) |
-| An instruction is unclear | [Missing button](#no-such-button) · [Plan approval](#lead-plan) · [Label index](#words-on-screen) |
-| A key or password appeared in chat | [Replace the secret](#secret) |
+| I can’t follow an instruction | [Missing button](#no-such-button) · [Plan approval](#lead-plan) · [Label index](#words-on-screen) |
+
+## The live site shows the wrong version {#live}
+
+**Check what deploys the app.** If Mate [releases to a Git branch](/mate/git#git-production), **Live** confirms the push. If your team deploys on a push to `main`, check the workflow for that merge. In both cases, verify the result in your deployment system and at the public URL.
+
+For Production on Zerops, find out which version the visitor reached.
+
+1. Open **Production → Addresses**. Compare the visitor’s URL with the [other running copies](/mate/which-address).
+2. In **Releases**, find the version that includes the change. **Merged** means the change is on `main`. If it’s still waiting for a release, [review what will ship](/mate/release#next).
+3. Check **Services** and the release details. A [partially failed deployment](/mate/running-your-app#failed-release) can leave services on different versions.
+4. If the expected version is running, [inspect the service logs](/mate/running-your-app#logs). You can also give your Mate the public URL, time and steps to reproduce the problem.
+
+<ChatMessage>At 18:30 UTC, Show meeting point still showed East gate on the Production URL. Which release includes #8, and which version is web running? Investigate only.</ChatMessage>
+
+Before a [rollback](/mate/running-your-app#roll-back), check which services will stop and whether the earlier code can use the current data, settings and Vault values.
+
+## I pasted a secret into chat {#secret}
+
+Treat the value as exposed. People with access to that Mate can read its conversation.
+
+1. Revoke the credential with its provider. For a [Mate Git password](/mate/git#clone), open **Clone** in the repository and choose **Revoke** beside that password.
+2. Issue a replacement. For an [app secret](/features/env-variables#rotating-secrets), store the new value in the correct [Vault](/mate/running-your-app#values). Check the destination before saving. A change to a Production value can restart live services immediately.
+3. Check that the services using the replacement work again. Keep the new value out of chat and screenshots.
+
+## A link shows 502, an old page or nothing {#link}
+
+Reopen the service from Mate. A saved URL can point to a copy that has closed, gone to sleep or fallen behind its branch.
+
+1. **Find the right version.** During development, open the change card. After **Accept**, wait for the Preview build. After **Merge**, use [Main preview](/mate/which-address#main-preview). For a [Stage](/mate/which-address#need-stage), check its branch and update rule.
+2. **Check for Asleep.** Select the service in Mate to wake it. If it stays asleep, read the message and choose **Try again** when offered.
+3. **Check the browser.** If the page loads but sign-in or a shopping cart fails, choose **Open in new tab** to allow the app to use its cookies.
+4. **Check the service.** If it says **Running** and the current URL still returns 502, follow the [Zerops 502 checks](/help/troubleshooting#502-bad-gateway).
+
+<Figure variant="object" caption="Refreshing a bookmarked URL won’t wake a sleeping copy. Open the service from its card in Mate.">
+  <ServiceWake />
+</Figure>
 
 ## I can’t start a project {#cant-start}
 
-First check the organization in the account menu at the bottom of the sidebar. Your permissions, project limit and billing all depend on the selected organization.
+Check the organization in the account menu at the bottom of the sidebar. Your permissions, project limit and billing depend on the selected organization.
 
 - **The form asks you to contact an Owner or Admin.** Ask them to grant you permission to create Zerops projects in this organization.
 - **The organization has reached its project limit.** Each Mate, Stage and Production environment uses a Zerops project. If the message asks for verification, the person responsible for billing can use **Add credit in HQ**. If you don’t see that option, contact an Owner.
@@ -37,23 +73,12 @@ If the project exists but **Connect your AI provider** says **The sign-in didn�
 
 ## Is my Mate still working? {#waiting}
 
-Open **Needs you** on Overview. A question may be waiting for an answer, or a Draft may be ready for you to try. If nothing needs your input, check the last activity.
+Open **Overview → Needs you**. Answer any waiting question or try the Draft. If nothing needs your input, check the last activity.
 
 - **The reply is still growing.** Your Mate is responding. You can [steer it while it works](/mate/working-with-your-mate#while-it-works).
-- **The card says Building.** Wait for the Preview to pass before opening the service. If it fails, [read the build status](#build).
+- **The card says Building.** Wait for the Preview build to pass before opening the service. If it fails, [read the build status](#build).
 - **A release is in progress.** Open the release to check each service. Some may already be serving users.
-- **The conversation stopped mid-task.** Check **Usage → Limits** for a provider limit and reset time, if available. Check the conversation for a sign-in request or an error before repeating the task.
-
-## No task appeared on the Board {#missing-task}
-
-Check the project and **Task Board → Task sources**. If you can’t see the source settings, ask an organization Owner or Admin to check them.
-
-- **Slack.** Check the connected workspace, the channel and whether the bot is in it. A new task needs a [fresh message mentioning Mate](/mate/automated-mates#slack). Replies in an active thread go to the existing task.
-- **Discord.** Check the channel and use `/mate link` to connect your account. By default, you need developer access to the project.
-- **GitHub.** Check the repository, label and permissions of the person who applied it. See [task sources](/mate/automated-mates#other-sources).
-- **Schedule.** Check the next run and time zone. A run is skipped if the previous task is still active or the person who created the schedule lost admin rights.
-
-If the task is already in **Backlog**, [check what it’s waiting for](/mate/automated-mates#limits) before submitting it again.
+- **The conversation stopped mid-task.** Look for a sign-in request or error before repeating the task. Check [Usage → Limits](/mate/usage#limits) for a provider limit and reset time.
 
 ## My Mate missed an earlier instruction {#forgot}
 
@@ -63,44 +88,31 @@ Give the change number, say what should stay the same and repeat the missing det
 
 Open the ring in the message box to check **Context used**. Context is how much information the coding agent can consider at once.
 
-<Figure variant="object" caption="A nearly full ring is a good time to restate details the next change depends on.">
+<Figure variant="object" caption="When the ring is nearly full, restate the details your next change depends on.">
   <ContextRing />
 </Figure>
 
-**Compact context** or **Summarise** gives the agent a shorter summary to work from. It may omit details. For unrelated work, **Archive and start fresh** saves the existing conversation and starts another.
+**Compact context** or **Summarise** gives the agent a shorter summary. It may omit details. For unrelated work, **Archive and start fresh** saves the existing conversation and starts another.
 
 ## Accept, Merge or Release is unavailable {#buttons}
 
-Check the state of the work first, then [who can approve the action](/mate/team#presses).
+Check the state of the work, then [who can approve the action](/mate/team#presses).
 
 | Action | What to check |
 | --- | --- |
-| **Accept** | Wait for **Ready to accept**. On a personal Mate, the change’s author accepts it. [Automated Mates](/mate/automated-mates#review) have a separate review process. |
+| **Accept** | Wait for **Ready to accept**. The author accepts a personal Mate’s Draft. [Automated Mates](/mate/automated-mates#review) have a separate review process. |
 | **Merge** | Check the Preview build, required GitHub checks and reviews, and [conflicts](#build). **Waits for #8** means #8 needs to merge first. |
 | **Put it live** | Merge the first change. To create Production, you need permission to merge and to create Zerops projects. |
-| **Release** | Check that Production exists and there are merged changes to release. Check your Production access and **Manage merging**. |
+| **Release** | Check that Production exists and there are merged changes to release. Check **Manage merging** and, for Zerops, your Production access. If you chose **Something else deploys it**, follow your external workflow. |
 | **Roll back** | Look for an earlier release under **Production → Releases**. You need release permission. Git destinations handle recovery outside Mate. |
 
 If you see **Ask Ada to merge** or **Ask to release**, [request the action from a teammate](/mate/team#ask). They use their own permissions.
-
-## A link shows 502, an old page or nothing {#link}
-
-Open the service again from Mate. A saved URL can point to a copy that has closed, gone to sleep or fallen behind the source branch.
-
-1. **Find the right version.** During development, open the change card. After **Accept**, wait for the Preview build. After **Merge**, use [Main preview](/mate/which-address#main-preview). For a [Stage](/mate/which-address#need-stage), check its branch and update rule.
-2. **Check for Asleep.** Select the service in Mate to wake it. If it stays asleep, read the message and choose **Try again** when offered.
-3. **Check the browser.** If the page loads but sign-in or a shopping cart fails, choose **Open in new tab** to allow the app to use its cookies.
-4. **Check the service.** If it says **Running** and the current URL still returns 502, follow the [Zerops 502 checks](/help/troubleshooting#502-bad-gateway).
-
-<Figure variant="object" caption="Refreshing a bookmarked URL won’t wake a sleeping copy. Open the service from its card in Mate.">
-  <ServiceWake />
-</Figure>
 
 ## A Preview build failed or started again {#build}
 
 **The check failed.** If the card says **Pip is fixing it**, let Pip repair the build. Mate keeps your [Accept](/mate/review-changes#accept) and checks the repair automatically. After three consecutive failures, review the error with Pip before accepting again.
 
-<Figure variant="object" caption="The failed check and the repair can appear together. The repair status tells you who acts next.">
+<Figure variant="object" caption="Check who acts next. Here, Pip is already working on a repair.">
   <WorkCard state="failed" number={8} title="West gate" />
 </Figure>
 
@@ -108,26 +120,22 @@ Open the service again from Mate. A saved URL can point to a copy that has close
 
 **Can’t merge: clashes with main.** Choose **Ask Pip to bring it up to date** if offered. Otherwise, ask the change’s owner to do so. Check the result again once the conflict is resolved and the new build passes.
 
-## The live site shows the wrong version {#live}
+## No task appeared on the Board {#missing-task}
 
-1. Open **Production → Addresses** and check the URL the visitor used. Compare it with the [other running copies](/mate/which-address).
-2. In **Releases**, find the version that includes the change. **Merged** means the change is on `main`. Visitors see it once a release containing it reaches Production.
-3. Check **Services** and the release details. A [partially failed deployment](/mate/running-your-app#failed-release) can leave services on different versions.
-4. If the expected version is running, [inspect the service logs](/mate/running-your-app#logs) or give your Mate the public URL, time and steps to reproduce the problem. Ask it to investigate before changing code.
+Check the project and **Task Board → Task sources**. If you can’t see the source settings, ask an organization Owner or Admin to check them.
 
-<ChatMessage>At 18:30 UTC, Show meeting point still showed East gate on the Production URL. Which release includes #8, and which version is web running? Investigate only.</ChatMessage>
+- **Slack.** Check the connected workspace, the channel and whether the bot is in it. A new task needs a [fresh message mentioning Mate](/mate/automated-mates#slack). Replies in an active thread go to the existing task.
+- **Discord.** Check the channel, link your account with `/mate link` and start a task with `/mate task`. By default, you need developer access to the project.
+- **GitHub.** Check the repository, label and permissions of the person who applied it. See [task sources](/mate/automated-mates#other-sources).
+- **Schedule.** Check the next run and time zone. A run is skipped if the previous task is still active or the person who created the schedule lost admin rights.
 
-Before a [rollback](/mate/running-your-app#roll-back), check which services will stop and whether the earlier code can use the current data and settings. For [Git deployments](/mate/git#git-production), **Live** confirms the push. Check the deployment that runs from that repository.
+If the task is already in **Backlog**, [check what it’s waiting for](/mate/automated-mates#limits) before submitting it again.
 
 ## My Mate names a button I can’t find {#no-such-button}
 
 Check the [label index](#words-on-screen) and tell your Mate which screen and actions you see. Include the change number so it can distinguish a Draft from a Preview.
 
 <ChatMessage>I’m on #8 in the conversation. I see Accept and Ask Pip to change it. Where can I try the page?</ChatMessage>
-
-## I pasted a secret into chat {#secret}
-
-Treat the value as exposed. People with access to that Mate can read its conversation. Revoke the exposed credential with its provider, issue a replacement and store the new value in the [Vault](/mate/running-your-app#values). Check the destination before saving. A change to a Production value can restart services immediately.
 
 ## My Mate asks me to accept a plan {#lead-plan}
 

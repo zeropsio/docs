@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { GlobeEurope, ComputerDesktop } from '@medusajs/icons';
-import { TWO_ANSWERS } from './fixture.cjs';
+import { CHANGE_LIFE, TWO_ANSWERS, STOPS } from './fixture.cjs';
 import s from './gates.module.css';
 
 /** Spatial and textual comparison of one site at two addresses. */
@@ -72,27 +72,54 @@ export function GateMap({ west }: { west: boolean }) {
 }
 
 export default function TwoAnswers() {
+  const [step, setStep] = useState(0);
   const { mate, visitors } = TWO_ANSWERS;
+  const live = step === 3;
   return (
-    <div className={s.compare}>
-      {[mate, visitors].map((version, i) => (
-        <div className={s.half} key={version.head}>
-          <div className={s.reader}>
-            {i === 0 ? <ComputerDesktop /> : <GlobeEurope />}
-            {version.head}
-          </div>
-          <span>
-            {i === 0 ? mate.line : visitors.line + ' · ' + visitors.tag}
+    <div className={s.trial}>
+      <div className={s.timeline}>
+        {STOPS.map((name, i) => (
+          <span
+            key={name}
+            data-complete={i <= step}
+            aria-current={step === i ? 'step' : undefined}
+          >
+            {name}
           </span>
-          <GateMap west={i === 0} />
-          <strong>
-            {i === 0 ? '← ' : ''}
-            {version.shows}
-            {i === 1 ? ' →' : ''}
-          </strong>
-          <span>{i === 0 ? 'New location' : 'Still live'}</span>
-        </div>
-      ))}
+        ))}
+      </div>
+      <div className={s.compare}>
+        {[mate, visitors].map((version, i) => {
+          const west = i === 0 || live;
+          return (
+            <div className={s.half} key={version.head}>
+              <div className={s.reader}>
+                {i === 0 ? <ComputerDesktop /> : <GlobeEurope />}
+                {version.head}
+              </div>
+              <span>
+                {i === 0
+                  ? [mate.line, 'Preview #8', 'Main preview', 'Main preview'][
+                      step
+                    ]
+                  : live
+                    ? 'Production · v0.1.1'
+                    : 'Production · ' + visitors.tag}
+              </span>
+              <GateMap west={west} />
+              <strong>
+                {west ? '← ' + mate.shows : visitors.shows + ' →'}
+              </strong>
+            </div>
+          );
+        })}
+      </div>
+      <div className={s.trialAction}>
+        <div role="status">{CHANGE_LIFE.one[step][0].detail}</div>
+        <button type="button" onClick={() => setStep((step + 1) % 4)}>
+          {['Accept →', 'Merge →', 'Release →', 'Start again'][step]}
+        </button>
+      </div>
     </div>
   );
 }
