@@ -644,7 +644,7 @@ test('Mate animation keeps its timeline and exports the user actions and consequ
     assert.equal(steps.length, TOUR.length);
     assert.equal(TOUR.reduce((total, scene) => total + scene.duration, 0), 193);
     assert.match(out, /commits on your branch[\s\S]*main stays unchanged[\s\S]*two Zerops projects[\s\S]*test booking stays in development[\s\S]*Dana works with Rook[\s\S]*visitor orders a Base camp print/);
-    assert.match(out, /sync with GitHub[\s\S]*Put it on your domain[\s\S]*Check now[\s\S]*walk\.example\.org[\s\S]*visitor orders[\s\S]*Only manually[\s\S]*Return to Night Walk/);
+    assert.match(out, /sync with GitHub[\s\S]*Put it on your domain[\s\S]*Check now[\s\S]*go\.matewalk\.com[\s\S]*visitor orders[\s\S]*Only manually[\s\S]*Return to Night Walk/);
     for (const [i, scene] of TOUR.entries()) {
         if (scene.guide) assert.ok(steps[i].includes('[' + scene.guide.label + '](' + scene.guide.to + ')'));
     }

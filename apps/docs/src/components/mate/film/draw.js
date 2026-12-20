@@ -294,12 +294,29 @@ function workspace(surface, prints, compact) {
       icon('chev', x + w - 21, y + h / 2, 18, white);
     }
   }
-  function hand(x, y, at, dx = 95, dy = 60, tail = 0.62) {
-    const a = pulse(at - 0.73, at + tail, 0.22);
+  // The tip and its target are in the same local coordinates. Seeking, zoom
+  // and portrait crops must never put the hover ahead of the pointer.
+  function pointer(x, y, at, dx = 95, dy = 60, tail = 0.62) {
     const u = 1 - e(at - 0.75, at - 0.075);
+    const px = x + dx * u;
+    const py = y + dy * u - sin(u * PI) * 17;
+    const alpha = pulse(at - 0.73, at + tail, 0.22);
+    return {
+      x: px,
+      y: py,
+      at,
+      alpha,
+      over: (l, top, w, h) =>
+        alpha > 0.1 && px >= l && px <= l + w && py >= top && py <= top + h,
+    };
+  }
+  function hand(...args) {
+    paintPointer(pointer(...args));
+  }
+  function paintPointer({ x, y, at, alpha: a }) {
     A(
-      x + dx * u,
-      y + dy * u - sin(u * PI) * 17,
+      x,
+      y,
       0.68 - 0.1 * pulse(at - 0.11, at + 0.18, 0.115),
       () => {
         const k = e(at, at + 0.57);
@@ -592,6 +609,7 @@ function workspace(surface, prints, compact) {
           const expand = e(10.82, 11.06);
           const connected = e(13.02, 13.21);
           const space = expand * (1 - connected);
+          const choose = pointer(186, 373, 10.79, -96, 123, 0.25);
           const y = 332 - 119 * space;
           fen(0, 147 - 57 * space, 107 - 58 * space);
           mid(
@@ -714,7 +732,7 @@ function workspace(surface, prints, compact) {
                 77,
                 white,
                 13,
-                i === 0 && t > 10.23 ? blue : rule
+                i === 0 && choose.over(-228, top, 456, 77) ? blue : rule
               );
               ui(-213, top + 15, 47, 47, soft, 11, hair);
               logo(k, -189, top + 39, 30);
@@ -726,7 +744,7 @@ function workspace(surface, prints, compact) {
           fade(1 - space, () => {
             mid('Show more', -10, 623, 16, sub, 580);
             icon('chev', 51, 623, 15, sr);
-            hand(186, 373, 10.79, -96, 123, 0.25);
+            paintPointer(choose);
           });
         },
         1 - e(13.45, 13.69)
@@ -856,7 +874,10 @@ function workspace(surface, prints, compact) {
         return;
       }
       if (!empty) {
-        const hot = t > 32.2 && t < 33.7;
+        const openWeb = second
+          ? pointer(125, 117, 106.98, 130, -94, 0.36)
+          : pointer(97, 117, 32.89, 96, -88, 0.48);
+        const hot = openWeb.over(17, 98, booking ? 323 : 267, 35);
         ui(
           17,
           98,
@@ -887,6 +908,7 @@ function workspace(surface, prints, compact) {
           seg(108, 150, 108, 177, '#ffffff50', 1);
           icon('chev', 125, 164, 16, white);
         }
+        paintPointer(openWeb);
       } else {
         const label = 'Put it live';
         const l = 111;
@@ -1060,16 +1082,13 @@ function workspace(surface, prints, compact) {
       hand(465, 34, 65.75, 61, 97, 0.19);
     }
 
-    if (t < 37) {
-      hand(x + 97, topCard + 117, 32.89, 96, -88, 0.48);
-    }
     hand(x + w - 29, compY + 98, 41.46, -146, -73, 0.23);
     hand(x + 58, topCard + 163, 54.08, 141, 55, 0.35);
     hand(x + 60, topCard + 163, 69.59, 121, 33, 0.17);
     hand(x + 63, topCard + 120, 76.52, 146, 52, 0.24);
   }
 
-  const domain = 'walk.example.org';
+  const domain = 'go.matewalk.com';
   const testEmail = 'mate@zerops.io';
   const visitorEmail = 'karlos@zerops.io';
   const address = 'web-4b2c.prg1.zerops.app';
@@ -1119,17 +1138,18 @@ function workspace(surface, prints, compact) {
               501
             );
           } else {
+            const meeting = pointer(289, 146, 35.2, 116, 79);
             const params = reviewing
               ? booking(64.27, testEmail)
               : {
                   reveal: e(35.23, 35.65),
-                  hot: pulse(35.05, 35.57, 0.14),
+                  hot: meeting.over(135, 118, 270, 54) ? 1 : 0,
                   book: e(48.48, 49.4),
                 };
             rect(0, 110, 418, 610, 0, '#070d2a');
             A(0, 192, 418 / 540, () => {
               night(c, t, params);
-              hand(289, 146, 35.2, 116, 79);
+              paintPointer(meeting);
               hand(131, 432, 61.83, -39, -84);
               hand(411, 438, 64.25, -123, 15, 0.3);
             });
@@ -1176,7 +1196,16 @@ function workspace(surface, prints, compact) {
         () => {
           txt('Data', 0, 0, 25, ink, 644);
           txt('This project’s databases and storage.', 0, 35, 16, sr);
-          ui(0, 66, 375, 65, white, 10, t > 66.95 && t < 67.07 ? blue : hair);
+          const openDb = pointer(62, 95, 67.05, 103, -47, 0.23);
+          ui(
+            0,
+            66,
+            375,
+            65,
+            white,
+            10,
+            t < 67.21 && openDb.over(0, 66, 375, 65) ? blue : hair
+          );
           icon('db', 18, 100, 21, sea);
           txt('PostgreSQL', 34, 100, 18, fg, 609);
           txt('Active', 153, 100, 16, sea);
@@ -1189,7 +1218,7 @@ function workspace(surface, prints, compact) {
             icon('reload', 358, 181, 17, sr);
           });
           if (t < 67.21) {
-            hand(62, 95, 67.05, 103, -47, 0.23);
+            paintPointer(openDb);
           }
           if (t >= 67.21) {
             hand(121, 182, 67.72, 24, -58, 0.24);
@@ -1681,6 +1710,7 @@ function workspace(surface, prints, compact) {
         icon('sliders', 28, 27, 19, sr);
         txt('Fen’s settings', 50, 27, 17, ink, 561);
         seg(10, 51, 249, 51, hair);
+        const item = pointer(117, data ? 290 : 378, at + 0.86, -29, -201, 0.33);
         txt('Fen’s workspace', 19, 77, 14.6, sr, 572);
         [
           ['Browser', 'web'],
@@ -1693,13 +1723,13 @@ function workspace(surface, prints, compact) {
           ['Terminal', 'terminal'],
         ].forEach(([label, mark], i) => {
           const y = 114 + 44 * i;
-          if (i === (data ? 4 : 6) && t > at + 0.51) {
+          if (i === (data ? 4 : 6) && item.over(8, y - 20, 243, 40)) {
             rect(8, y - 20, 243, 40, 8, rail);
           }
           icon(mark, 28, y, 18, sr);
           txt(label, 50, y, 16.9, fg, 534);
         });
-        hand(117, data ? 290 : 378, at + 0.86, -29, -201, 0.33);
+        paintPointer(item);
       },
       k
     );
@@ -1835,7 +1865,8 @@ function workspace(surface, prints, compact) {
         A,
         e,
         fade,
-        lin,
+        pointer,
+        paintPointer,
         pulse,
         ui,
         drop,
@@ -2039,6 +2070,8 @@ function workspace(surface, prints, compact) {
     seg,
     night,
     e,
+    pointer,
+    paintPointer,
     hand,
   });
   const { photo, storefront } = printsView;
@@ -2191,16 +2224,23 @@ function workspace(surface, prints, compact) {
     );
     workCard(x, 360, w, submitted ? 1 : 0, true, true, submitted);
     composer(x, 570, w);
-    hand(x + 125, 477, 106.98, 130, -94, 0.36);
     hand(x + 124, 524, 113.1, 153, 49, 0.24);
     fade(pulse(113.09, 114.72, 0.15), () => {
       drop(x + 10, 369, 304, 129, 12);
       txt('How far #2 goes', x + 28, 392, 15, sub, 590);
       txt('Accept', x + 30, 430, 16, ink, 561);
-      rect(x + 18, 451, 288, 39, 7, t > 114.03 ? rail : white);
+      const auto = pointer(x + 156, 468, 114.51, -32, 45, 0.26);
+      rect(
+        x + 18,
+        451,
+        288,
+        39,
+        7,
+        auto.over(x + 18, 451, 288, 39) ? rail : white
+      );
       txt('Accept and merge', x + 30, 470, 16, ink, 597);
       icon('git', x + 284, 470, 18, sub);
-      hand(x + 156, 468, 114.51, -32, 45, 0.26);
+      paintPointer(auto);
     });
     if (right < 1199) {
       A(right, 0, 1, () => {
@@ -2255,6 +2295,8 @@ function workspace(surface, prints, compact) {
     txt,
     mid,
     typed,
+    pointer,
+    paintPointer,
     hand,
     drag,
     check,

@@ -19,6 +19,8 @@ export function createTeam({
   mid,
   typed,
   hand,
+  pointer,
+  paintPointer,
   drag,
   check,
   spin,
@@ -71,7 +73,13 @@ export function createTeam({
       ['Photo journal', 'Kai', 'gem', '#ab97e3', 'Add a date filter'],
       ['Reading list', 'Moss', 'flower', '#a9bf5a', 'Sort by author'],
     ];
-    const hover = pulse(117.55, 119.12, 0.2);
+    const travel = e(117.03, 117.72);
+    const project = pointer(353, 194, 119.7, -42, 269, 0.3);
+    const entering = t < 118.95;
+    const px = entering ? 424 - 113 * travel : project.x;
+    const py = entering ? 352 + 111 * travel : project.y;
+    const hover =
+      t < 119.72 && px >= 258 && px <= 534 && py >= 398 && py <= 487;
     projects.forEach(([title, name, shape, tint, work], i) => {
       const start = 116.73 + i * 0.08;
       const k = e(start, start + 0.36);
@@ -80,7 +88,7 @@ export function createTeam({
         156 + 17 * (1 - k),
         1,
         () => {
-          ui(0, 0, 296, 344, white, 16, i || t < 117.55 ? rule : '#abb7c5');
+          ui(0, 0, 296, 344, white, 16, i || !hover ? rule : '#abb7c5');
           txt(title, 20, 36, 23, ink, 651);
           txt('···', 251, 36, 21, sub, 696);
           dot(26, 76, 5, i ? white : green, i ? sub : green, 1.4);
@@ -112,7 +120,7 @@ export function createTeam({
           txt(i ? 'You' : 'You  ·  Kit', 83, y + 69, 16, sub);
           if (!i) {
             seg(20, 232, 276, 232, rule, 1);
-            rect(10, 242, 276, 89, 10, hover > 0.5 ? rail : white);
+            rect(10, 242, 276, 89, 10, hover ? rail : white);
             rook(42, 284, 43);
             person(61, 299, 'D', 12);
             txt('Rook', 83, 271, 19, ink, 618);
@@ -122,10 +130,21 @@ export function createTeam({
         k
       );
     });
-    const h = e(117.03, 117.72);
-    drag(311 + 113 * (1 - h), 462 - 110 * (1 - h), pulse(117.03, 118.98, 0.2));
-    tip(247, 504, 350, ['Dana joins the project with Rook.'], hover, 61);
-    hand(353, 194, 119.7, -42, 269, 0.3);
+    if (t < 119.72) {
+      tip(
+        247,
+        504,
+        350,
+        ['Dana joins the project with Rook.'],
+        hover ? e(117.55, 117.75) : 0,
+        61
+      );
+      if (entering) {
+        A(px, py, 0.68, () => drag(0, 0), e(117.03, 117.23));
+      } else {
+        paintPointer({ ...project, alpha: 1 });
+      }
+    }
   }
   function heading(board, live = false) {
     ui(241, 15, 151, 38);
@@ -430,7 +449,8 @@ export function createTeam({
       const backlog = map && state3 === 0;
       const phase = rows[id];
       const open = 137.24;
-      if (map && t > open - 0.59 && t < open + 0.42) {
+      const openTask = pointer(446, y, open, 102, 55, 0.24);
+      if (map && openTask.over(293, y - 25, 838, 50)) {
         rect(293, y - 25, 838, 50, 10, '#e9edf2');
       }
       if (backlog) {
@@ -472,7 +492,7 @@ export function createTeam({
         }
       }
       if (map) {
-        hand(446, y, open, 102, 55, 0.24);
+        paintPointer(openTask);
       }
     }
     if (state3 >= 0) {
@@ -621,14 +641,16 @@ export function createTeam({
         icon('close', 510, 26, 18, sub);
         clip(0, 52, 540, 406, 13, () => {
           rect(0, 52, 540, 383, 0, '#0e1636');
+          const meeting = pointer(267, 197, start + 2.35, 131, 75, 0.28);
           A(0, 52, 1, () =>
             night(c, t, {
               west: 1,
               book: 1,
+              hot: meeting.over(135, 170, 270, 54) ? 1 : 0,
               reveal: e(start + 2.39, start + 2.81),
             })
           );
-          hand(267, 197, start + 2.35, 131, 75, 0.28);
+          paintPointer(meeting);
         });
         hand(510, 26, merge - 0.94, -95, 142, 0.23);
       },
