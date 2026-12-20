@@ -335,13 +335,13 @@ const SIDE_BROWSER = {
 // on the drawing timeline, so a change in pace keeps chapter links in sync.
 const TOUR = [
     {
-        id: 'start', duration: 8, intro: 3, cue: 0, title: 'Meet Fen, your AI developer',
-        caption: 'You name the project Night Walk. Fen gets a cloud computer in your Zerops organization.',
+        id: 'start', duration: 8, intro: 3, cue: 0, title: 'Start a project with Zerops Mate',
+        caption: 'Your Mate is an AI developer with a cloud computer in your Zerops organization. You can try changes, review the code and decide what goes live. In this example, you name your Mate Fen and your project Night Walk.',
     },
     {
         id: 'connect', duration: 7, cue: 7.23, title: 'Connect your coding agents',
         guide: { label: 'Switch coding agents', to: '/mate/working-with-your-mate#agents' },
-        caption: 'Connect your own coding agents with a supported subscription or API key. Here you paste the code from Claude and use Opus. In Fen’s settings, open Agents and choose Sign in another agent. You can connect Codex too, then switch agents for a second opinion.',
+        caption: 'Connect your own coding agents with a supported subscription or API key. Here you sign in to Claude Code and use Opus. In your Mate’s settings, go to Agents → Sign in another agent to connect Codex too. You can switch agents for a second opinion.',
     },
     {
         id: 'request', duration: 7, cue: 13.93, title: 'Describe the first version',
@@ -349,11 +349,11 @@ const TOUR = [
         caption: 'Expand Working to see Fen check the project and start the web service.',
     },
     {
-        id: 'infrastructure', duration: 9, cue: 22, title: 'See what runs behind the page',
+        id: 'infrastructure', duration: 9, cue: 22, title: 'Inspect your development services',
         caption: 'Fen starts a real web service and saves the code in private Git. Choose Fen → Services to see the Draft pool beside Fen’s computer. Each Draft runs in its own sandbox with a Git branch and a dev server. Several can run in parallel and share a development database.',
     },
     {
-        id: 'draft', duration: 9, cue: 30.77, title: 'Try a running Draft',
+        id: 'draft', duration: 9, cue: 30.77, title: 'Try and refine the Draft',
         request: 'Let 12 people reserve a spot. Save bookings in PostgreSQL.',
         caption: 'Open web and try the button. Keep typing in the same chat to add bookings to Draft #1.',
     },
@@ -385,22 +385,22 @@ const TOUR = [
         caption: 'Choose Trying it out for this example and confirm. Lightweight Core is free. Zerops still charges for running services. Production gets its own web service and database. Test bookings stay in development.',
     },
     {
-        id: 'visitor', duration: 9, cue: 86.87, title: 'Take the first real booking',
+        id: 'visitor', duration: 9, cue: 86.87, title: 'Check that production data is separate',
         caption: 'The public site starts with 12 spots. A visitor books one. The two Zerops projects each have their own PostgreSQL database. The test booking stays in development. Only the visitor’s booking counts in Production. With permission, Fen can read Production logs.',
     },
     {
-        id: 'prints', duration: 9, cue: 95.67, title: 'Turn six photos into a shop',
+        id: 'prints', duration: 9, cue: 95.67, title: 'Update an app while it’s live',
         request: 'Add a shop for these six prints at €20 each. Let people order online and pay at the walk.',
         guide: { label: 'Attach files', to: '/mate/working-with-your-mate#attachments' },
         caption: 'Drop six photos into the conversation and send your request. Fen starts a second change while visitors can still book a spot.',
     },
     {
-        id: 'cart', duration: 11, cue: 105.93, title: 'Test a print order in Draft #2',
+        id: 'cart', duration: 11, cue: 105.93, title: 'Test a change and let it merge automatically',
         caption: 'Open web, choose a print, add it to the cart and place a test order. When you see the correct price and pickup details, open the arrow beside Accept. Choose Accept and merge so #2 joins main automatically once all checks and merge requirements pass.',
     },
     {
         id: 'projects', duration: 7, cue: 116.75, title: 'Find the team’s project',
-        caption: 'The walk now has two organizers. Find Night Walk in Overview. You work with Fen and Dana works with Rook. Each Mate has its own development project. Both contribute to the same app through private Git.',
+        caption: 'Open the shared project in Overview. You work with Fen and Dana works with Rook. Each Mate has its own development project. Both contribute to the same app through private Git.',
     },
     {
         id: 'task', duration: 7, cue: 121.92, title: 'Post a task for the team',
@@ -409,7 +409,7 @@ const TOUR = [
         caption: 'In Task Board, select New task. Choose Put on board. Here the task waits in Backlog for a teammate. An automated Mate could pick it up instead.',
     },
     {
-        id: 'board', duration: 7, cue: 128.2, title: 'See who took the task',
+        id: 'board', duration: 7, cue: 128.2, title: 'Work on two changes in parallel',
         caption: 'Dana takes the task with Rook and accepts the map for review. Two changes are now in review. The shop can merge automatically. The map needs your review.',
     },
     {
@@ -433,21 +433,21 @@ const TOUR = [
     },
     {
         id: 'verify', duration: 9, cue: 165.85, title: 'Verify the update',
-        caption: 'The new address opens the same site, now with the West gate map and all six prints. There are still 11 spots left because the original booking stayed in Production. A visitor orders a Base camp print for €20 and will pay at pickup. Tell anyone who booked earlier about the new meeting point.',
+        caption: 'The new address opens the same site, now with the West gate map and all six prints. There are still 11 spots left because the original booking stayed in Production. A visitor orders a Base camp print for €20 and will pay at pickup.',
     },
     {
         id: 'parallel', duration: 9, cue: 174, title: 'Try several ideas in parallel',
         guide: { label: 'Work in parallel', to: '/mate/team#mates' },
-        caption: 'The organizers are adding more walks. Kit, Dana and Jo each work with a Mate on a different change. Each accepted change gets its own Preview when its build passes. A reviewer can try each one while the public site keeps taking bookings.',
+        caption: 'Kit, Dana and Jo each work with a Mate on a different change. Each accepted change gets its own Preview when its build passes. A reviewer can try each one while the public site keeps taking bookings.',
     },
     {
         id: 'demo', duration: 7, cue: 183, title: 'Keep a demo ready',
         guide: { label: 'Set up a Stage', to: '/mate/which-address#need-stage' },
-        caption: 'The organizers need a stable link for a demo. Choose Add a Stage… on the project page. Open Options and name it Demo. Build from main, choose Only manually and use sample data. The Stage runs in a separate Zerops project and incurs its own charges.',
+        caption: 'For a stable demo address, choose Add a Stage… on the project page. Open Options and name it Demo. Build from main, choose Only manually and use sample data. The Stage runs in a separate Zerops project and incurs its own charges.',
     },
     {
-        id: 'recap', duration: 5, cue: 190, title: 'Return to Night Walk',
-        caption: 'Three Mates now contribute to the same repository. The organizers can keep showing Demo while changes are in review. Visitors at go.matewalk.com still use Production v0.1.1.',
+        id: 'recap', duration: 5, cue: 190, title: 'Keep building after release',
+        caption: 'Three Mates now contribute to one repository. Your team can try changes in Previews and show a stable demo on Stage. Visitors keep using the last release in Production until you publish the next one.',
     },
 ];
 
