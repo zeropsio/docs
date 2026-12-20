@@ -1,5 +1,7 @@
 // Playback, replay and seeking draw the same frame at the same time.
 // All measurements are in a 1200 by 720 workspace, independent of pixel density.
+import { explain } from './explain';
+import { drawDomains } from './domains';
 import icons from './icons.json';
 import { portrait } from './portrait';
 import { PUT_LIVE, TOUR } from '../fixture.cjs';
@@ -14,15 +16,17 @@ const H = 720;
 function sceneTime(seconds) {
   for (const [i, scene] of TOUR.entries()) {
     if (seconds < scene.duration) {
-      const end = TOUR[i + 1]?.cue ?? 162;
+      const end = TOUR[i + 1]?.cue ?? 195;
       return scene.cue + ((end - scene.cue) * seconds) / scene.duration;
     }
     seconds -= scene.duration;
   }
-  return 162;
+  return 195;
 }
 
 export function createFilm(surface, prints) {
+  // Prepare the landscape once during loading, before the Draft opens.
+  night(surface.getContext('2d', { alpha: false }), 0, { landscape: true });
   const full = workspace(surface, prints, false);
   let vertical;
   return (seconds) => {
@@ -164,19 +168,6 @@ function workspace(surface, prints, compact) {
     const g = c.createLinearGradient(x, y, X, Y);
     colors.forEach((v, i) => g.addColorStop(i / (colors.length - 1), v));
     return g;
-  }
-  function shadow(x, y, w, h, r, s = 1) {
-    for (let k = 1; k <= 15; k++) {
-      const i = k ** 1.25 * s;
-      rect(
-        x - i,
-        y + i * 0.17,
-        w + 2 * i,
-        h + 2 * i,
-        r + i,
-        k <= 4 ? '#03143205' : '#03143202'
-      );
-    }
   }
   function font(sz, bold) {
     c.font = bold + ' ' + sz + 'px Inter, Arial, sans-serif';
@@ -353,7 +344,7 @@ function workspace(surface, prints, compact) {
   function eyes(size) {
     const close = [
       0.88, 3.54, 6.41, 12.3, 14.18, 21.5, 23.98, 27.75, 45.68, 49, 71.3, 92.9,
-      118.4,
+      118.4, 176.38, 190.28, 192.88, 194.62,
     ].reduce((r, u) => r + Math.exp(-((t - u) ** 2) / 0.0038), 0);
     const h = (size >= 39 ? 1 - 0.94 * close : 1) * 24;
     const look = size > 60 ? 2.45 * sin(t * 1.35) : 0;
@@ -369,6 +360,7 @@ function workspace(surface, prints, compact) {
   const green = '#31854e';
   Object.assign(pict, {
     folder: 'M3 5Q3 4 5 4H9L12 7H20Q21 7 21 9V18Q21 20 19 20H5Q3 20 3 18Z',
+    right: 'M9 5l7 7-7 7',
     grid: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
     board: 'M3 4h18v16H3z M8 8v7 M12 8v4 M16 8v6',
     person: 'M8 7a4 4 0 1 1 8 0a4 4 0 1 1-8 0M5 21v-2a7 6 0 0 1 14 0v2',
@@ -641,85 +633,92 @@ function workspace(surface, prints, compact) {
             const top = y + 87 * i + (i ? 288 * space : 0);
             if (i === 0 && expand > 0) {
               ui(-228, top, 456, 77 + 288 * space, white, 13);
-              fade(connected, () => {
+              fade(e(0.73, 1, connected), () => {
                 check(-196, top + 38, 15);
                 txt('Signed in with Claude Code.', -167, top + 38, 18, fg, 618);
               });
-              fade(space, () => {
-                ui(-215, top + 11, 39, 39, soft, 9, hair);
-                logo(k, -196, top + 31, 23);
-                txt(
-                  'Connect your Claude subscription',
-                  -163,
-                  top + 31,
-                  17.4,
-                  ink,
-                  635
-                );
-                icon('close', 201, top + 31, 15, sr);
-                seg(-228, top + 61, 228, top + 61, hair);
-                const pasted = t >= 12.39;
-                check(-197, top + 88, 13);
-                txt(
-                  'Claude is open in a new tab.',
-                  -167,
-                  top + 88,
-                  16.3,
-                  sub,
-                  491
-                );
-                txt('Open again', -167, top + 121, 15.4, sub, 598);
-                for (const [index, yy] of [
-                  [2, 159],
-                  [3, 254],
-                ]) {
-                  dot(-197, top + yy, 13, rail, hair, 1.3);
-                  mid(String(index), -197, top + yy, 14.4, fg, 640);
-                }
-                txt('Paste the code Claude shows you.', -167, top + 159, 16.6);
-                rect(
-                  -167,
-                  top + 179,
-                  374,
-                  47,
-                  9,
-                  white,
-                  pasted ? rule : '#62b0ff',
-                  pasted ? 1.5 : 2.5
-                );
-                if (!pasted) {
-                  txt('Paste the code', -154, top + 202, 16.5, sr);
-                  if (t > 11.32) {
-                    rect(-156, top + 192, 1.7, 21, 0, blue);
+              fade(e(0.15, 0.83, space), () =>
+                clip(-228, top, 456, 77 + 288 * space, 13, () => {
+                  ui(-215, top + 11, 39, 39, soft, 9, hair);
+                  logo(k, -196, top + 31, 23);
+                  txt(
+                    'Connect your Claude subscription',
+                    -163,
+                    top + 31,
+                    17.4,
+                    ink,
+                    635
+                  );
+                  icon('close', 201, top + 31, 15, sr);
+                  seg(-228, top + 61, 228, top + 61, hair);
+                  const pasted = t >= 12.39;
+                  check(-197, top + 88, 13);
+                  txt(
+                    'Claude is open in a new tab.',
+                    -167,
+                    top + 88,
+                    16.3,
+                    sub,
+                    491
+                  );
+                  txt('Open again', -167, top + 121, 15.4, sub, 598);
+                  for (const [index, yy] of [
+                    [2, 159],
+                    [3, 254],
+                  ]) {
+                    dot(-197, top + yy, 13, rail, hair, 1.3);
+                    mid(String(index), -197, top + yy, 14.4, fg, 640);
                   }
-                  // The keystroke is an annotation, outside the input.
-                  fade(pulse(11.44, 12.39, 0.14), () => {
-                    rect(93, top + 184, 103, 37, 8, ink);
-                    mid('⌘ V   Paste', 145, top + 202, 15.5, white, 610);
-                  });
-                } else {
-                  txt('sample…demo', -152, top + 202, 16.3, fg, 553);
-                  spin(29, top + 202, 7, sr);
-                  txt('Checking the code…', 47, top + 202, 14.8, sr, 528);
-                }
-                txt(
-                  'Fen signs in as soon as you paste it.',
-                  -167,
-                  top + 254,
-                  16.5
-                );
-                seg(-227, top + 280, 227, top + 280, hair);
-                fit(
-                  'Fen runs on your account. Only you can give it tasks.',
-                  -210,
-                  top + 305,
-                  420,
-                  15,
-                  sr,
-                  487
-                );
-                txt('Show what’s happening', -210, top + 339, 15, sub, 572);
-              });
+                  txt(
+                    'Paste the code Claude shows you.',
+                    -167,
+                    top + 159,
+                    16.6
+                  );
+                  rect(
+                    -167,
+                    top + 179,
+                    374,
+                    47,
+                    9,
+                    white,
+                    pasted ? rule : '#62b0ff',
+                    pasted ? 1.5 : 2.5
+                  );
+                  if (!pasted) {
+                    txt('Paste the code', -154, top + 202, 16.5, sr);
+                    if (t > 11.32) {
+                      rect(-156, top + 192, 1.7, 21, 0, blue);
+                    }
+                    // The keystroke is an annotation, outside the input.
+                    fade(pulse(11.44, 12.39, 0.14), () => {
+                      rect(93, top + 184, 103, 37, 8, ink);
+                      mid('⌘ V   Paste', 145, top + 202, 15.5, white, 610);
+                    });
+                  } else {
+                    txt('sample…demo', -152, top + 202, 16.3, fg, 553);
+                    spin(29, top + 202, 7, sr);
+                    txt('Checking the code…', 47, top + 202, 14.8, sr, 528);
+                  }
+                  txt(
+                    'Fen signs in as soon as you paste it.',
+                    -167,
+                    top + 254,
+                    16.5
+                  );
+                  seg(-227, top + 280, 227, top + 280, hair);
+                  fit(
+                    'Fen runs on your account. Only you can give it tasks.',
+                    -210,
+                    top + 305,
+                    420,
+                    15,
+                    sr,
+                    487
+                  );
+                  txt('Show what’s happening', -210, top + 339, 15, sub, 572);
+                })
+              );
               return;
             }
             fade(1 - 0.55 * space, () => {
@@ -745,7 +744,7 @@ function workspace(surface, prints, compact) {
             hand(186, 373, 10.79, -96, 123, 0.25);
           });
         },
-        1 - e(13.45, 13.92)
+        1 - e(13.45, 13.69)
       );
     });
   }
@@ -967,94 +966,7 @@ function workspace(surface, prints, compact) {
     hand(226, 32, 44.47, -68, 112, 0.25);
     hand(84, 32, 48.34, 135, 81, 0.26);
   }
-  // A cutaway into the repository. The branch joins main only on Merge.
-  function repository(x, w) {
-    const appear = e(54.12, 54.57);
-    A(
-      x,
-      83 + 9 * (1 - appear),
-      1,
-      () => {
-        const start = 107;
-        const end = w - 84;
-        const page = start + (end - start) * 0.35;
-        const form = start + (end - start) * 0.77;
-        const merge = e(69.95, 71.19);
-        const built = t >= 59.73;
-        const dark = '#42516a';
-        const track = '#c9d3df';
-        const branch = review;
-        const lane = 142;
-        const top = 88;
-        const head = w - 36;
-        rect(0, 0, w, 220, 15, '#edf1f6');
-        icon('lock', 29, 27, 18, dark);
-        txt('Private Git', 47, 27, 19, ink, 641);
-        txt('Night Walk   /   2 commits', w - 22, 27, 16, sub, 550, 'right');
-        icon('git', 29, top, 19, branch);
-        txt('#1', 49, top, 17, branch, 662);
-        txt('main', 22, lane, 18, dark, 650);
-        seg(start - 27, lane, head, lane, track, 4);
-        const fork = `M${start} ${lane} C${start + 45} ${lane} ${start + 21} ${top} ${start + 68} ${top} H${form}`;
-        clip(start - 3, 45, (form - start + 12) * e(54.5, 56.9), 112, 0, () => {
-          path(fork, null, branch, 4);
-        });
-        dot(start, lane, 8, white, dark, 4);
-        [
-          [page, 'Page', 55.35],
-          [form, 'Bookings', 56.4],
-        ].forEach(([pos, title, at]) => {
-          const k = e(at, at + 0.39);
-          fade(k, () => {
-            dot(pos, top, 9 * k, white, branch, 4);
-            mid(title, pos, 62 + 4 * (1 - k), 17, ink, 603);
-          });
-        });
-        if (merge > 0) {
-          clip(form - 2, top - 5, (end - form + 10) * merge, 72, 0, () => {
-            path(
-              `M${form} ${top} C${end - 40} ${top} ${end - 57} ${lane} ${end} ${lane}`,
-              null,
-              green,
-              4
-            );
-          });
-          fade(e(70.83, 71.3), () => {
-            seg(start + 10, lane, head, lane, green, 4);
-            dot(end, lane, 12, green, white, 2);
-            icon('check', end, lane, 14, white, 2.4);
-          });
-        }
-        seg(21, 167, w - 21, 167, '#d7dee7', 1.3);
-        if (merge === 1) {
-          check(31, 193, 12);
-        } else if (!built) {
-          icon('git', 31, 193, 20, review);
-        } else {
-          icon('pr', 31, 193, 20, review);
-        }
-        fit(
-          !built
-            ? 'Preview combines #1 and main without merging.'
-            : t < 65.4
-              ? 'Test the pull request. Main is unchanged.'
-              : t < 69.65
-                ? 'Check the saved booking before merging.'
-                : merge < 1
-                  ? 'Merging #1 into main…'
-                  : 'Your team has the code. Release it when you’re ready.',
-          53,
-          193,
-          w - 70,
-          17.4,
-          ink,
-          553
-        );
-      },
-      appear
-    );
-  }
-  function talk(right) {
+  function talk(right, still) {
     const w = Math.min(711, right - 222 - 44);
     const x = (right + 222 - w) / 2;
     const xc = x + w / 2;
@@ -1105,7 +1017,7 @@ function workspace(surface, prints, compact) {
       );
       if (t > 21.3 && t < 23) {
         if (t < 22.13) {
-          hand(compact ? 577 : 465, 34, 22, 25, 84, 0.19);
+          hand(465, 34, 22, 25, 84, 0.19);
         }
       }
       return;
@@ -1123,34 +1035,43 @@ function workspace(surface, prints, compact) {
       composer(x, 557, w, [], 0, 0, false, true);
       return;
     }
-    if (n === 0) {
-      const msgs = updated
-        ? [
-            'I added the booking form and connected PostgreSQL.',
-            'Try the Draft. Accept it to build a Preview for review.',
-          ]
-        : [
-            'I saved the page in private Git and tested the button.',
-            'Open web below to try it beside our chat.',
-          ];
-      const top = 89;
-      const req = updated ? edit : request;
-      const promptW = updated ? 365 : Math.min(w - 8, 489);
-      bubble(x + w - promptW, top, promptW, req);
-      reply(
-        x,
-        186,
-        w,
-        msgs,
-        updated
-          ? 'worked for 1m 28s · 3 commands'
-          : 'worked for 52s · 1 page checked'
-      );
-    } else {
-      repository(x, w);
-    }
-    const topCard = 330 - 13 * open;
+    const msgs = updated
+      ? [
+          'I added the booking form and connected PostgreSQL.',
+          'Try the Draft. Accept it to build a Preview for review.',
+        ]
+      : [
+          'I saved the page in private Git and tested the button.',
+          'Open web below to try it beside our chat.',
+        ];
+    const top = 89;
+    const req = updated ? edit : request;
+    const promptW = updated ? 365 : Math.min(w - 8, 489);
+    bubble(x + w - promptW, top, promptW, req);
+    reply(
+      x,
+      186,
+      w,
+      msgs,
+      updated
+        ? 'worked for 1m 28s · 3 commands'
+        : 'worked for 52s · 1 page checked'
+    );
+    const topCard = still ? 426 : 330 - 13 * open;
     workCard(x, topCard, w, n, false, updated, busy);
+    if (still) {
+      ui(x, 643, w, 57, white, 12);
+      txt(
+        'Describe what you want to build or change…',
+        x + 18,
+        672,
+        16,
+        sr,
+        465
+      );
+      icon('paperclip', x + w - 34, 672, 18, sr);
+      return;
+    }
     const compY = 557 - 25 * open;
     composer(x, compY, w, isEditing ? edit : [], 38.52, 40.86, isEditing);
     if (t >= 65.35 && t < 65.88) {
@@ -1165,10 +1086,13 @@ function workspace(surface, prints, compact) {
     }
     hand(x + w - 29, compY + (isEditing ? 123 : 98), 41.46, -146, -73, 0.23);
     hand(x + 58, topCard + 163, 54.08, 141, 55, 0.35);
-    hand(x + 60, topCard + 163, 69.59, 121, 33, 0.36);
+    hand(x + 60, topCard + 163, 69.59, 121, 33, 0.17);
     hand(x + 63, topCard + 120, 76.52, 146, 52, 0.24);
   }
 
+  const domain = 'walk.example.org';
+  const testEmail = 'mate@zerops.io';
+  const visitorEmail = 'karlos@zerops.io';
   const address = 'web-4b2c.prg1.zerops.app';
   function booking(when, example) {
     return {
@@ -1193,7 +1117,7 @@ function workspace(surface, prints, compact) {
       seg(0, 0, 0, 720, rule);
       tabs(data ? 'data' : 'web');
       A(
-        -db * 30,
+        0,
         0,
         1,
         () => {
@@ -1217,7 +1141,7 @@ function workspace(surface, prints, compact) {
             );
           } else {
             const params = reviewing
-              ? booking(65.07, 'alex@example.com')
+              ? booking(64.27, testEmail)
               : {
                   reveal: e(35.23, 35.65),
                   hot: pulse(35.05, 35.57, 0.14),
@@ -1227,8 +1151,8 @@ function workspace(surface, prints, compact) {
             A(0, 192, 418 / 540, () => {
               night(c, t, params);
               hand(289, 146, 35.2, 116, 79);
-              hand(131, 432, 62.63, -39, -84);
-              hand(411, 438, 65.05, -123, 15, 0.3);
+              hand(131, 432, 61.83, -39, -84);
+              hand(411, 438, 64.25, -123, 15, 0.3);
             });
             rect(
               0,
@@ -1264,7 +1188,7 @@ function workspace(surface, prints, compact) {
             }
           }
         },
-        1 - db
+        1 - e(0, 0.52, db)
       );
       A(
         21 + 50 * (1 - db),
@@ -1300,12 +1224,12 @@ function workspace(surface, prints, compact) {
             A(0, 277 + (1 - p) * 9, 1, () => {
               rect(0, 0, 374, 52, 7, '#e5f6ec');
               txt('1', 15, 26, 17.6);
-              txt('alex@example.com', 74, 26, 18, fg, 532);
+              txt(testEmail, 74, 26, 18, fg, 532);
               txt('Rows 1–1', 0, 91, 16, sr);
             });
           });
         },
-        db
+        e(0.51, 1, db)
       );
     });
   }
@@ -1313,14 +1237,23 @@ function workspace(surface, prints, compact) {
   function projectData(edge, booked) {
     // Match the row seen in Fen → Data. Only the public site writes to Production.
     A(edge, 0, 1, () => {
-      rect(0, 0, 588, H, 0, paper);
+      rect(
+        0,
+        0,
+        588,
+        H,
+        0,
+        grad(0, 0, 588, H, '#f8f6ff', '#f9fbfe', '#e8f6f2')
+      );
       seg(0, 0, 0, H, rule);
-      zerops(49, 60, 30);
-      txt('Two Zerops projects', 86, 60, 31, ink, 660);
+      icon('db', 46, 34, 22, review);
+      txt('Behind the scenes', 69, 34, 18, review, 620);
+      zerops(49, 82, 28);
+      txt('Two Zerops projects', 85, 82, 29, ink, 660);
       txt(
         'A release deploys code. Test data stays in development.',
         35,
-        110,
+        125,
         19,
         sub,
         490,
@@ -1364,14 +1297,7 @@ function workspace(surface, prints, compact) {
                 183 + 8 * (1 - row),
                 1,
                 () => {
-                  txt(
-                    live ? 'visitor@example.com' : 'alex@example.com',
-                    0,
-                    0,
-                    20,
-                    ink,
-                    553
-                  );
+                  txt(live ? visitorEmail : testEmail, 0, 0, 20, ink, 553);
                   txt(
                     live ? 'Visitor booking' : 'Test booking',
                     432,
@@ -1409,12 +1335,13 @@ function workspace(surface, prints, compact) {
     const pane = second ? W : W - 588 * (compact ? 1 : e(86.97, 87.75));
     rect(110, 55, pane - 145, 36, 19, '#f1f3f5');
     icon('lock', 133, 73, 16, sr);
-    txt(address, 154, 73, 16, ink, 570);
+    txt(second ? domain : address, 154, 73, 16, ink, 570);
     if (second) {
       storefront(t);
+      hand(159, 23, 173.92, 83, 91, 0.21);
       return;
     }
-    const scene = booking(90.81, 'visitor@example.com');
+    const scene = booking(90.81, visitorEmail);
     // Fill the whole tab with the night sky and keep the form in a focused central column.
     rect(0, 100, W, 620, 0, '#070d2a');
     clip(0, 100, W, 620, 0, () => {
@@ -1445,7 +1372,6 @@ function workspace(surface, prints, compact) {
   // release timeline, with the version and the confirmation slider instead.
   function ship(second) {
     const confirm = second ? 149.36 : 80.3;
-    const started = e(confirm, confirm + 0.34);
     const before = 1 - e(confirm, confirm + 0.14);
     const after = e(confirm + 0.16, confirm + 0.34);
     const ends = second
@@ -1563,47 +1489,96 @@ function workspace(surface, prints, compact) {
         }
       });
     }
-    function firstRelease() {
+    function confirmProduction(open) {
       const pick = 78.45;
       const chosen = e(pick, pick + 0.18);
-      fade(pending, () => {
-        dot(31, 130, 4, null, '#bfc4cb', 1.8);
-        txt('Stage', 46, 130, 17, ink, 560);
-        txt('·  Optional', 101, 130, 16, quiet, 460);
-        outline(391, 130, 97, 'Add stage');
-      });
-      fade(finished, web);
-      if (t < pick) {
-        dot(p, 176, 12, white, ring, 1.8);
-      } else {
-        tick(176, pick);
-      }
-      txt('Who is it for?', x, 176, 17, ink, 600);
-      guide(176, 136);
+      txt('Put Night Walk live', 26, 42, 26, ink, 661);
+      txt(
+        'Your app at its public address, for the people who use it.',
+        26,
+        81,
+        16.5,
+        quiet,
+        465,
+        'left',
+        460
+      );
+      txt(PUT_LIVE.ask, 26, 126, 19, ink, 602);
       PUT_LIVE.choices.forEach(({ title, core }, i) => {
-        const left = x + 215 * i;
-        fade(i ? 1 - 0.48 * started : 1, () => {
-          rect(left, 199, 206, 80, 13, !i && chosen > 0.5 ? paper : '#eff1f3');
-          if (!i) {
-            fade(0.28 * e(77.8, 78.39) + 0.72 * chosen, () =>
-              rect(left, 199, 206, 80, 13, null, selected, 1.7)
-            );
-          }
-          txt(title, left + 14, 224, 17.5, ink, 610);
-          txt(core, left + 14, 254, 15.5, quiet, 480);
+        const left = 26 + 236 * i;
+        const active = i === 0 && chosen > 0.5;
+        rect(
+          left,
+          150,
+          226,
+          79,
+          12,
+          active ? white : '#f0f2f4',
+          active ? selected : hair,
+          active ? 2 : 1
+        );
+        txt(title, left + 16, 175, 18, ink, 618);
+        txt(core, left + 16, 204, 16.5, quiet, 490);
+      });
+
+      rect(26, 250, 462, 124 + 43 * open, 13, '#f0f2f4');
+      txt('Goes out', 44, 275, 16, quiet, 490);
+      txt('1 change', 131, 275, 16.5, ink, 567);
+      A(224, 275, 1, () => icon('chev', 0, 0, 17, quiet), 1, PI * open);
+      fade(open, () => {
+        pill('#1', 131, 310, 36);
+        fen(191, 310, 21);
+        txt('Fen', 211, 310, 16, quiet, 510);
+        txt('Night Walk reservations', 258, 310, 16, ink, 574);
+      });
+      A(0, 43 * open, 1, () => {
+        txt('Creates', 44, 312, 16, quiet, 490);
+        txt(
+          'Night Walk – production with web, db',
+          131,
+          312,
+          16,
+          ink,
+          526,
+          'left',
+          338
+        );
+        txt('Costs', 44, 349, 16, quiet, 490);
+        txt(
+          chosen > 0.5 ? 'Lightweight Core · free' : 'Follows who it is for',
+          131,
+          349,
+          16,
+          ink,
+          526
+        );
+        icon('chev', 105, 413, 17, quiet);
+        txt('Options', 26, 413, 17, quiet, 540);
+        seg(0, 455, 514, 455, hair);
+        if (!chosen) {
+          txt('Choose who it is for first.', 26, 498, 15, quiet, 500);
+        }
+        txt('Cancel', 265, 498, 17, ink, 567);
+        const push = pulse(confirm - 0.14, confirm + 0.19, 0.14);
+        A(421, 498, 1 - 0.045 * push, () => {
+          rect(-67, -22, 134, 44, 10, chosen < 0.4 ? '#dfe1e4' : ink);
+          mid('Put it live', 0, 0, 18, chosen < 0.4 ? quiet : white, 590);
         });
       });
-      fade(before, () => {
-        rect(13, 291, 488, 54, 10, '#eff1f3');
-        dot(p, 318, 14, '#dbdfe4');
-        mid('K', p, 318, 14, quiet, 630);
-        dot(p + 12, 306, 5, '#ffa725', white, 2);
-        const push = pulse(confirm - 0.14, confirm + 0.19, 0.14);
-        A(128, 318, 1 - 0.045 * push, () => {
-          rect(-64, -19, 128, 38, 9, chosen < 0.4 ? '#dfe1e4' : ink);
-          mid('Put it live', 0, 0, 20, chosen < 0.4 ? quiet : white, 570);
-        });
-        txt('Already live elsewhere…', 210, 318, 16.5, '#1269bc', 520);
+      hand(159, 199, pick, 110, -69, 0.24);
+      fade(e(78.68, 78.77), () => hand(197, 275, 79.18, -43, -78, 0.28));
+      hand(427, 541, confirm, -145, -136, 0.24);
+    }
+    function firstRelease() {
+      fade(finished, web);
+      fade(pending, () => {
+        txt('Production', 26, 130, 17, quiet, 555);
+        txt('Setting up a separate Zerops project', 26, 171, 20, ink, 593);
+        rect(26, 199, 462, 76, 12, '#eff1f3');
+        icon('web', 57, 237, 23, sea);
+        txt('web', 81, 237, 18, ink, 570);
+        icon('db', 228, 237, 23, sea);
+        txt('PostgreSQL', 253, 237, 18, ink, 570);
       });
       fade(after * pending, () => {
         tick(318, confirm + 0.16);
@@ -1619,11 +1594,9 @@ function workspace(surface, prints, compact) {
         rect(419, 315, 11, 13, 2, '#f1f3f5', quiet, 1.6);
         icon('open', 471, 318, 17, quiet);
       });
-      fade(started, () => guide(318, 49));
+      guide(318, 49);
       timeline(367, 40);
       fade(pending, () => changes(548));
-      hand(193, 232, pick, 110, -69, 0.48);
-      hand(156, 327, confirm, 47, -78, 0.42);
     }
     function updateRelease() {
       const slide = e(148.0, 149.32);
@@ -1675,9 +1648,26 @@ function workspace(surface, prints, compact) {
       txt('Board', 56, 615, 17.5, ink, 570);
     }
     A(343, 35, 1, () => {
-      const h = second ? 650 : 650 - 91 * e(liveAt + 0.14, liveAt + 0.44);
-      shadow(0, 0, 514, h, 19, 0.9);
+      const choosing = !second && t < confirm + 0.15;
+      const open = e(79.2, 79.42);
+      const h = choosing
+        ? 540 + 43 * open
+        : second
+          ? 650
+          : 650 - 91 * e(liveAt + 0.14, liveAt + 0.44);
+      if (choosing) {
+        c.translate(0, (650 - h) / 2);
+      }
+      c.save();
+      c.shadowColor = '#03143226';
+      c.shadowBlur = 22;
+      c.shadowOffsetY = 12;
       rect(0, 0, 514, h, 19, paper, line, 1.3);
+      c.restore();
+      if (choosing) {
+        confirmProduction(open);
+        return;
+      }
       txt('Night Walk', 26, 33, 16.5, quiet, 560);
       A(130, 33, 1, () => path('M-3 -5L2 0 -3 5', null, quiet, 1.8));
       icon('close', 476, 72, 21, quiet);
@@ -1688,11 +1678,7 @@ function workspace(surface, prints, compact) {
         updateRelease();
       } else {
         txt(
-          live > 0.5
-            ? 'v0.1.0 is live'
-            : started > 0.5
-              ? 'Putting it live'
-              : 'Put it live',
+          live > 0.5 ? 'v0.1.0 is live' : 'Putting it live',
           26,
           72,
           24,
@@ -1855,13 +1841,103 @@ function workspace(surface, prints, compact) {
     c.lineJoin = 'round';
     c.lineCap = 'round';
     const right = compact
-      ? t < 22.93 || t >= 69.65
+      ? t < 22.93 || t >= 70.16
         ? W
         : W - 418
       : contentRight();
     rect(0, 0, W, H, 0, paper);
-    if ((t >= 86.88 && t < 94.06) || t >= 153.87) {
-      publicTab(t >= 153.87);
+    if (t >= 153.85 && t < 165.85) {
+      left();
+      team.overview(t);
+      drawDomains({
+        t,
+        compact,
+        c,
+        A,
+        e,
+        fade,
+        lin,
+        pulse,
+        ui,
+        drop,
+        rect,
+        seg,
+        dot,
+        icon,
+        txt,
+        mid,
+        typed,
+        hand,
+        check,
+        spin,
+        tip,
+        ink,
+        sub,
+        rule,
+        white,
+        rail,
+        blue,
+        sea,
+        green,
+        paper,
+        domain,
+      });
+      c.restore();
+      return;
+    }
+    if ((t >= 86.88 && t < 94.06) || (t >= 165.85 && t < 174)) {
+      publicTab(t >= 165.85);
+      c.restore();
+      return;
+    }
+    // Explanations temporarily replace the UI. Leave time to see the action
+    // and its result in Mate on both sides of each cut.
+    const inset = compact
+      ? 0
+      : pulse(54.43, 59.98, 0.24) +
+        pulse(70.01, 75.44, 0.32) +
+        pulse(142.87, 145.12, 0.15);
+    const closeUp =
+      compact &&
+      ((t >= 54.53 && t < 59.74) ||
+        (t >= 70.16 && t < 75.31) ||
+        (t >= 142.94 && t < 145.05));
+    const explainNow = () =>
+      explain({
+        c,
+        t,
+        compact,
+        A,
+        clip,
+        rect,
+        dot,
+        seg,
+        path,
+        txt,
+        mid,
+        grad,
+        icon,
+        e,
+        fade,
+        check,
+        fen,
+        rook,
+        night,
+        photo,
+        ink,
+        sub,
+        white,
+        review,
+        sea,
+      });
+    if (inset === 1 || closeUp || (t >= 174 && t < 183)) {
+      explainNow();
+      c.restore();
+      return;
+    }
+    if (t >= 183) {
+      left();
+      team.project(t);
       c.restore();
       return;
     }
@@ -1885,7 +1961,7 @@ function workspace(surface, prints, compact) {
         onboarding();
       }
       if (t > 13.45) {
-        fade(e(13.45, 13.93), () => {
+        fade(e(13.68, 13.93), () => {
           if (t >= 91.82) {
             nextAct();
             return;
@@ -1893,7 +1969,7 @@ function workspace(surface, prints, compact) {
           topbar(right);
           const showServices =
             (t >= 22.93 && t < 32.87) || (t >= 44.54 && t < 48.41);
-          talk(right);
+          talk(right, still);
           if (showServices) {
             services(t > 40, right);
           } else if (right < 1199) {
@@ -1908,6 +1984,7 @@ function workspace(surface, prints, compact) {
         });
       }
     });
+    fade(inset, explainNow);
     const second = t >= 95;
     const modal = second ? e(145.5, 145.89) : pulse(76.5, 87.65, 0.38);
     if (modal && (!compact || t >= (second ? 145.68 : 76.73))) {
@@ -1944,7 +2021,7 @@ function workspace(surface, prints, compact) {
                 ];
           A(
             compact ? 882 : 867 + 9 * (1 - shown),
-            compact ? 122 : second ? 214 : choosing ? 233 : 357,
+            compact ? 122 : second ? 214 : choosing ? 210 : 357,
             1,
             () => {
               rect(0, 0, 312, 104, 11, '#18191deb');
@@ -1955,7 +2032,11 @@ function workspace(surface, prints, compact) {
             },
             shown
           );
-          hand(530, 165, second ? 153.78 : 86.69, 148, 95, 0.3);
+          if (second) {
+            hand(819, 107, 153.78, -114, 97, 0.29);
+          } else {
+            hand(530, 165, 86.69, 148, 95, 0.3);
+          }
         },
         modal
       );
@@ -2069,17 +2150,12 @@ function workspace(surface, prints, compact) {
   }
   function sendingShop() {
     const k = e(102.02, 102.58);
-    A(
-      0,
-      200 * (1 - k),
-      1,
-      () => {
-        rect(416, 100, 648, 196, 16, '#e9edf2');
-        attachmentRow(435, 118, 96, 101, true);
-        lineList(prompt, 435, 244, 595, 18, 26);
-      },
-      k
-    );
+    A(0, 326 * (1 - k), 1, () => {
+      const x = 355 + 61 * k;
+      rect(x, 100, 711 - 63 * k, 234 - 38 * k, 16, '#e9edf2');
+      attachmentRow(x + 20, 118, 80 + 16 * k, 101, true);
+      lineList(prompt, x + 20, 240 + 4 * k, 595, 18, 26);
+    });
     const begin = e(102.42, 102.99);
     A(
       355,

@@ -21,7 +21,7 @@ const copies = [
   },
   {
     row: production,
-    source: 'Production → Addresses',
+    source: 'Production → Domains and addresses',
     detail: 'Public site · ' + production.tag,
     mark: <GlobeEurope />,
   },

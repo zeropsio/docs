@@ -956,7 +956,7 @@ function convertPutLiveSheetToMarkdown(content) {
         '',
         ...p.choices.map((plan) => '- **' + plan.title + '** ' + plan.summary),
         '',
-        '**' + p.whatGoesOut + '** lists #1 ' + CHANGES[1].title + '. **' + p.title + '** starts **Set up Production** for db and web. ' +
+        '**' + p.whatGoesOut + '** lists #1 ' + CHANGES[1].title + '. **Creates** lists the Production project with db and web. **' + p.title + '** starts deployment. ' +
             'Zerops builds, deploys and checks the app. At the public address, ' + ROLLBACK.to + ' shows ' +
             CHANGES[1].shows + ' with **12 of 12 spots left**. The test booking stayed in development.',
     ].join('\n'));
@@ -1017,7 +1017,7 @@ function convertChangeTourToMarkdown(content) {
     const { TOUR } = mateContent();
     return replaceMateTag(content, 'ChangeTour', () => TOUR.map((scene, i) =>
         (i + 1) + '. **' + scene.title + '.** ' + (scene.request ? '“' + scene.request + '” ' : '') +
-        scene.caption).join('\n'));
+        scene.caption + (scene.guide ? ' [' + scene.guide.label + '](' + scene.guide.to + ')' : '')).join('\n'));
 }
 
 // Both requests and the reservation happen in the same example Draft.

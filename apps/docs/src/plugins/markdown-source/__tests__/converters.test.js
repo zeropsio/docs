@@ -642,8 +642,12 @@ test('Mate animation keeps its timeline and exports the user actions and consequ
     const steps = out.split('\n');
     const { TOUR } = require('../../../components/mate/fixture.cjs');
     assert.equal(steps.length, TOUR.length);
-    assert.equal(TOUR.reduce((total, scene) => total + scene.duration, 0), 154);
+    assert.equal(TOUR.reduce((total, scene) => total + scene.duration, 0), 193);
     assert.match(out, /commits on your branch[\s\S]*main stays unchanged[\s\S]*two Zerops projects[\s\S]*test booking stays in development[\s\S]*Dana works with Rook[\s\S]*visitor orders a Base camp print/);
+    assert.match(out, /sync with GitHub[\s\S]*Put it on your domain[\s\S]*Check now[\s\S]*walk\.example\.org[\s\S]*visitor orders[\s\S]*Only manually[\s\S]*Return to Night Walk/);
+    for (const [i, scene] of TOUR.entries()) {
+        if (scene.guide) assert.ok(steps[i].includes('[' + scene.guide.label + '](' + scene.guide.to + ')'));
+    }
     assert.equal(TOUR[0].cue, 0);
     assert.ok(TOUR.every((scene, i) => scene.duration > 0 && (!i || scene.cue > TOUR[i - 1].cue)));
     assert.match(out, /test order[\s\S]*Accept and merge[\s\S]*Dana takes the task[\s\S]*choose Merge/);
@@ -705,7 +709,7 @@ test('Mate release demos export the review sheet and rollback controls', () => {
     assert.match(first, /Trying it out.*Lightweight Core.*test setup/);
     assert.match(first, /For real customers.*Serious Core.*redundant web service.*high availability.*PostgreSQL/);
     assert.doesNotMatch(first, /\d+ (?:copies|web servers|PostgreSQL)/);
-    assert.match(first, /What goes out.*#1.*Put it live.*Set up Production.*db and web.*12 of 12.*stayed in development/);
+    assert.match(first, /Goes out.*#1.*Creates.*db and web.*Put it live.*12 of 12.*stayed in development/);
     const update = C.convertMateKitToMarkdown('<ReleaseSheet />');
     assert.match(update, /Release v0\.1\.1.*What goes out.*#8.*#9.*Change version number.*slide to release v0\.1\.1/);
     assert.doesNotMatch(update, /gear|undefined/);
@@ -761,7 +765,7 @@ test('Mate figures keep informative captions but replace player controls with re
     ].join('\n'));
     assert.match(out, /^ {2}\*\*#1.*Preview #1/);
     assert.doesNotMatch(out, /Reset|<Figure|<WorkCard|<ProductionPage/);
-    assert.match(out, /v0\.1\.0.*Dec 18.*Addresses.*\n\n\*Your project's address is unique\.\*/);
+    assert.match(out, /v0\.1\.0.*Dec 18.*Domains and addresses.*\n\n\*Your project's address is unique\.\*/);
 });
 
 test('Every Mate page has a text equivalent for each embedded component', () => {

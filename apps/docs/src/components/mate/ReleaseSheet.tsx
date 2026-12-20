@@ -236,12 +236,18 @@ function Fold({
 export function Changes({
   heading,
   changes,
+  initiallyOpen = true,
 }: {
   heading: string;
+  initiallyOpen?: boolean;
   changes: { number: number; mate: string }[];
 }) {
   return (
-    <Fold heading={heading} count={changes.length} initiallyOpen>
+    <Fold
+      heading={heading}
+      count={changes.length}
+      initiallyOpen={initiallyOpen}
+    >
       {changes.map(({ number, mate }) => (
         <div className={s.change} key={number}>
           <span className={s.tag}>#{number}</span>

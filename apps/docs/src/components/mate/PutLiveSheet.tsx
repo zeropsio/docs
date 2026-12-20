@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { Check } from '@medusajs/icons';
 import {
   Changes,
   Practice,
@@ -7,8 +6,7 @@ import {
   Timeline,
   useRollout,
 } from './ReleaseSheet';
-import { Initial } from './parts';
-import { PEOPLE, PUT_LIVE, ROLLBACK } from './fixture.cjs';
+import { PUT_LIVE, ROLLBACK } from './fixture.cjs';
 import s from './delivery.module.css';
 
 // The larger setup preserves the HA option in this example's PostgreSQL configuration.
@@ -58,7 +56,7 @@ export default function PutLiveSheet() {
     ? ROLLBACK.to + ' is live'
     : rollout.started
       ? 'Putting it live'
-      : PUT_LIVE.title;
+      : 'Put Night Walk live';
 
   return (
     <Practice
@@ -82,51 +80,65 @@ export default function PutLiveSheet() {
         <b>{title}</b>
       </div>
       {!rollout.started && (
-        <div className={s.optional}>
-          Stage <span className={s.muted}>· Optional</span>
-        </div>
-      )}
-      <div className={s.step} data-state={selected === null ? 'ahead' : 'done'}>
-        <span className={s.point} aria-hidden="true">
-          {selected !== null && <Check viewBox="0 0 20 20" />}
-        </span>
-        {PUT_LIVE.ask}
-      </div>
-      <div className={s.plans} role="group" aria-label={PUT_LIVE.ask}>
-        {PUT_LIVE.choices.map(
-          ({ title, core }: { title: string; core: string }, index: number) => (
-            <button
-              type="button"
-              key={title}
-              aria-pressed={selected === index}
-              disabled={rollout.started}
-              onClick={() => setSelected(index)}
-            >
-              <b>{title}</b>
-              <span className={s.muted}>{core}</span>
-            </button>
-          )
-        )}
-      </div>
-      <div className={s.firstRelease}>
-        {!rollout.started && (
-          <div className={s.action}>
-            <Initial letter={PEOPLE.you.initial} />
-            <button
-              type="button"
-              disabled={selected === null}
-              onClick={rollout.start}
-            >
-              {PUT_LIVE.title}
-            </button>
+        <>
+          <b>{PUT_LIVE.ask}</b>
+          <div className={s.plans} role="group" aria-label={PUT_LIVE.ask}>
+            {PUT_LIVE.choices.map(
+              (
+                { title, core }: { title: string; core: string },
+                index: number
+              ) => (
+                <button
+                  type="button"
+                  key={title}
+                  aria-pressed={selected === index}
+                  onClick={() => setSelected(index)}
+                >
+                  <b>{title}</b>
+                  <span className={s.muted}>{core}</span>
+                </button>
+              )
+            )}
           </div>
-        )}
-        <Timeline rollout={rollout} to={ROLLBACK.to} />
-        {!rollout.live && (
-          <Changes
-            heading={PUT_LIVE.whatGoesOut}
-            changes={[{ number: 1, mate: 'fen' }]}
-          />
+        </>
+      )}
+      <div className={s.firstRelease}>
+        {rollout.started ? (
+          <Timeline rollout={rollout} to={ROLLBACK.to} />
+        ) : (
+          <>
+            <Changes
+              heading={PUT_LIVE.whatGoesOut}
+              initiallyOpen={false}
+              changes={[{ number: 1, mate: 'fen' }]}
+            />
+            <dl className={s.inventory}>
+              <div>
+                <dt>Creates</dt>
+                <dd>Night Walk – production with web, db</dd>
+              </div>
+              <div>
+                <dt>Costs</dt>
+                <dd>
+                  {selected === null
+                    ? 'Follows who it is for'
+                    : PUT_LIVE.choices[selected].core}
+                </dd>
+              </div>
+            </dl>
+            <div className={s.action}>
+              {selected === null && (
+                <span className={s.muted}>Choose who it is for first.</span>
+              )}
+              <button
+                type="button"
+                disabled={selected === null}
+                onClick={rollout.start}
+              >
+                {PUT_LIVE.title}
+              </button>
+            </div>
+          </>
         )}
       </div>
     </Practice>

@@ -84,7 +84,18 @@ export function createTeam({
           txt(title, 20, 36, 23, ink, 651);
           txt('···', 251, 36, 21, sub, 696);
           dot(26, 76, 5, i ? white : green, i ? sub : green, 1.4);
-          txt(i ? 'Not live yet' : 'Production   v0.1.0', 41, 76, 16, sub, 529);
+          txt(
+            i
+              ? 'Not live yet'
+              : t >= 153.85
+                ? 'Production   v0.1.1'
+                : 'Production   v0.1.0',
+            41,
+            76,
+            16,
+            sub,
+            529
+          );
           seg(20, 105, 276, 105, rule, 1);
           if (i) {
             txt('In progress  ·  1', 20, 132, 16, sub, 586);
@@ -112,11 +123,11 @@ export function createTeam({
       );
     });
     const h = e(117.03, 117.72);
-    drag(311 + 113 * (1 - h), 462 - 110 * (1 - h), pulse(117.03, 119.12, 0.2));
-    tip(247, 504, 297, ['Rook is Dana’s Mate.'], hover, 61);
+    drag(311 + 113 * (1 - h), 462 - 110 * (1 - h), pulse(117.03, 118.98, 0.2));
+    tip(247, 504, 350, ['Dana joins the project with Rook.'], hover, 61);
     hand(353, 194, 119.7, -42, 269, 0.3);
   }
-  function heading(board) {
+  function heading(board, live = false) {
     ui(241, 15, 151, 38);
     icon('folder', 261, 34, 19, sub);
     txt('Night Walk', 280, 34, 16, ink, 609);
@@ -124,60 +135,229 @@ export function createTeam({
     icon('board', 949, 34, 18, sub);
     txt('Task Board', 966, 34, 15.7, ink, 582);
     ui(1075, 15, 109, 38);
-    txt('Release', 1089, 34, 15.8, ink, 582);
+    if (live) {
+      icon('check', 1088, 34, 14, green);
+      txt('Released', 1099, 34, 14, ink, 582);
+    } else {
+      txt('Release', 1089, 34, 15.8, ink, 582);
+    }
     icon('chev', 1165, 34, 15, sub);
   }
-  function project() {
-    const k = e(119.72, 119.99);
+  function stageForm(t) {
+    const show = e(184.57, 184.84);
+    const open = e(185.56, 185.86);
+    const height = 354 + 320 * open;
+    const manual = t >= 187.19;
+    const saved = t >= 189.22;
+    const start = 186.21;
+    const end = 186.77;
+    const letters = Math.floor(((t - start) / (end - start)) * 4);
+    const name = letters < 1 ? 'Stage' : 'Demo'.slice(0, letters);
+    fade(show, () => {
+      rect(0, 0, 1200, 720, 0, '#e8ebefdc');
+      A(311, (720 - height) / 2 + 14 * (1 - show), 1, () => {
+        drop(0, 0, 578, height, 18);
+        txt('Add a Stage to Night Walk', 28, 38, 26, ink, 651);
+        txt('Your app at its own lasting address, shared by', 28, 75, 18, sub);
+        txt('everyone on the project.', 28, 98, 18, sub);
+        ui(28, 122, 522, 107, rail, 11);
+        const fact = (y, label, value) => {
+          txt(label, 43, y, 16, sub, 533);
+          txt(value, 158, y, 16.5, ink, 534, 'left', 377);
+        };
+        fact(
+          145,
+          'Shows',
+          manual
+            ? 'main, updated only when you press Update'
+            : 'main, updated on every push'
+        );
+        fact(
+          175,
+          'Who opens it',
+          'Everyone on Night Walk, at their level there'
+        );
+        fact(
+          205,
+          'Creates',
+          `Zerops project Night Walk - ${name} with db, web`
+        );
+
+        txt('Options', 28, 257, 18, sub, 590);
+        A(112, 257, 1, () => icon('chev', 0, 0, 18, sub), 1, Math.PI * open);
+        clip(0, 277, 578, height - 353, 0, () => {
+          txt('Name', 28, 299, 18, ink, 610);
+          const focused = t >= 186.15 && !manual;
+          ui(28, 320, 522, 44, white, 9, focused ? blue : rule);
+          if (focused && letters < 1) {
+            rect(42, 329, 59, 26, 3, '#d7e7ff');
+          }
+          if (letters < 1) {
+            txt('Stage', 46, 342, 19, ink);
+          } else {
+            typed(['Demo'], 46, 342, start, end, 19);
+          }
+          const option = (x, y, label, on) => {
+            dot(x, y, 9, white, on ? blue : rule, 2);
+            if (on) {
+              dot(x, y, 5, blue);
+            }
+            txt(label, x + 20, y, 18, ink, 531);
+          };
+          txt('Source', 28, 399, 18, ink, 610);
+          option(209, 399, 'main', true);
+          option(378, 399, 'A branch', false);
+          seg(28, 427, 550, 427, rule, 1);
+          txt('When it builds', 28, 456, 18, ink, 610);
+          option(209, 456, 'Every push', !manual);
+          option(378, 456, 'Only manually', manual);
+          fade(e(187.21, 187.47), () => {
+            txt(
+              'Demo stays on this build until you update it.',
+              28,
+              491,
+              18,
+              sea,
+              574
+            );
+          });
+          seg(28, 515, 550, 515, rule, 1);
+          txt('Who can open it', 28, 542, 17, ink, 601);
+          txt('Change…', 465, 542, 17, blue, 550);
+          ui(29, 567, 19, 19, white, 5);
+          txt('Give it its own Mate', 61, 577, 17, ink, 537);
+        });
+        const footer = height - 39;
+        seg(0, footer - 37, 578, footer - 37, rule, 1);
+        mid('Cancel', 302, footer, 17, ink, 555);
+        rect(362, footer - 22, 188, 44, 10, ink);
+        if (saved) {
+          spin(384, footer, 7, white);
+        }
+        mid(
+          saved ? 'Adding a Stage…' : 'Add a Stage',
+          saved ? 468 : 456,
+          footer,
+          17,
+          white,
+          594
+        );
+
+        hand(110, 257, 185.52, 237, -97, 0.2);
+        fade(e(185.71, 185.93), () => hand(86, 342, 186.12, 49, -32, 0.25));
+        hand(378, 456, 187.14, -217, -101, 0.28);
+        hand(456, footer, 189.19, -147, -66, 0.3);
+      });
+    });
+  }
+  function project(t) {
+    const more = t >= 183;
+    const added = t >= 190;
+    const k = more ? 1 : e(119.72, 119.99);
+    heading(false, more);
     A(
       307,
-      82 + 14 * (1 - k),
+      83 + 14 * (1 - k),
       1,
       () => {
         txt('Production and stage', 0, 13, 22, ink, 645);
-        ui(0, 53, 804, 110, white, 14);
-        icon('web', 34, 92, 22, sub);
-        txt('Production', 60, 92, 20, ink, 625);
-        dot(209, 92, 5, green);
-        txt('v0.1.0', 223, 92, 17, sub, 535);
-        txt('web-4b2c.prg1.zerops.app', 60, 130, 16, sub);
-        icon('open', 299, 130, 16, sub);
-        c.translate(0, -29);
-        txt('Mates', 0, 227, 22, ink, 646);
-        txt('+ Add a Mate', 678, 227, 17, blue, 589);
-        [fen, rook].forEach((face, i) => {
-          const x = 411 * i;
-          ui(x, 262, 392, 132, white, 14);
-          face(x + 52, 326, 59);
-          if (i) {
-            person(x + 74, 348, 'D', 14);
+        ui(0, 47, 804, 143, white, 14);
+        seg(24, 118, 780, 118, rule, 1);
+        function sites(y) {
+          ui(542, y - 17, 94, 34);
+          txt('Sites', 556, y, 16, ink, 568);
+          icon('chev', 617, y, 16, sub);
+          icon('key', 667, y, 18, sub);
+          txt('Vault', 687, y, 16, sub, 535);
+          icon('right', 774, y, 19, sub);
+        }
+        icon('web', 34, 83, 22, sub);
+        txt('Production', 60, 83, 20, ink, 625);
+        dot(209, 83, 5, green);
+        txt('Live', 223, 83, 17, sea, 579);
+        txt(more ? 'v0.1.1' : 'v0.1.0', 278, 83, 17, sub, 535);
+        sites(83);
+        if (added) {
+          icon('monitor', 34, 153, 22, sub);
+        } else {
+          dot(34, 153, 5, white, sub, 1.6);
+        }
+        txt(added ? 'Demo' : 'Stage', 60, 153, 20, ink, 625);
+        if (added) {
+          dot(158, 153, 5, green);
+          txt('Running', 171, 153, 17, sea, 548);
+          txt('main · manually', 266, 153, 17, sub);
+          sites(153);
+        } else {
+          txt('Optional', 132, 153, 17, sub);
+          ui(634, 134, 150, 38);
+          mid('Add a Stage…', 709, 153, 16, ink, 596);
+        }
+        txt('Mates', 0, 236, 22, ink, 646);
+        txt(more ? '3' : '2', 79, 236, 18, sub, 565);
+        [fen, rook, (x, y, n) => fen(x, y, n, 'flower', '#a9bf5a')].forEach(
+          (face, i) => {
+            const x = i * 273;
+            if (!more && i === 2) {
+              c.save();
+              c.setLineDash([6, 6]);
+              rect(x, 266, 258, 147, 14, null, '#c7cdd5', 1.8);
+              c.restore();
+              icon('plus', x + 70, 339, 20, sub);
+              txt('Add a Mate', x + 89, 339, 18, sub, 602);
+              return;
+            }
+            ui(x, 266, 258, 147, white, 14);
+            face(x + 47, 311, 51);
+            if (i) {
+              person(x + 64, 330, i === 1 ? 'D' : 'J', 13);
+            }
+            txt(['Fen', 'Rook', 'Sol'][i], x + 90, 299, 20, ink, 628);
+            txt(['You  ·  Kit', 'Dana', 'Jo'][i], x + 90, 326, 16, sub, 506);
+            dot(x + 230, 301, 5, green);
+            seg(x + 16, 355, x + 242, 355, rule, 1);
+            icon('monitor', x + 32, 385, 18, sub);
+            txt('Main preview', x + 51, 385, 16, ink, 548);
+            icon('key', x + 210, 385, 19, sub);
           }
-          txt(i ? 'Rook' : 'Fen', x + 109, 310, 22, ink, 636);
-          txt(i ? 'Dana' : 'You  ·  Kit', x + 109, 344, 18, sub);
-          dot(x + 282, 325, 5, green);
-          txt('Running', x + 296, 325, 16, sub);
-        });
-        c.translate(0, -27);
-        txt('Code', 0, 445, 22, ink, 646);
-        ui(0, 472, 804, 75, white, 14);
-        icon('git', 36, 510, 24, sub);
-        txt('web', 65, 510, 20, ink, 607);
-        txt('Only in Mate', 779, 510, 17, sub, 530, 'right');
+        );
+        txt('Code', 0, 460, 22, ink, 646);
+        ui(0, 488, 804, 72, white, 14);
+        icon('git', 36, 524, 24, sub);
+        txt('web', 65, 524, 20, ink, 606);
+        txt('Not on GitHub', 779, 524, 17, sub, 530, 'right');
         tip(
-          188,
-          428,
-          446,
+          99,
+          380,
+          472,
           [
-            'Each Mate has a separate Zerops project.',
+            'Each Mate runs in a separate Zerops project.',
             'You and Dana share one Git repository.',
           ],
-          pulse(119.97, 121.77, 0.16),
+          pulse(119.93, 121.77, 0.16),
           317
         );
       },
       k
     );
     hand(998, 34, 121.87, -133, 109, 0.22);
+    if (more && !added) {
+      hand(1016, 236, 184.54, -187, 91, 0.31);
+      stageForm(t);
+    }
+    if (added) {
+      tip(
+        432,
+        287,
+        535,
+        [
+          'Demo stays on this build until you update it.',
+          'New Previews won’t change what visitors see.',
+        ],
+        pulse(190.44, 194.47, 0.34),
+        96
+      );
+    }
   }
   function newTask(t) {
     const k = pulse(123.53, 127.59, 0.23);
@@ -185,7 +365,11 @@ export function createTeam({
       rect(0, 0, 1200, 720, 0, '#e9edf0bc');
       A(381, 137 + 17 * (1 - k), 1, () => {
         drop(0, 0, 660, 342, 17);
-        typed(['West gate map'], 25, 45, 123.85, 124.62, 23, 28, 637);
+        if (t < 124.67) {
+          typed(['West gate map'], 25, 45, 123.85, 124.62, 23, 28, 637);
+        } else {
+          txt('West gate map', 25, 45, 23, ink, 637);
+        }
         if (t > 124.67) {
           typed(
             [
@@ -341,30 +525,6 @@ export function createTeam({
       ],
       pulse(134.31, 137.23, 0.19)
     );
-    fade(pulse(142.87, 145.5, 0.23), () => {
-      rect(295, 482, 831, 136, 15, '#edf1f6');
-      icon('git', 329, 524, 24, green);
-      txt('main', 357, 524, 20, ink, 643);
-      seg(464, 524, 1078, 524, '#97c3ac', 4);
-      [
-        [513, '#1  Bookings'],
-        [737, '#2  Shop'],
-        [940, '#3  Map'],
-      ].forEach(([x, label]) => {
-        dot(x, 524, 9, white, green, 4);
-        rect(x + 19, 503, 149, 42, 6, '#edf1f6');
-        txt(label, x + 23, 524, 18, ink, 583);
-      });
-      icon('web', 329, 577, 23, sub);
-      txt(
-        'Production still runs v0.1.0. Release the shop and map together.',
-        357,
-        577,
-        19,
-        ink,
-        532
-      );
-    });
     hand(1110, 36, 145.47, -178, 122, 0.3);
     newTask(t);
   }
@@ -480,13 +640,13 @@ export function createTeam({
       overview(t);
       return;
     }
-    heading(t >= 121.91);
     if (t < 121.91) {
-      project();
+      project(t);
       return;
     }
+    heading(true);
     board(t);
     reviewMap(t);
   }
-  return { show };
+  return { show, overview, project };
 }

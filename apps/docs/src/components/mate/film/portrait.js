@@ -67,7 +67,20 @@ export function portrait(surface, frame, t) {
       crop(284, 465, 854, 182, 0, 554, 720);
     }
   }
+  function project() {
+    crop(222, 0, 197, 72, 0, 22, 245);
+    crop(895, 0, 305, 72, 339, 22, 381);
+    crop(288, 70, 842, 596, 0, 155, 720);
+  }
   function shot() {
+    if (
+      (t >= 54.53 && t < 59.74) ||
+      (t >= 70.16 && t < 75.31) ||
+      (t >= 142.94 && t < 145.05) ||
+      (t >= 174 && t < 183)
+    ) {
+      return fit(300, 600, 10, 700);
+    }
     if (t < 7.1) {
       return fit(401, 620);
     }
@@ -86,7 +99,7 @@ export function portrait(surface, frame, t) {
     if (t < 37.13) {
       return fit(782, 418, 0, 608);
     }
-    if (t < 44.54) {
+    if (t < 43.8) {
       return fit(222, 560);
     }
     if (t < 51.47) {
@@ -98,13 +111,13 @@ export function portrait(surface, frame, t) {
     if (t < 65.29) {
       return fit(782, 418, 0, 586);
     }
-    if (t < 66.72) {
+    if (t < 66.96) {
       return fit(222, 560);
     }
     if (t < 68.99) {
       return fit(782, 418, 0, 545);
     }
-    if (t < 69.65) {
+    if (t < 70.16) {
       return fit(222, 560);
     }
     if (t < 76.73) {
@@ -129,18 +142,13 @@ export function portrait(surface, frame, t) {
       return fit(222, 560);
     }
     if (t < 116.73) {
-      return fit(0, 558, 0, 651);
+      return fit(0, 782);
     }
     if (t < 119.72) {
       return fit(230, 642);
     }
     if (t < 121.92) {
-      // The public address, both people, then their shared code.
-      crop(222, 0, 197, 72, 0, 12, 245);
-      crop(886, 0, 314, 96, 330, 12, 390);
-      crop(295, 76, 830, 180, 0, 153, 720);
-      crop(295, 253, 830, 343, 0, 339, 720);
-      return;
+      return project();
     }
     if (t < 137.31) {
       return board();
@@ -157,13 +165,28 @@ export function portrait(surface, frame, t) {
     if (t < 145.68) {
       return board();
     }
-    if (t < 153.87) {
+    if (t < 153.85) {
       return release();
     }
-    if (t < 156.57) {
+    if (t < 156) {
+      return fit(230, 642);
+    }
+    if (t < 165.85) {
+      return fit(290, 620);
+    }
+    if (t >= 183 && t < 184.7) {
+      return project();
+    }
+    if (t >= 184.7 && t < 190) {
+      return fit(290, 620);
+    }
+    if (t >= 190) {
+      return project();
+    }
+    if (t < 168.57) {
       return fit(0, 600, 0, 700);
     }
-    if (t < 159.72) {
+    if (t < 171.72) {
       c.fillStyle = '#080e27';
       c.fillRect(0, 0, 720, 840);
       return fit(597, 567, 110, 590);
