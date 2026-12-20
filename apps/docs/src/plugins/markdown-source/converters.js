@@ -1023,12 +1023,12 @@ function convertChangeTourToMarkdown(content) {
 // Both requests and the reservation happen in the same example Draft.
 function convertOrientationToMarkdown(content) {
     if (!/<Orientation\b/.test(content)) return content;
-    const { ORIENTATION: o, PROJECT, MATE, CARD } = mateContent();
+    const { ORIENTATION: o, PROJECT, MATE } = mateContent();
     return replaceMateTag(content, 'Orientation', () => [
         '**Draft #' + o.number + ' · ' + o.title + '**',
         '',
         '1. Ask ' + MATE + ' to build the page. “' + o.message + '” ' + MATE + ' starts the web service and tests the button. **' + o.button + '** reveals **' + o.shows + '**.',
-        '2. Choose **' + CARD.ask + '**. Check for **On #' + o.number + '** in the message box, then send “' + o.followup + '”',
+        '2. Continue in the same chat to update Draft #' + o.number + '. Send “' + o.followup + '”',
         '3. ' + MATE + ' adds PostgreSQL and checks the form. Reopen **' + PROJECT.service + '** on the same Draft.',
         '4. Choose **Reserve a spot** for draft@example.com. The page shows **11 of 12 spots left** and confirms ' + o.shows + '.',
     ].join('\n'));

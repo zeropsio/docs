@@ -354,7 +354,7 @@ const TOUR = [
     {
         id: 'draft', duration: 9, cue: 30.77, title: 'Try a running Draft',
         request: 'Let 12 people reserve a spot. Save bookings in PostgreSQL.',
-        caption: 'Select web to try the button beside the conversation. Choose “Ask Fen to change it” to keep working on #1.',
+        caption: 'Open web and try the button. Keep typing in the same chat to add bookings to Draft #1.',
     },
     {
         id: 'booking', duration: 8, cue: 41.65, title: 'Add a database',
