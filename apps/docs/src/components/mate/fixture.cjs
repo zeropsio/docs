@@ -451,17 +451,6 @@ const TOUR = [
     },
 ];
 
-// The two requests in the first-project rehearsal both target Draft #1.
-const ORIENTATION = {
-    message: 'Build Night Walk. Reveal East gate when I press a button.',
-    followup: 'Add a booking form for 12 walkers. One spot per email. Keep East gate.',
-    reply: 'I opened the Draft and clicked Show meeting point. It revealed East gate.',
-    number: 1,
-    title: 'Night Walk page',
-    button: 'Show meeting point',
-    shows: 'East gate',
-};
-
 // Working copy and public site at the same moment.
 const TWO_ANSWERS = {
     change: 2,
@@ -522,5 +511,5 @@ const titleOf = (number) => (CHANGES[number] ? CHANGES[number].title : CARD.titl
 module.exports = {
     MATE, STOPS, PEOPLE, MATES, PROJECT, CHANGES, RELEASES, WORDS, TOUR,
     TASKS, RELEASE, CARD, titleOf, releaseOf,
-    PRODUCTION, VAULT_ASK, NEW_PROJECT, CONTEXT, WAKE, ACCESS, MERGING, ASSIGN, CHANGE_LIFE, TWO_ANSWERS, MAIN_PREVIEW_POP, PLACES_NOW, SHARED_PREVIEW, PUT_LIVE, RELEASE_RESULT, ROLLBACK, SIDE_BROWSER, ORIENTATION,
+    PRODUCTION, VAULT_ASK, NEW_PROJECT, CONTEXT, WAKE, ACCESS, MERGING, ASSIGN, CHANGE_LIFE, TWO_ANSWERS, MAIN_PREVIEW_POP, PLACES_NOW, SHARED_PREVIEW, PUT_LIVE, RELEASE_RESULT, ROLLBACK, SIDE_BROWSER,
 };
