@@ -197,7 +197,7 @@ function Automation() {
       </div>
       <div className={s.brief}>
         <strong>Check the Night Walk meeting point</strong>
-        Each Monday the Task Board gets a new task. An available automated Mate
+        Each Monday, the schedule posts a task unless the previous one is still active. An available automated Mate
         opens the public site, tries the button and reports back.
       </div>
       <div className={s.reports}>
@@ -260,7 +260,7 @@ function MainMoves() {
               : 'Only one Preview has Dana’s map.'}
           </strong>
           {updated
-            ? 'Check that the pin matches the button before you merge.'
+            ? 'Check that both maps point to West gate before you merge.'
             : 'Build once keeps the original Preview. Choose Update Preview to include #9.'}
         </div>
         <button type="button" onClick={() => setUpdated(!updated)}>

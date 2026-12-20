@@ -674,7 +674,10 @@ test('Mate work cards distinguish accept, automatic merge, manual review and a f
     assert.doesNotMatch(start, /arrow is open|Ask Fen|Select \*\*web/);
     const review = C.convertMateKitToMarkdown('<WorkCard state="review-passed" number={2} title="West gate map" />');
     assert.match(review, /Preview #2.*West gate and the map pin.*Merge.*main.*East gate until release/);
-    assert.match(review, /Ask Fen.*Cancel.*feedback.*#2.*In progress.*Show gate and time.*West gate · 7 pm.*Accept.*new Preview/);
+    assert.match(start, /manual review.*web.*Preview #1.*Reserve a spot.*12 to 11.*Reload.*Merge/);
+    assert.doesNotMatch(review, /Show gate and time/);
+    const revision = C.convertMateKitToMarkdown('<WorkCard state="accept" number={8} title="West gate" />');
+    assert.match(revision, /Ask Fen.*Cancel.*feedback.*#8.*In progress.*Show gate and time.*West gate · 7 pm.*Accept.*new Preview/);
     const failure = C.convertMateKitToMarkdown('<WorkCard state="failed" number={8} />');
     assert.match(failure, /Didn’t build.*Merge.*disabled.*Fen/);
     assert.doesNotMatch(failure, /Ask Fen/);
@@ -776,7 +779,7 @@ test('Every Mate page has a text equivalent for each embedded component', () => 
     assert.ok(docs.includes('overview.mdx'));
     for (const file of docs) {
         const out = C.convertMateKitToMarkdown(fs.readFileSync(path.join(folder, file), 'utf8'));
-        assert.doesNotMatch(out, /<\/?[A-Z]\w*\b|\bundefined\b|\[object Object\]/, file);
+        assert.doesNotMatch(out, /<\/?[A-Z]\w*\b|className=\{styles\.|\bundefined\b|\[object Object\]/, file);
     }
 });
 

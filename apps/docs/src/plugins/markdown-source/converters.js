@@ -874,7 +874,7 @@ function workCardText(state, number, title) {
     const facts = CARD.states[state];
     if (!facts) return null;
     const change = CHANGES[number];
-    const review = facts.at === 1 && facts.service === 'running' && change && change.shows;
+    const review = (facts.menu || (facts.at === 1 && facts.service === 'running')) && change && change.shows;
     const afterMerge = number === 1 ? 'The site is still unpublished.' : 'Visitors still see East gate until release.';
     const parts = ['**#' + number + ' ' + (title || titleOf(number)) + '** · **' + STOPS[facts.at] + '**' +
         (facts.waits ? ' · **Needs you**' : '') + '.'];
@@ -883,10 +883,10 @@ function workCardText(state, number, title) {
         parts.push('**' + accept.label + '** opens a pull request and builds Preview #' + number + '. In this example the build passes. The code on `main` stays unchanged.');
         parts.push('The arrow beside **Accept** opens **' + CARD.howFar(number) + '**. With **' + automatic.label +
             '**, Mate merges once checks pass and approvals are in. ' + afterMerge);
-        return parts.join(' ');
+        parts.push('For a manual review, choose **Accept**, then open **' + CARD.service + '** in Preview #' + number + '.');
     }
     if (facts.line === 'making') parts.push(CARD.making.line + ' ' + CARD.making.next);
-    if (facts.service === 'running') parts.push('Select **' + CARD.service + '** beside the green dot to open ' +
+    if (!facts.menu && facts.service === 'running') parts.push('Select **' + CARD.service + '** beside the green dot to open ' +
         (review ? 'Preview #' : 'Draft #') + number + '.');
     if (facts.service === 'building') parts.push('Wait for **' + CARD.building + '** to finish.');
     if (facts.line === 'live') parts.push(CARD.mergedLive(number, releaseOf(number).tag) + '.');
@@ -899,7 +899,7 @@ function workCardText(state, number, title) {
             parts.push('Choose **Show meeting point** to check ' + change.shows + (number === 2 ? ' and the map pin.' : '.'));
         }
         parts.push('**Merge** adds #' + number + ' to `main` and closes the Preview. ' + afterMerge);
-        parts.push('To try a revision instead, choose **' + CARD.ask + '**. Cancel to stay in review. Sending feedback returns #' +
+        if (number === 8) parts.push('To try a revision instead, choose **' + CARD.ask + '**. Cancel to stay in review. Sending feedback returns #' +
             number + ' to **' + STOPS[0] + '**. In the revised Draft, choose **Show gate and time** and check for **' +
             change.shows + ' · 7 pm**. Choose **Accept** and repeat the check in the new Preview.');
         return parts.join(' ');
@@ -1200,7 +1200,7 @@ function convertPlacesNowToMarkdown(content) {
         '- **' + draft.name + '** · **Change card → web** shows the ' + main.shows + ' map and a photo gallery.',
         '- **' + main.name + '** · **' + MATE + ' → Main preview → web** shows the ' + main.shows +
             ' map without the gallery. Changes #8 and #9 have merged.',
-        '- **' + production.name + '** · **Production → Domains and addresses** still opens ' + production.tag + ' at ' + production.shows + '.',
+        '- **' + production.name + '** · **Production → Sites → web** still opens ' + production.tag + ' at ' + production.shows + '.',
         '- Need a stable demo address? [Set up a ' + stage.name + '](#need-stage).',
     ].join('\n'));
 }
@@ -1237,6 +1237,8 @@ function convertFigureToMarkdown(content) {
 // Every Mate picture to text, in one pass the page converter calls.
 function convertMateKitToMarkdown(content) {
     let out = convertFigureToMarkdown(content);
+    // Keep the shell commands without their mobile layout wrapper.
+    out = out.replace(/<section className=\{styles\.commands\}>([\s\S]*?)<\/section>/g, '$1');
     out = replaceMateTag(out, 'MateScreen', (attrs) => {
         const description = attrs.match(/\balt="([^"]+)"/);
         return description ? '*' + description[1] + '*' : null;

@@ -1,5 +1,4 @@
 import React, { useRef, useState } from 'react';
-import Link from '@docusaurus/Link';
 import delivery from './delivery.module.css';
 import sample from './firstAction.module.css';
 import tokens from './tokens.module.css';
@@ -107,8 +106,10 @@ export default function WorkCard({
   const [composing, setComposing] = useState(false);
   const draft = decision === 'revised';
   const changed = draft || decision === 'rechecked';
-  const active = !decision || changed;
-  const facts = CARD.states[draft ? 'draft' : state] ?? CARD.states.draft;
+  const merged = decision === 'auto' || decision === 'merge';
+  const accepted = decision === 'accept' || decision === 'rechecked';
+  const step = draft ? 'draft' : accepted ? 'review-passed' : state;
+  const facts = CARD.states[step] ?? CARD.states.draft;
   const name = title ?? titleOf(number);
   const change = CHANGES[number];
   const base = change?.builtOn ?? 8;
@@ -126,10 +127,8 @@ export default function WorkCard({
   const send = useRef<HTMLButtonElement>(null);
   const exercise =
     facts.menu || review || (facts.at === 0 && facts.service === 'running');
-  const merged = decision === 'auto' || decision === 'merge';
-  const at = merged ? 2 : decision === 'accept' ? 1 : facts.at;
-  const waits = active && facts.waits;
-  const previewId = `preview-${number}`;
+  const at = merged ? 2 : facts.at;
+  const waits = !merged && facts.waits;
 
   // Targeting a change leaves it in review. Only sending withdraws Accept.
   function compose(open: boolean) {
@@ -163,8 +162,6 @@ export default function WorkCard({
 
   return (
     <div
-      id={state === 'review-passed' ? previewId : undefined}
-      style={{ scrollMarginTop: 'calc(var(--ifm-navbar-height) + 1rem)' }}
       data-diagram={exercise ? 'work' : undefined}
       className={exercise ? delivery.demo : undefined}
     >
@@ -200,13 +197,10 @@ export default function WorkCard({
                     ? `Fen updated Draft #${number}.`
                     : `Preview #${number} is ready.`}
               </strong>
-              {decision === 'accept' && (
-                <span>
-                  The build passed.{' '}
-                  <Link to={`#${previewId}`}>Try Preview #{number}</Link> before
-                  deciding whether to merge.
-                </span>
-              )}
+              {decision === 'accept' &&
+                (booking
+                  ? 'Open web and try booking twice with the same email address.'
+                  : 'Open web to check the meeting point before merging.')}
               {draft &&
                 'Open web and try Show gate and time. Accept builds a new Preview.'}
               {decision === 'rechecked' &&
@@ -229,7 +223,7 @@ export default function WorkCard({
               {CARD.making.line} {CARD.making.next}
             </p>
           )}
-          {active && !facts.menu && facts.service === 'running' && (
+          {!merged && !facts.menu && facts.service === 'running' && (
             <div className={styles.cardRow}>
               {canTry || onOpen ? (
                 <button
@@ -288,7 +282,7 @@ export default function WorkCard({
               </div>
             </>
           )}
-          {active &&
+          {!merged &&
             !composing &&
             (facts.presses.length > 0 ||
               failed ||
@@ -334,7 +328,7 @@ export default function WorkCard({
                     );
                   }
                   if (press === 'ASK') {
-                    return onAsk || (review && !changed) ? (
+                    return onAsk || (review && number === 8 && !changed) ? (
                       <button
                         ref={ask}
                         key={press}
