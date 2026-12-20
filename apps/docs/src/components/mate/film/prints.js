@@ -14,6 +14,8 @@ export function createPrintShop({
   night,
   e,
   hand,
+  pointer,
+  paintPointer,
 }) {
   const ivory = '#fff9eb';
   const cream = '#ffdf8d';
@@ -169,14 +171,16 @@ export function createPrintShop({
       );
       A(309, 399, 1.04, () => {
         c.translate(-270, -250);
+        const meeting = pointer(271, 146, 166.8, 130, 79, 0.37);
         night(c, time, {
+          hot: meeting.over(135, 118, 270, 54) ? 1 : 0,
           west: 1,
           reveal: e(166.84, 167.4),
           book: 1,
           count: 11,
           overlay: true,
         });
-        hand(271, 146, 166.8, 130, 79, 0.37);
+        paintPointer(meeting);
       });
       const chosen = time >= 169.04;
       const cart = time >= 170.06;

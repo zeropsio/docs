@@ -423,7 +423,7 @@ const TOUR = [
     {
         id: 'domain', duration: 12, cue: 153.85, title: 'Use your own domain',
         guide: { label: 'Connect a domain', to: '/mate/running-your-app#domain' },
-        caption: 'The site is already live. In Overview, open the project menu and choose Put it on your domain. Enter a domain you own. Copy the records Mate shows you to your DNS provider, then choose Check now. DNS and HTTPS can take time. Here the new address is walk.example.org.',
+        caption: 'The site is already live. In Overview, open the project menu and choose Put it on your domain. Enter a domain you own. Copy the records Mate shows you to your DNS provider, then choose Check now. Once Mate confirms DNS and HTTPS, open the new address. This example uses go.matewalk.com.',
     },
     {
         id: 'verify', duration: 9, cue: 165.85, title: 'Verify the update',
@@ -441,7 +441,7 @@ const TOUR = [
     },
     {
         id: 'recap', duration: 5, cue: 190, title: 'Return to Night Walk',
-        caption: 'Three Mates now contribute to the same repository. The organizers can keep showing Demo while changes are in review. Visitors at walk.example.org still use Production v0.1.1.',
+        caption: 'Three Mates now contribute to the same repository. The organizers can keep showing Demo while changes are in review. Visitors at go.matewalk.com still use Production v0.1.1.',
     },
 ];
 

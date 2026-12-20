@@ -7,7 +7,8 @@ export function drawDomains({
   A,
   e,
   fade,
-  lin,
+  pointer,
+  paintPointer,
   pulse,
   ui,
   drop,
@@ -34,7 +35,9 @@ export function drawDomains({
   domain,
 }) {
   if (t < 156) {
-    fade(e(154.25, 154.47), () => {
+    const menu = pointer(510, 192, 154.54, 206, -101, 0.45);
+    const add = pointer(479, 382, 155.88, 31, -190, 0.34);
+    fade(menu.over(489, 174, 42, 36) || t >= 154.54 ? 1 : 0, () => {
       rect(489, 174, 42, 36, 9, rail);
       for (const x of [502, 510, 518]) {
         dot(x, 192, 2.2, ink);
@@ -47,7 +50,9 @@ export function drawDomains({
       1,
       () => {
         drop(0, 0, 275, 194);
-        fade(e(155.52, 155.7), () => rect(7, 142, 261, 44, 8, '#e8eefb'));
+        fade(add.over(263, 358, 261, 44) ? 1 : 0, () =>
+          rect(7, 142, 261, 44, 8, '#e8eefb')
+        );
         [
           'Rename project',
           'Roll back to v0.1.0',
@@ -66,8 +71,8 @@ export function drawDomains({
       },
       k
     );
-    hand(510, 192, 154.54, 206, -101, 0.45);
-    hand(479, 382, 155.88, 31, -190, 0.34);
+    paintPointer(menu);
+    paintPointer(add);
     return;
   }
 
@@ -129,16 +134,24 @@ export function drawDomains({
         fade(1 - e(159.08, 159.19), () => {
           dot(30, 222, 5, '#be7715');
           txt('Waiting for your DNS', 45, 222, 17, sub, 537);
-          hand(534, 206, 159.04, -234, 69, 0.29);
+          hand(546, 202, 159.04, -246, 73, 0.29);
         });
         fade(open * (1 - e(164.27, 164.41)), () => journey(545 - 246 * found));
         fade(e(164.42, 164.59), () => {
-          rect(23, 220, 536, 74, 10, t < 165.15 ? '#edf8f2' : '#e8eefb');
+          const visit = pointer(245, 249, 165.66, 144, 84, 0.41);
+          rect(
+            23,
+            220,
+            536,
+            74,
+            10,
+            visit.over(23, 220, 536, 74) ? '#e8eefb' : '#edf8f2'
+          );
           txt(domain, 42, 242, 21, ink, 616);
           txt('web', 42, 271, 17, sub, 536);
           icon('open', 528, 254, 23, blue);
           txt('Remove…', 25, 323, 17, sub);
-          hand(245, 249, 165.66, 144, 84, 0.41);
+          paintPointer(visit);
         });
       });
       // The existing Zerops address still opens the same service.
@@ -246,19 +259,5 @@ export function drawDomains({
     mid('Check now', busy ? 106 : 96, https + 90, 18, ink, 593);
     txt('Remove…', 196, https + 90, 17, sub);
     hand(130, https + 97, 162.13, 320, -126, 0.31);
-    fade(pulse(162.87, 164.26, 0.22), () => {
-      rect(304, 365, 256, 49, 11, '#18191df7');
-      dot(331, 389, 13, null, white, 1.8);
-      A(
-        331,
-        389,
-        1,
-        () => seg(0, 0, 0, -9, white, 1.9),
-        1,
-        lin(162.87, 164.26) * 7
-      );
-      seg(331, 389, 336, 392, white, 2);
-      txt('A few minutes later…', 357, 389, 17.5, white, 555);
-    });
   }
 }
