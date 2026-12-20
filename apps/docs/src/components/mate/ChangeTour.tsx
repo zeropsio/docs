@@ -180,7 +180,7 @@ function useFilm(
 }
 
 export default function ChangeTour() {
-  const poster = useBaseUrl('/img/mate/tour.webp');
+  const poster = useBaseUrl('/img/mate/workspace.webp');
   const player = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const hideTimer = useRef<number>();
