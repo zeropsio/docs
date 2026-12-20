@@ -14,7 +14,7 @@ import {
 import { TOUR } from './fixture.cjs';
 import s from './tour.module.css';
 
-const filmPath = '/vids/mate/night-walk.mp4';
+const filmPath = '/vids/mate/build-with-mate.mp4';
 const chapters = TOUR.map((scene, i) => ({
   ...scene,
   start: TOUR.slice(0, i).reduce((t, part) => t + part.duration, 0),
@@ -25,7 +25,7 @@ const clock = (v: number) =>
 
 export default function ChangeTour() {
   const film = useBaseUrl(filmPath);
-  const poster = useBaseUrl('/vids/mate/night-walk.webp');
+  const poster = useBaseUrl('/vids/mate/build-with-mate.webp');
   const player = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -182,7 +182,7 @@ export default function ChangeTour() {
             muted
             playsInline
             preload="none"
-            aria-label="Night Walk, a silent screen recording of Zerops Mate"
+            aria-label="Night Walk, an animated guide to building an app in Zerops Mate"
             onLoadedMetadata={(e) => {
               if (pendingSeek.current !== null) {
                 e.currentTarget.currentTime = pendingSeek.current;
@@ -278,9 +278,9 @@ export default function ChangeTour() {
         <div className={s.controls}>
           <div className={s.caption} aria-live="polite" aria-atomic="true">
             <div aria-hidden={!showPoster || failed}>
-              <strong>Night Walk · From first request to second release</strong>
-              Watch Fen build a booking page, fix a failed check and update the
-              live site.
+              <strong>Two-minute tour of Zerops Mate</strong>
+              Build Night Walk with Fen, take a booking and release a map while
+              the site stays live.
             </div>
             {chapters.map((ch, index) => (
               <div
@@ -298,9 +298,9 @@ export default function ChangeTour() {
             ))}
             {failed && (
               <div>
-                <strong>The recording couldn’t play.</strong>
+                <strong>The animation couldn’t play.</strong>
                 <Link to={'pathname://' + filmPath}>Open the video</Link> or
-                read the transcript below.
+                read the walkthrough below.
               </div>
             )}
           </div>
@@ -417,11 +417,11 @@ export default function ChangeTour() {
         </div>
       </div>
       <details className={s.transcript}>
-        <summary>Read the demo transcript</summary>
+        <summary>Read the walkthrough</summary>
         <p>
-          Edited from a real Mate project. We shortened waits, combined
-          close-ups and added pointer cues. The project name and booking details
-          are examples.
+          This animation follows one person working with Fen. We simplified the
+          screens, prompts and timing to show what each action does. The dark
+          diagrams explain what happens behind the scenes.
         </p>
         <ol>
           {chapters.map((ch, index) => (

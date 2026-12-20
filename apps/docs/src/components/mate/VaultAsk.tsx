@@ -6,7 +6,7 @@ import { Face, Icon } from './parts';
 const { VAULT_ASK, MATES } = require('./fixture.cjs');
 
 /**
- * Pip's card that asks for a value only you have, for Production, at the docs scale: the value's
+ * Fen's card that asks for a value only you have, for Production, at the docs scale: the value's
  * name, why, where it goes, the hidden field and the press that saves it and restarts the services
  * that read it. `failed` draws it after the save, with one service that did not restart. Its
  * text twin is convertVaultAskToMarkdown.
@@ -14,9 +14,13 @@ const { VAULT_ASK, MATES } = require('./fixture.cjs');
 export default function VaultAsk({ failed = false }: { failed?: boolean }) {
   const v = VAULT_ASK;
   return (
-    <div className={`${tokens.kit} ${styles.card}`} role="group" aria-label={v.title}>
+    <div
+      className={`${tokens.kit} ${styles.card}`}
+      role="group"
+      aria-label={v.title}
+    >
       <div className={styles.cardHead}>
-        <Face shape={MATES.pip.shape} size={14} tint={MATES.pip.tint} />
+        <Face shape={MATES.fen.shape} size={14} tint={MATES.fen.tint} />
         <span className={styles.cardTitle}>{v.title}</span>
       </div>
       <p className={styles.cardLine}>{v.why}</p>

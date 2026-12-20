@@ -8,7 +8,7 @@
 // change the words here and the look in tokens.module.css; the pages follow.
 // Bold words on screen are the Mate web's own (z3, apps/web).
 
-const MATE = 'Pip';
+const MATE = 'Fen';
 
 const STOPS = ['In progress', 'In review', 'Merged', 'Live'];
 
@@ -20,9 +20,9 @@ const PEOPLE = {
     sam: { name: 'Sam', initial: 'S' },
 };
 
-// Mates: Pip is yours; Rook is Dana's, in the same project. A face is a tint and a shape.
+// Mates: Fen is yours; Rook is Dana's, in the same project. A face is a tint and a shape.
 const MATES = {
-    pip: { name: MATE, tint: 'violet', shape: 'gem', owner: 'you' },
+    fen: { name: MATE, tint: 'coral', shape: 'pentagon', owner: 'you' },
     rook: { name: 'Rook', tint: 'blue', shape: 'square', owner: 'teammate' },
 };
 
@@ -37,6 +37,7 @@ const PROJECT = {
 // The changes, by number. "shows" is what Show meeting point reveals on a copy that has it.
 const CHANGES = {
     1: { number: 1, title: 'Night Walk page', shows: 'East gate' },
+    2: { number: 2, title: 'West gate map', shows: 'West gate' },
     8: { number: 8, title: 'West gate', shows: 'West gate' },
     9: { number: 9, title: 'Map of the walk', from: 'main' },
     10: { number: 10, title: 'Directions', builtOn: 8 },
@@ -80,7 +81,7 @@ const WORDS = {
     productionAndStage: 'Production and stage',
 };
 
-// Pip's tasks, the panel its app bar button opens.
+// Fen's tasks, the panel its app bar button opens.
 const TASKS = {
     title: 'Tasks to review',
     way: [
@@ -99,7 +100,7 @@ const TASKS = {
 // Review release from a Merged card. Two changes ship together in this example.
 const RELEASE = {
     next: {
-        changes: [{ number: 8, mate: 'pip' }, { number: 9, mate: 'rook' }],
+        changes: [{ number: 8, mate: 'fen' }, { number: 9, mate: 'rook' }],
         effects: ['Production gets maps.'],
         tag: 'v0.1.1',
     },
@@ -158,7 +159,7 @@ const RELEASE_RESULT = {
     ],
     runAgain: 'Run again',
     line: "Production's release v0.1.1 failed at maps.",
-    ask: 'Ask Pip to fix it',
+    ask: 'Ask Fen to fix it',
 };
 
 // Rolling back code keeps the release history.
@@ -232,7 +233,7 @@ const MERGING = {
 const ASSIGN = {
     mode: 'Task · as written',
     title: 'Check the Night Walk meeting point',
-    options: ['Any Mate', MATES.pip.name, MATES.rook.name],
+    options: ['Any Mate', MATES.fen.name, MATES.rook.name],
     selected: MATES.rook.name,
 };
 // A change's work card in the conversation, in the states the pages walk through. The words are
@@ -281,6 +282,7 @@ const MAIN_PREVIEW_POP = {
     door: 'Main preview',
     title: MATE + "'s main preview",
     is: MATE + "'s copy of the app, with everything merged so far.",
+    earlier: MATE + "'s copy of the app, held at an earlier main.",
     current: 'Up to date',
     behind: 'Behind main',
     update: 'Update',
@@ -330,55 +332,63 @@ const SIDE_BROWSER = {
 // Durations are seconds of screen time, not deployment estimates.
 const TOUR = [
     {
-        id: 'start', duration: 8, title: 'Start a project',
-        request: 'Build a single-page website called Night Walk for an evening walk. Use a dark night sky with stars and hills. Add a Show meeting point button that reveals East gate. Run it and test the button in your browser. Keep it in Draft for me to try.',
-        caption: 'We named the project Night Walk. With an AI provider connected, Fen can build and test our page.',
+        id: 'start', duration: 8, title: 'Meet Fen, your AI developer',
+        caption: 'You name the project Night Walk. Fen gets a cloud computer in your Zerops organization.',
     },
     {
-        id: 'working', duration: 10, title: 'Watch Fen build and test',
-        caption: 'Fen starts a web service in your Zerops project. Open Working to see Fen test the button in a browser.',
+        id: 'connect', duration: 6, title: 'Connect a coding agent',
+        caption: 'Use your own AI subscription or API key. Here we connect Claude Code and approve Fen.',
     },
     {
-        id: 'draft', duration: 9, title: 'Open the running Draft',
-        caption: 'Select web on change #3. The Draft opens beside the conversation. Try Show meeting point.',
+        id: 'request', duration: 8, title: 'Describe the first version',
+        request: 'Build a site for our Night Walk. Add a button that shows where we meet — East gate.',
+        caption: 'Watch Working expand as Fen checks the project and starts building the page.',
     },
     {
-        id: 'booking', duration: 10, title: 'Add a booking form',
-        request: 'Let 12 walkers reserve spots. Add an email field and a Reserve a spot button. Save each booking in PostgreSQL, count each address only once and show how many spots are left after a refresh. Don\'t send emails or display addresses. Keep the look and the meeting point. Include database setup for release. Use test data only, leave the 12 places free for my test and keep the result in Draft.',
-        caption: '“Ask Fen to change it” links your next message to #3. Fen adds a form and a PostgreSQL service.',
+        id: 'infrastructure', duration: 9, title: 'See what runs behind the page',
+        caption: 'Fen starts a real web service and saves the code in private Git. With Full access you can open the files, terminal and services.',
     },
     {
-        id: 'review', duration: 8, title: 'Review a failed build',
-        caption: 'Accept starts a Preview build for the pull request. The check failed. Merge stayed disabled while Fen investigated.',
+        id: 'draft', duration: 11, title: 'Try a running Draft',
+        request: 'Let 12 people reserve a spot. Save bookings in PostgreSQL.',
+        caption: 'Select web to try the button beside the conversation. Choose “Ask Fen to change it” to keep working on #1.',
     },
     {
-        id: 'preview', duration: 15, title: 'Test the repaired version',
-        caption: 'Fen put the fix in a fresh Draft (#5). We chose Accept again, opened web when the build passed and tried to book a test spot twice.',
+        id: 'booking', duration: 9, title: 'Add a database',
+        caption: 'Fen connects the form to PostgreSQL in the development project. You can inspect the database in Data.',
     },
     {
-        id: 'merge', duration: 8, title: 'Check the data and merge',
-        caption: 'One email, one reservation in Data. Merge adds the tested code to main in private Git. The app is still unpublished.',
+        id: 'review', duration: 9, title: 'Accept the change for review',
+        caption: 'Accept starts a build. Mate combines your commit with the shared code on main so you can test the pull request in a Preview.',
+    },
+    {
+        id: 'preview', duration: 10, title: 'Test before merging',
+        caption: 'Open web on the review card. Book one test spot and check the new row in Data. You or a teammate can review the result.',
+    },
+    {
+        id: 'merge', duration: 7, title: 'Merge the tested code',
+        caption: 'Merge adds the change to main. You can keep working or publish this version now.',
     },
     {
         id: 'publish', duration: 10, title: 'Put it live',
-        caption: 'Choose Put it live. Zerops creates separate web and database services in Production, then deploys v0.1.0.',
+        caption: 'Choose a Production setup and confirm. Zerops creates separate web and database services. The test booking stays in development.',
     },
     {
-        id: 'public', duration: 7, title: 'Book on the live site',
-        caption: 'The public site starts with all 12 spots. A visitor books one. Eleven remain.',
+        id: 'visitor', duration: 8, title: 'Take the first real booking',
+        caption: 'The public site starts with 12 spots. A visitor books one. With permission, Fen can read logs without direct access to the live database.',
     },
     {
-        id: 'update', duration: 10, title: 'Change a live app',
-        request: 'Move the meeting point from East gate to West gate. When a visitor selects Show meeting point, reveal a small illustrated route map with a clear pin on the west entrance. Update the reservation confirmation too. Keep all existing bookings and services. Start a new Draft from main, test it and leave it for review.',
-        caption: 'Ask Fen for a map. Preview #6 shows West gate. After Merge, people using the live site still see East gate.',
+        id: 'update', duration: 11, title: 'Update the site while people use it',
+        request: 'Move the meeting point to West gate. Add a map and keep the existing bookings.',
+        caption: 'Preview #2 has a map. Even after Merge, visitors still see East gate. Their booking stays in Production.',
     },
     {
-        id: 'release', duration: 8, title: 'Release the map',
-        caption: 'Review release shows the change going live. Slide to release v0.1.1 and wait for Live in production.',
+        id: 'release', duration: 8, title: 'Choose when to release',
+        caption: 'Check the changes under “What goes out”. Slide to release v0.1.1. Zerops builds, deploys and checks the update.',
     },
     {
-        id: 'verify', duration: 7, title: 'Check the original booking',
-        caption: 'Reload the same address to see West gate on the map. The original booking still counts. The form refuses a duplicate.',
+        id: 'verify', duration: 6, title: 'Verify the update',
+        caption: 'The same address now shows West gate. The original booking still counts.',
     },
 ];
 
@@ -398,10 +408,10 @@ const ORIENTATION = {
 
 // Night Walk's example registration form uses a database in each environment.
 const LAYERS = [
-    { title: 'Pip', mate: 'pip', purpose: 'Your development services', data: 'Pip’s database',
-        example: 'A registration in your Draft can appear in another Preview on Pip if both use the same database.' },
+    { title: 'Fen', mate: 'fen', purpose: 'Your development services', data: 'Fen’s database',
+        example: 'A registration in your Draft can appear in another Preview on Fen if both use the same database.' },
     { title: 'Rook', mate: 'rook', purpose: 'Dana’s development services', data: 'Rook’s database',
-        example: 'Dana can change the form and test a registration without adding a record to Pip’s database.' },
+        example: 'Dana can change the form and test a registration without adding a record to Fen’s database.' },
     { title: 'Stage', purpose: 'Shared testing', data: 'Test database',
         example: 'The team can test registration together. Deploying the code to Production leaves these test entries here.' },
     { title: 'Production', purpose: 'The live website', data: 'Live database',
@@ -410,42 +420,42 @@ const LAYERS = [
 
 // Working copy and public site at the same moment.
 const TWO_ANSWERS = {
-    change: 8,
-    title: 'West gate',
-    mate: { head: 'You in Mate', line: 'Draft #8', address: 'Draft #8 \u00b7 web', shows: 'West gate' },
+    change: 2,
+    title: 'West gate map',
+    mate: { head: 'You in Mate', line: 'Draft #2', address: 'Draft #2 \u00b7 web', shows: 'West gate' },
     visitors: { head: 'Your visitors', line: 'Production', address: PROJECT.address, shows: 'East gate', tag: 'v0.1.0' },
 };
 
 // Points in the same row are parallel paths or alternatives.
 const CHANGE_LIFE = {
     one: [
-        [{ phase: 0, title: 'Draft #8', detail: 'Pip edits a branch. You try West gate in the Draft.' }],
-        [{ phase: 1, title: 'Accept → Preview #8', detail: 'Test the branch together with main. The shared code still says East gate.' }],
+        [{ phase: 0, title: 'Draft #2', detail: 'Fen adds the West gate map to the Draft. Visitors still see East gate.' }],
+        [{ phase: 1, title: 'Accept → Preview #2', detail: 'Try the map in a build that includes the latest code from main.' }],
         [{ phase: 2, title: 'Merge → main', detail: 'The shared code now says West gate. Visitors still see East gate.' }],
-        [{ phase: 3, title: 'Release → Production', detail: 'After deployment, visitors see West gate in v0.1.1.' }],
+        [{ phase: 3, title: 'Release → Production', detail: 'Visitors now see the West gate map at the same address.' }],
     ],
     team: [
         [
-            { mate: 'pip', title: 'You and Pip', detail: '#8 changes the meeting point.' },
+            { mate: 'fen', title: 'You and Fen', detail: '#8 changes the meeting point.' },
             { mate: 'rook', title: 'Dana and Rook', detail: '#9 adds a map.' },
         ],
-        [{ phase: 2, title: 'Both changes on main', detail: 'Check the location on the page against the map pin.' }],
+        [{ phase: 2, title: 'Both changes on main', detail: 'Check that the button and map agree on West gate.' }],
         [{ phase: 3, title: 'One release · v0.1.1', detail: 'Visitors get the new location and the map.' }],
     ],
     crew: [
-        [{ title: 'Lead', detail: 'Plan one task to let walkers sign up for Night Walk.' }],
+        [{ title: 'Lead', detail: 'Split the sign-up task into two pieces.' }],
         [
             { title: 'Form builder', detail: 'Collect an email address and show a confirmation.' },
             { title: 'API builder', detail: 'Save the address and handle duplicate sign-ups.' },
         ],
-        [{ mate: 'pip', title: 'One Draft on Pip', detail: 'Submit the form twice. Check that the database has just one registration.' }],
+        [{ mate: 'fen', title: 'One Draft on Fen', detail: 'Try the same email twice. Only one spot should be taken.' }],
     ],
     automation: [
         [{ title: 'Monday schedule', detail: 'A new task appears on the Night Walk Task Board.' }],
         [{ title: 'Automated Mate', detail: 'Check the Production page and report what the button shows.' }],
         [
             { title: 'Button works', detail: 'Read the report on the task. No code changed.' },
-            { title: 'Button broken', detail: 'Read the report and file a separate task for the fix.' },
+            { title: 'Button broken', detail: 'Decide whether to file a separate task for the fix.' },
         ],
     ],
     'main-moves': [

@@ -8,7 +8,7 @@ import { ORIENTATION as o, MATES, PROJECT } from './fixture.cjs';
 
 /** Try a Draft and attach feedback to the same change. Input stays in the page. */
 export default function Orientation() {
-  const pip = MATES.pip;
+  const fen = MATES.fen;
   const meeting = useRef<HTMLButtonElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
   const [attached, setAttached] = useState(false);
@@ -25,8 +25,8 @@ export default function Orientation() {
         <div className={styles.paneHead}>
           <Icon name="folder" />
           <strong>{PROJECT.name}</strong>
-          <Face shape={pip.shape} size={16} tint={pip.tint} />
-          {pip.name}
+          <Face shape={fen.shape} size={16} tint={fen.tint} />
+          {fen.name}
           <Chevron />
         </div>
         <span className={styles.orientBubble}>{o.message}</span>
@@ -37,8 +37,8 @@ export default function Orientation() {
             aria-expanded={expanded}
             onClick={() => setExpanded(!expanded)}
           >
-            <Face shape={pip.shape} size={15} tint={pip.tint} />
-            <b>{pip.name}</b> worked 2m 55s · 1 page checked
+            <Face shape={fen.shape} size={15} tint={fen.tint} />
+            <b>{fen.name}</b> worked 2m 55s · 1 page checked
             <Chevron />
           </button>
           {expanded && (

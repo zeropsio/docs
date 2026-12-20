@@ -1,93 +1,51 @@
-import React from 'react';
-import { CircleStack, Window, ServerStack } from '@medusajs/icons';
-import styles from './data.module.css';
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const { SHARED_PREVIEW } = require('./fixture.cjs');
+import React, { useState } from 'react';
+import { SHARED_PREVIEW } from './fixture.cjs';
+import ProjectDiagram, { Environment, Service, Site } from './ProjectDiagram';
+import s from './data.module.css';
 
-type Service = { name: string; line: string };
-
-function PathToService({ joined = false }: { joined?: boolean }) {
-  return (
-    <svg
-      className={styles.path}
-      aria-hidden="true"
-      viewBox="0 0 100 24"
-      preserveAspectRatio="none"
-    >
-      <path
-        d={joined ? 'M25 0V10H75V0M50 10V21' : 'M50 0V21'}
-        stroke="currentColor"
-        fill="none"
-        vectorEffect="non-scaling-stroke"
-        strokeWidth="1.5"
-      />
-    </svg>
-  );
-}
-
-/** Read both projects downwards: web → API → database. */
-function Project({
-  title,
-  sites,
-  api,
-  bookings,
-}: {
-  title: string;
-  sites: Service[];
-  api: Service;
-  bookings: number;
-}) {
-  const shared = sites.length > 1;
-  return (
-    <div className={styles.project} data-shared={shared}>
-      <strong className={styles.projectTitle}>{title}</strong>
-      <div className={styles.sites}>
-        {sites.map(({ name, line }) => (
-          <div className={styles.site} key={line}>
-            <span className={styles.service}>
-              <Window aria-hidden="true" />
-              {name}
-            </span>
-            <strong>{line}</strong>
-            <span className={styles.remaining}>{12 - bookings} spots left</span>
-          </div>
-        ))}
-      </div>
-      <PathToService joined={shared} />
-      <div className={styles.api}>
-        <ServerStack aria-hidden="true" />
-        <strong>{api.name.toUpperCase()}</strong> · {api.line}
-      </div>
-      <PathToService />
-      <div className={styles.store}>
-        <span className={styles.service}>
-          <CircleStack aria-hidden="true" />
-          {shared ? 'Shared test database' : 'Live database'}
-        </span>
-        <strong>
-          {bookings} {bookings === 1 ? 'booking' : 'bookings'}
-        </strong>
-      </div>
-    </div>
-  );
-}
-
+/** The second page only reflects the shared write once the reader reloads it. */
 export default function SharedPreview() {
   const { mate, production } = SHARED_PREVIEW;
+  const [step, setStep] = useState(0);
+  const [first, second] = mate.previews;
   return (
-    <div className={styles.projects}>
-      <Project
-        title={mate.head}
-        sites={mate.previews}
-        api={mate.main[0]}
-        bookings={1}
-      />
-      <Project
-        title={production.head}
-        sites={[production.parts[0]]}
-        api={production.parts[1]}
-        bookings={0}
-      />
-    </div>
+    <ProjectDiagram
+      shared
+      action={[`Book in ${first.line}`, `Reload ${second.line}`][step]}
+      update={() => setStep((step + 1) % 3)}
+      message={
+        [
+          'Try a test booking on the first site. Both Previews use the same database.',
+          `Test booking saved. ${second.line} still shows the old count until you reload.`,
+          'Both Previews show 11 spots left. Visitors can still book all 12 spots.',
+        ][step]
+      }
+    >
+      {[false, true].map((live) => (
+        <Environment live={live} key={String(live)}>
+          <div className={s.sites}>
+            {(live ? [production.parts[0]] : mate.previews).map(
+              ({ line }: { line: string }, i: number) => (
+                <Site
+                  key={line}
+                  title={live ? 'Public site' : line}
+                  booked={!live && step > i}
+                  changed={!live && step > i}
+                />
+              )
+            )}
+          </div>
+          <div className={s.path} data-joined={!live} />
+          <div className={s.api}>
+            API · {live ? production.parts[1].line : mate.main[0].line}
+          </div>
+          <div className={s.store} data-written={!live && step > 0}>
+            <Service storage />
+            <span>{live ? 'Live' : 'Shared'} PostgreSQL</span>
+            <strong>{!live && step ? '1 test booking' : 'No bookings'}</strong>
+          </div>
+        </Environment>
+      ))}
+    </ProjectDiagram>
   );
 }

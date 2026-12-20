@@ -10,10 +10,18 @@ const { MAIN_PREVIEW_POP, CARD } = require('./fixture.cjs');
  * it stands (Up to date, or Behind main with Update), what it is, its tile, and the Mate's tasks.
  * Its text twin is convertMainPreviewPopToMarkdown.
  */
-export default function MainPreviewPop({ status = 'current' }: { status?: 'current' | 'behind' | 'updating' }) {
+export default function MainPreviewPop({
+  status = 'current',
+}: {
+  status?: 'current' | 'behind' | 'updating';
+}) {
   const w = MAIN_PREVIEW_POP;
   return (
-    <div className={`${tokens.kit} ${styles.card}`} role="group" aria-label={w.title}>
+    <div
+      className={`${tokens.kit} ${styles.card}`}
+      role="group"
+      aria-label={w.title}
+    >
       <div className={styles.cardHead}>
         <span className={styles.cardTitle}>{w.title}</span>
       </div>
@@ -29,11 +37,19 @@ export default function MainPreviewPop({ status = 'current' }: { status?: 'curre
               <span aria-hidden="true" className={styles.warnDot} />
               {w.behind}
             </span>
-            <span className={status === 'updating' ? styles.pressOff : styles.pressQuiet}>{status === 'updating' ? w.updating : w.update}</span>
+            <span
+              className={
+                status === 'updating' ? styles.pressOff : styles.pressQuiet
+              }
+            >
+              {status === 'updating' ? w.updating : w.update}
+            </span>
           </>
         )}
       </div>
-      <p className={styles.cardLine}>{w.is}</p>
+      <p className={styles.cardLine}>
+        {status === 'current' ? w.is : w.earlier}
+      </p>
       <div className={styles.cardRow}>
         <span className={styles.service}>
           <span aria-hidden="true" className={styles.okDot} />

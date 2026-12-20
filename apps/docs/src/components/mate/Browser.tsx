@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import NightScene from './NightScene';
 import { Chevron, Icon, StopGlyph } from './parts';
 import styles from './figures.module.css';
 import s from './cues.module.css';
@@ -9,15 +10,30 @@ export default function Browser({
   shows,
   button = 'Show meeting point',
   preview = false,
+  showMap,
+  booking = false,
   actionRef,
 }: {
   version: string;
   shows: string;
   button?: string;
   preview?: boolean;
+  showMap?: boolean;
+  booking?: boolean;
   actionRef?: React.Ref<HTMLButtonElement>;
 }) {
   const [reveal, setReveal] = useState(false);
+  // Reload clears the page, while the example database retains its row.
+  const [booked, setBooked] = useState(false);
+  const [notice, setNotice] = useState('');
+  function reserve() {
+    setNotice(
+      booked
+        ? 'This email address already has a spot.'
+        : 'Your spot is reserved.'
+    );
+    setBooked(true);
+  }
   return (
     <div className={styles.browser}>
       <div className={styles.browserBar}>
@@ -31,7 +47,10 @@ export default function Browser({
           className={s.reload}
           aria-label="Reload"
           title="Reload"
-          onClick={() => setReveal(false)}
+          onClick={() => {
+            setReveal(false);
+            setNotice('');
+          }}
         >
           <svg
             aria-hidden="true"
@@ -61,24 +80,7 @@ export default function Browser({
           <Icon name="open" />
         </span>
       </div>
-      <div className={s.night}>
-        <svg
-          aria-hidden="true"
-          className={s.hills}
-          viewBox="0 0 300 78"
-          preserveAspectRatio="none"
-        >
-          <path
-            fill="#0c1535"
-            d="M0 39Q27 20 61 36T131 32T204 23T260 14T300 17V78H0Z"
-          />
-          <path
-            fill="#070d24"
-            d="M0 62Q20 51 46 62T120 61T198 50T261 56T300 51V78H0Z"
-          />
-        </svg>
-        <span className={s.title}>Night Walk</span>
-        <em>An evening walk under the stars</em>
+      <NightScene gate={reveal ? shows : ''} showMap={showMap}>
         <button
           ref={actionRef}
           type="button"
@@ -88,10 +90,26 @@ export default function Browser({
         >
           {button}
         </button>
-        <span role="status" className={s.gate}>
-          {reveal ? shows : ''}
-        </span>
-      </div>
+      </NightScene>
+      {booking && (
+        <div className={s.booking}>
+          <div role="status">
+            <strong>{booked ? 11 : 12} of 12 spots left</strong>
+            <span>
+              {notice ||
+                (booked
+                  ? 'Same booking after reload.'
+                  : 'Try a sample booking.')}
+            </span>
+          </div>
+          <div className={s.reserve}>
+            <span>alex@example.com</span>
+            <button type="button" onClick={reserve}>
+              Reserve a spot
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
