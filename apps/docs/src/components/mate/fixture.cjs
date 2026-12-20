@@ -330,87 +330,88 @@ const SIDE_BROWSER = {
 };
 
 // One clock for the film, transcript and Markdown export.
-// Durations are seconds of screen time, not deployment estimates.
+// Durations are screen seconds. Each cue names the matching first frame
+// on the drawing timeline, so a change in pace keeps chapter links in sync.
 const TOUR = [
     {
-        id: 'start', duration: 8, title: 'Meet Fen, your AI developer',
+        id: 'start', duration: 5, cue: 0, title: 'Meet Fen, your AI developer',
         caption: 'You name the project Night Walk. Fen gets a cloud computer in your Zerops organization.',
     },
     {
-        id: 'connect', duration: 9, title: 'Connect a coding agent',
-        caption: 'Start with your favorite provider. You can connect more than one to Fen. For Claude Code, paste the code from Claude. Fen signs in automatically. Here we use Opus.',
+        id: 'connect', duration: 6, cue: 7.23, title: 'Connect a coding agent',
+        caption: 'Connect your own coding agents with a supported subscription or API key. You can use more than one provider on the same Mate. Here you paste the code from Claude and use Opus.',
     },
     {
-        id: 'request', duration: 8, title: 'Describe the first version',
+        id: 'request', duration: 7, cue: 13.93, title: 'Describe the first version',
         request: 'Build a website for our Night Walk. Add a button that shows where we meet — East gate.',
         caption: 'Expand Working to see Fen check the project and start the web service.',
     },
     {
-        id: 'infrastructure', duration: 12, title: 'See what runs behind the page',
+        id: 'infrastructure', duration: 10, cue: 22, title: 'See what runs behind the page',
         caption: 'Fen starts a real web service and saves the code in private Git. Choose Fen → Services to see the Draft pool beside Fen’s computer. Each Draft runs in its own sandbox with a Git branch and a dev server. Several can run in parallel and share a development database.',
     },
     {
-        id: 'draft', duration: 11, title: 'Try a running Draft',
+        id: 'draft', duration: 9, cue: 30.77, title: 'Try a running Draft',
         request: 'Let 12 people reserve a spot. Save bookings in PostgreSQL.',
         caption: 'Select web to try the button beside the conversation. Choose “Ask Fen to change it” to keep working on #1.',
     },
     {
-        id: 'booking', duration: 9, title: 'Add a database',
+        id: 'booking', duration: 8, cue: 41.65, title: 'Add a database',
         caption: 'Fen connects the form to PostgreSQL in the development project. You can inspect the database in Data.',
     },
     {
-        id: 'review', duration: 9, title: 'Accept the change for review',
+        id: 'review', duration: 4, cue: 54.1, title: 'Accept the change for review',
         caption: 'Accept starts a build. Mate combines your commit with the shared code on main so you can test the pull request in a Preview.',
     },
     {
-        id: 'preview', duration: 9, title: 'Test before merging',
+        id: 'preview', duration: 9, cue: 59.74, title: 'Test before merging',
         caption: 'Book one test spot in the Preview. With Full access, choose Fen → Data, open db and select reservations to see the new row. You or a teammate can review the result.',
     },
     {
-        id: 'merge', duration: 4, title: 'Merge the tested code',
+        id: 'merge', duration: 3, cue: 69.65, title: 'Merge the tested code',
         caption: 'Merge adds the change to main. You can keep working or publish this version now.',
     },
     {
-        id: 'publish', duration: 11, title: 'Put it live',
+        id: 'publish', duration: 10, cue: 76.54, title: 'Put it live',
         caption: 'Choose Trying it out for this example and confirm. Lightweight Core is free. Zerops still charges for running services. Production gets its own web service and database. Test bookings stay in development.',
     },
     {
-        id: 'visitor', duration: 8, title: 'Take the first real booking',
-        caption: 'The public site starts with 12 spots. A visitor books one. With permission, Fen can read logs without direct access to the live database.',
+        id: 'visitor', duration: 7, cue: 86.87, title: 'Take the first real booking',
+        caption: 'The public site starts with 12 spots. A visitor books one. The development database stays separate. With permission, Fen can read Production logs.',
     },
     {
-        id: 'prints', duration: 11, title: 'Turn six photos into a shop',
+        id: 'prints', duration: 9, cue: 95.67, title: 'Turn six photos into a shop',
         request: 'Add a shop for these six prints at €20 each. Let people order online and pay at the walk.',
         caption: 'Drop six photos into the conversation and send your request. Fen starts a second change while visitors can still book a spot.',
     },
     {
-        id: 'cart', duration: 11, title: 'Try the cart in Draft #2',
-        caption: 'Open web, choose a print and add it to the cart. Accept the change to build Preview #2. The shop is ready for review once the check passes.',
+        id: 'cart', duration: 11, cue: 105.93, title: 'Test a print order in Draft #2',
+        caption: 'Open web, choose a print, add it to the cart and place a test order. When you see the correct price and pickup details, open the arrow beside Accept. Choose Accept and merge so #2 joins main automatically once all checks and merge requirements pass.',
     },
     {
-        id: 'projects', duration: 5, title: 'Find the team’s project',
-        caption: 'Open Overview to see your projects. Choose Night Walk. Fen works with you and Rook works with Dana. Both Mates contribute to the same app.',
+        id: 'projects', duration: 4, cue: 116.75, title: 'Find the team’s project',
+        caption: 'Open Overview to see your projects. Choose Night Walk. Fen works with you and Rook works with Dana. While the shop builds, you can give the team another task.',
     },
     {
-        id: 'task', duration: 7, title: 'Post a task for the team',
+        id: 'task', duration: 7, cue: 121.92, title: 'Post a task for the team',
         request: 'Move the meeting point to West gate. Show the route on a map.',
         caption: 'In Task Board, select New task. Choose Put on board to leave the request in Backlog until someone takes it.',
     },
     {
-        id: 'board', duration: 5, title: 'Follow two changes at once',
-        caption: 'Dana takes the task with Rook. When Dana accepts the map, both the shop and the map are in review. Each change has its own pull request.',
+        id: 'board', duration: 6, cue: 128.2, title: 'See who took the task',
+        caption: 'Dana takes the task with Rook and accepts the map for review. The board now shows two pull requests. The shop can merge automatically. The map needs your review.',
     },
     {
-        id: 'review-team', duration: 11, title: 'Review and merge separately',
-        caption: 'Open #2 and check the shop in its Preview before merging. Then open #3, try the map and merge that change too. Both are now on main. Visitors still see the previous release.',
+        id: 'review-team', duration: 11, cue: 133.7, title: 'Check a teammate’s change',
+        caption: 'The checks pass and Mate merges the shop. Open #3 and try Show meeting point in its Preview. The pin matches West gate. You have permission to merge, so choose Merge. Both changes are on main. Visitors still see the previous release.',
     },
     {
-        id: 'release', duration: 9, title: 'Release both changes together',
+        id: 'release', duration: 8, cue: 145.5, title: 'Release both changes together',
         caption: 'Check the shop and the map under “What goes out”. Slide to release v0.1.1. Zerops builds, deploys and checks the update.',
     },
     {
-        id: 'verify', duration: 8, title: 'Verify the update',
-        caption: 'The same address now shows the West gate map and all six prints. Add one to the cart. There are still 11 spots left because the original booking stayed in Production.',
+        id: 'verify', duration: 7, cue: 153.85, title: 'Verify the update',
+        caption: 'The same address now shows the West gate map and all six prints. Add one to the cart. There are still 11 spots left because the original booking stayed in Production. Tell anyone who booked earlier about the new meeting point.',
     },
 ];
 

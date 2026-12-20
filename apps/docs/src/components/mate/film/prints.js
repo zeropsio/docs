@@ -65,9 +65,10 @@ export function createPrintShop({
       rect(x - 3, y - 3, size + 6, size + 6, 10, null, cream, 2.4);
     }
   }
-  function sideShop(time, review) {
-    const selected = !review && time >= 110.7;
-    const added = !review && time >= 112.16;
+  function sideShop(time) {
+    const selected = time >= 109.14;
+    const added = time >= 110.1;
+    const ordered = time >= 111.32;
     clip(0, 110, 418, 610, 0, () => {
       rect(
         0,
@@ -78,7 +79,7 @@ export function createPrintShop({
         grad(0, 110, 128, 720, '#222951', '#090e27', '#050a1f')
       );
       txt('Night Walk', 21, 149, 20, ivory, 620);
-      basket(376, 148, added);
+      basket(376, 148, added && !ordered);
       seg(20, 183, 398, 183, '#ffffff25', 1);
       txt('Photo prints', 21, 222, 31, ivory, 590);
       txt('€20 each  ·  Pay at the walk', 21, 262, 16, dim, 492);
@@ -115,7 +116,7 @@ export function createPrintShop({
       );
       mid(
         added
-          ? 'In your cart   ·   1 print   ·   €20'
+          ? 'Place order   ·   €20'
           : selected
             ? 'Add to cart   ·   €20'
             : 'Choose a print',
@@ -125,8 +126,33 @@ export function createPrintShop({
         selected ? navy : ivory,
         637
       );
-      hand(88, 361, 110.66, 188, 36, 0.42);
-      hand(234, 629, 112.13, -141, -173, 0.42);
+      hand(88, 361, 109.1, 188, 36, 0.28);
+      hand(234, 629, 110.06, -141, -173, 0.25);
+      hand(227, 632, 111.28, 26, -18, 0.21);
+      if (ordered) {
+        const show = e(111.32, 111.58);
+        A(
+          0,
+          182 + 13 * (1 - show),
+          1,
+          () => {
+            rect(0, 0, 418, 542, 0, grad(0, 0, 0, 498, '#1c2347', navy));
+            dot(208, 76, 23, cream);
+            seg(197, 75, 205, 83, navy, 3);
+            seg(205, 83, 219, 68, navy, 3);
+            mid('Test order saved', 208, 138, 29, ivory, 630);
+            mid('Order #NW-01', 208, 176, 17, dim, 480);
+            rect(23, 225, 372, 179, 17, '#ffffff0d', '#ffffff35');
+            tile(0, 43, 245, 78, true);
+            txt('Base camp', 146, 268, 20, ivory, 562);
+            txt('1 print', 146, 302, 17, dim, 470);
+            txt('€20', 327, 268, 20, ivory, 607);
+            seg(43, 343, 374, 343, '#ffffff30', 1);
+            mid('Pay at pickup on the walk', 208, 373, 18, cream, 521);
+          },
+          show
+        );
+      }
     });
   }
   function storefront(time) {
@@ -152,7 +178,7 @@ export function createPrintShop({
       });
       const chosen = time > 158.07;
       const cart = time >= 159.9;
-      const enter = e(154.54, 155.24);
+      const enter = e(155.43, 156.08);
       A(
         603 + 42 * (1 - enter),
         134,
@@ -163,7 +189,7 @@ export function createPrintShop({
           txt('€20 each  ·  Pay at the walk', 33, 84, 17.7, dim, 496);
           basket(499, 56, cart);
           for (let i = 0; i < 6; i++) {
-            const v = e(154.77 + i * 0.09, 155.32 + i * 0.09);
+            const v = e(155.63 + i * 0.09, 156.18 + i * 0.09);
             A(
               31 + 170 * (i % 3),
               119 + 175 * Math.floor(i / 3) + (1 - v) * 17,
