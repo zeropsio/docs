@@ -899,7 +899,9 @@ function workCardText(state, number, title) {
             parts.push('Choose **Show meeting point** to check ' + change.shows + (number === 2 ? ' and the map pin.' : '.'));
         }
         parts.push('**Merge** adds #' + number + ' to `main` and closes the Preview. ' + afterMerge);
-        parts.push('For edits, choose **' + CARD.ask + '**. Sending feedback returns #' + number + ' to **' + STOPS[0] + '**.');
+        parts.push('To try a revision instead, choose **' + CARD.ask + '**. Cancel to stay in review. Sending feedback returns #' +
+            number + ' to **' + STOPS[0] + '**. In the revised Draft, choose **Show gate and time** and check for **' +
+            change.shows + ' · 7 pm**. Choose **Accept** and repeat the check in the new Preview.');
         return parts.join(' ');
     }
     if (facts.line === 'waits') {
@@ -1037,8 +1039,8 @@ function convertSideBrowserToMarkdown(content) {
     if (!/<SideBrowser\b/.test(content)) return content;
     const { SIDE_BROWSER: s } = mateContent();
     return replaceMateTag(content, 'SideBrowser', () => 'The side browser shows **' + s.version +
-        '**. Choose **Show meeting point** to reveal **' + s.shows + '**. **Reload** hides it again. In Mate, ' +
-        'the version switch identifies the change or hostname. The other toolbar icons copy the address and open it in a new tab.');
+        '**. Choose **Show meeting point** to reveal **' + s.shows + '**. **Reload** hides it again. ' +
+        'Switch to **Merged · Fen** and try the same button. It still shows **East gate** until #8 merges. ' + s.versions);
 }
 
 // A test reservation writes to the Mate’s development database only.

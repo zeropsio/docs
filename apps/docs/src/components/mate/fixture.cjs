@@ -273,7 +273,7 @@ const CARD = {
     liveIn: 'Live in',
     mergedLive: (number, tag) => 'Merged #' + number + ' \u00b7 Live in ' + tag,
     builtOn: 'Built on',
-    waitsOn: (number) => ({ line: 'It passed its check, and can be merged once #' + number + ' is', word: 'Waits for #' + number }),
+    waitsOn: (number) => ({ line: 'Checks passed. Merge #' + number + ' first.', word: 'Waits for #' + number }),
     failed: { cause: "Didn’t build", fixing: MATE + ' is fixing it' },
 };
 
@@ -326,7 +326,8 @@ const SHARED_PREVIEW = {
 const SIDE_BROWSER = {
     version: '#8 West gate',
     shows: 'West gate',
-    versions: 'Use the switch to check which copy you’re viewing. Look for the change number and title or the site’s hostname.',
+    mainHost: 'webstage-4b2c.prg1.zerops.app',
+    versions: 'Switching copies changes what you’re testing. Your message still targets the change above the message box.',
 };
 
 // One clock for the film, transcript and Markdown export.

@@ -104,7 +104,7 @@ function Team() {
           </strong>
           {live
             ? 'Walkers see the new meeting point and the map.'
-            : 'Check the pin and the button together in the main preview first.'}
+            : 'Walkers still see East gate without a map.'}
         </div>
         <button type="button" onClick={() => setLive(!live)}>
           {live ? (

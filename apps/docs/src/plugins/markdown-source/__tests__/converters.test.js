@@ -657,7 +657,7 @@ test('Mate’s first edit stays on Draft #1 and can be verified in the service',
     assert.match(out, /PostgreSQL.*web.*same Draft/);
     assert.match(out, /Reserve a spot.*11 of 12 spots left.*East gate/);
     const browser = C.convertMateKitToMarkdown('<SideBrowser />');
-    assert.match(browser, /#8 West gate.*Show meeting point.*West gate.*Reload.*hides it/);
+    assert.match(browser, /#8 West gate.*Show meeting point.*West gate.*Reload.*hides it.*Merged · Fen.*East gate/);
 });
 
 test('Mate work cards distinguish accept, automatic merge, manual review and a failed build', () => {
@@ -667,7 +667,7 @@ test('Mate work cards distinguish accept, automatic merge, manual review and a f
     assert.doesNotMatch(start, /arrow is open|Ask Fen|Select \*\*web/);
     const review = C.convertMateKitToMarkdown('<WorkCard state="review-passed" number={2} title="West gate map" />');
     assert.match(review, /Preview #2.*West gate and the map pin.*Merge.*main.*East gate until release/);
-    assert.match(review, /Ask Fen.*feedback.*#2.*In progress/);
+    assert.match(review, /Ask Fen.*Cancel.*feedback.*#2.*In progress.*Show gate and time.*West gate · 7 pm.*Accept.*new Preview/);
     const failure = C.convertMateKitToMarkdown('<WorkCard state="failed" number={8} />');
     assert.match(failure, /Didn’t build.*Merge.*disabled.*Fen/);
     assert.doesNotMatch(failure, /Ask Fen/);

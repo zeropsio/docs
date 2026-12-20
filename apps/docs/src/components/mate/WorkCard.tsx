@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import delivery from './delivery.module.css';
+import sample from './firstAction.module.css';
 import tokens from './tokens.module.css';
 import styles from './figures.module.css';
 import s from './cues.module.css';
@@ -48,7 +49,7 @@ export function StepRow({
   );
 }
 
-type Decision = 'accept' | 'auto' | 'merge' | 'feedback';
+type Decision = 'accept' | 'auto' | 'merge' | 'revised' | 'rechecked';
 
 function AcceptMenu({
   number,
@@ -101,29 +102,44 @@ export default function WorkCard({
   onAsk?: () => void;
   onOpen?: () => void;
 }) {
-  const facts = CARD.states[state] ?? CARD.states.draft;
+  const [decision, setDecision] = useState<Decision | null>(null);
+  const [composing, setComposing] = useState(false);
+  const draft = decision === 'revised';
+  const changed = draft || decision === 'rechecked';
+  const active = !decision || changed;
+  const facts = CARD.states[draft ? 'draft' : state] ?? CARD.states.draft;
   const name = title ?? titleOf(number);
   const change = CHANGES[number];
   const base = change?.builtOn ?? 8;
   const failed = facts.line === 'failed';
   const review =
     facts.at === 1 && facts.service === 'running' && Boolean(change?.shows);
-  const booking = review && number === 1;
+  const canTry = review || draft;
+  const place = review ? 'Preview' : 'Draft';
+  const booking = canTry && number === 1;
   // null means the local browser hasn't opened yet. Closing and reopening keeps its sample data.
   const [preview, setPreview] = useState<boolean | null>(null);
   const [menu, setMenu] = useState(false);
-  const [decision, setDecision] = useState<Decision | null>(null);
   const result = useRef<HTMLDivElement>(null);
+  const ask = useRef<HTMLButtonElement>(null);
+  const send = useRef<HTMLButtonElement>(null);
   const exercise =
     facts.menu || review || (facts.at === 0 && facts.service === 'running');
   const merged = decision === 'auto' || decision === 'merge';
   const at = merged ? 2 : decision === 'accept' ? 1 : facts.at;
-  const waits = !decision && facts.waits;
+  const waits = active && facts.waits;
+
+  // Targeting a change leaves it in review. Only sending withdraws Accept.
+  function compose(open: boolean) {
+    setComposing(open);
+    requestAnimationFrame(() => (open ? send : ask).current?.focus());
+  }
 
   function choose(action: Decision | null) {
     setMenu(false);
     setPreview(null);
-    setDecision(action);
+    setComposing(false);
+    setDecision(action === 'accept' && draft ? 'rechecked' : action);
     if (action) {
       requestAnimationFrame(() => result.current?.focus());
     }
@@ -176,14 +192,16 @@ export default function WorkCard({
               <strong>
                 {merged
                   ? `#${number} is now on main.`
-                  : decision === 'feedback'
-                    ? `On #${number} ${name}`
+                  : draft
+                    ? `Fen updated Draft #${number}.`
                     : `Preview #${number} is ready.`}
               </strong>
               {decision === 'accept' &&
                 'The build passed. Try the Preview below before deciding whether to merge.'}
-              {decision === 'feedback' &&
-                'Sending feedback to Fen on this change returns it to In progress.'}
+              {draft &&
+                'Open web and try Show gate and time. Accept builds a new Preview.'}
+              {decision === 'rechecked' &&
+                'The new build passed. Open web to check the start time before merging.'}
               {merged && (
                 <span>
                   {decision === 'auto'
@@ -202,25 +220,27 @@ export default function WorkCard({
               {CARD.making.line} {CARD.making.next}
             </p>
           )}
-          {!decision && !facts.menu && facts.service === 'running' && (
+          {active && !facts.menu && facts.service === 'running' && (
             <div className={styles.cardRow}>
-              {review || onOpen ? (
+              {canTry || onOpen ? (
                 <button
                   type="button"
                   className={s.site}
-                  aria-label={`${preview ? 'Close' : 'Open'} ${CARD.service} in ${review ? 'Preview' : 'Draft'} #${number}`}
-                  aria-expanded={review ? Boolean(preview) : undefined}
+                  aria-label={`${preview ? 'Close' : 'Open'} ${CARD.service} in ${place} #${number}`}
+                  aria-expanded={canTry ? Boolean(preview) : undefined}
                   onClick={onOpen ?? (() => setPreview(!preview))}
                 >
                   {service}
+                  {canTry && (
+                    <span className={s.hint}>
+                      {preview
+                        ? `${place}\u00a0#${number}`
+                        : `Try\u00a0the\u00a0${place}`}
+                    </span>
+                  )}
                 </button>
               ) : (
                 <span className={s.site}>{service}</span>
-              )}
-              {review && (
-                <span className={s.hint}>
-                  {preview ? `Preview #${number}` : 'Try the Preview'}
-                </span>
               )}
             </div>
           )}
@@ -259,7 +279,8 @@ export default function WorkCard({
               </div>
             </>
           )}
-          {!decision &&
+          {active &&
+            !composing &&
             (facts.presses.length > 0 ||
               failed ||
               facts.service === 'building') && (
@@ -304,12 +325,13 @@ export default function WorkCard({
                     );
                   }
                   if (press === 'ASK') {
-                    return onAsk || review ? (
+                    return onAsk || (review && !changed) ? (
                       <button
+                        ref={ask}
                         key={press}
                         className={s.ask}
                         type="button"
-                        onClick={onAsk ?? (() => choose('feedback'))}
+                        onClick={onAsk ?? (() => compose(true))}
                       >
                         {CARD.ask}
                       </button>
@@ -338,14 +360,47 @@ export default function WorkCard({
             )}
         </div>
         {menu && <AcceptMenu number={number} choose={choose} />}
-        {review && preview !== null && (
+        {composing && (
+          <div
+            className={sample.composer}
+            role="group"
+            aria-label="Sample feedback"
+          >
+            <span className={sample.target}>
+              On&nbsp;#{number} <strong>{name}</strong>
+              <button
+                type="button"
+                aria-label="Cancel sample request"
+                title="Cancel"
+                onClick={() => compose(false)}
+              >
+                <Icon name="close" />
+              </button>
+            </span>
+            Rename the button “Show gate and time” and show 7 pm next to{' '}
+            {change.shows}.
+            <span className={sample.sendRow}>
+              Sample request
+              <button
+                ref={send}
+                className={sample.send}
+                type="button"
+                onClick={() => choose('revised')}
+              >
+                Send <Icon name="send" size={16} />
+              </button>
+            </span>
+          </div>
+        )}
+        {canTry && preview !== null && (
           <div hidden={!preview}>
             <Browser
-              version={`Preview #${number} · ${name}`}
-              shows={change.shows}
+              version={`${place} #${number} · ${name}`}
+              button={changed ? 'Show gate and time' : undefined}
+              shows={changed ? `${change.shows} · 7 pm` : change.shows}
               showMap={number === TWO_ANSWERS.change}
               booking={booking}
-              preview
+              preview={review}
             />
           </div>
         )}

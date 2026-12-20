@@ -86,10 +86,7 @@ export default function PutLiveSheet() {
           Stage <span className={s.muted}>· Optional</span>
         </div>
       )}
-      <div
-        className={s.step}
-        data-state={selected === null ? 'next' : 'done'}
-      >
+      <div className={s.step} data-state={selected === null ? 'ahead' : 'done'}>
         <span className={s.point} aria-hidden="true">
           {selected !== null && <Check viewBox="0 0 20 20" />}
         </span>
@@ -111,25 +108,27 @@ export default function PutLiveSheet() {
           )
         )}
       </div>
-      {!rollout.started && (
-        <div className={s.action}>
-          <Initial letter={PEOPLE.you.initial} />
-          <button
-            type="button"
-            disabled={selected === null}
-            onClick={rollout.start}
-          >
-            {PUT_LIVE.title}
-          </button>
-        </div>
-      )}
-      <Timeline rollout={rollout} to={ROLLBACK.to} />
-      {!rollout.live && (
-        <Changes
-          heading={PUT_LIVE.whatGoesOut}
-          changes={[{ number: 1, mate: 'fen' }]}
-        />
-      )}
+      <div className={s.firstRelease}>
+        {!rollout.started && (
+          <div className={s.action}>
+            <Initial letter={PEOPLE.you.initial} />
+            <button
+              type="button"
+              disabled={selected === null}
+              onClick={rollout.start}
+            >
+              {PUT_LIVE.title}
+            </button>
+          </div>
+        )}
+        <Timeline rollout={rollout} to={ROLLBACK.to} />
+        {!rollout.live && (
+          <Changes
+            heading={PUT_LIVE.whatGoesOut}
+            changes={[{ number: 1, mate: 'fen' }]}
+          />
+        )}
+      </div>
     </Practice>
   );
 }
