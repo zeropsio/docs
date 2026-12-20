@@ -48,6 +48,11 @@ function useFilm(
   canvas: React.RefObject<HTMLCanvasElement>,
   printsUrl: string
 ) {
+  const narration = useBaseUrl('/audio/mate/night-walk.mp3');
+  const audio = useRef<HTMLAudioElement>();
+  const [voiced, setVoiced] = useState(false);
+  const [voiceError, setVoiceError] = useState(false);
+  const [buffering, setBuffering] = useState(false);
   const [phase, setPhase] = useState<Phase>('poster');
   const [playing, setPlaying] = useState(false);
   const [now, setNow] = useState(0);
@@ -128,19 +133,65 @@ function useFilm(
     };
   }, [phase, canvas]);
 
-  // A single elapsed-time clock drives drawing. If rendering falls behind, skip
-  // stale frames. React only needs a coarse sample for the transport controls.
+  const pause = useCallback(() => {
+    setPlaying(false);
+    setNow(position.current);
+  }, []);
+
+  // A narrated tour follows the recording, including when it buffers.
+  // Silent playback never creates a media element or requests the track.
   useEffect(() => {
     if (!playing || phase !== 'ready') {
       return;
+    }
+    const track = voiced ? (audio.current ??= new Audio()) : null;
+    let stopped = false;
+    let waitLimit: number | undefined;
+    function silentFallback() {
+      if (!stopped) {
+        setVoiced(false);
+        setVoiceError(true);
+      }
+    }
+    function waiting() {
+      setBuffering(true);
+      // A stalled optional download must not hold the tour indefinitely.
+      window.clearTimeout(waitLimit);
+      waitLimit = window.setTimeout(silentFallback, 10000);
+    }
+    function audible() {
+      window.clearTimeout(waitLimit);
+      setBuffering(false);
+    }
+    function interrupted() {
+      if (track?.paused && !track.ended && !track.error) {
+        pause();
+      }
+    }
+    if (track) {
+      track.addEventListener('pause', interrupted);
+      track.addEventListener('error', silentFallback);
+      track.addEventListener('waiting', waiting);
+      track.addEventListener('playing', audible);
+      if (!track.src || track.error) {
+        track.src = narration;
+      }
+      track.currentTime = position.current;
+      void track.play().catch(silentFallback);
     }
     origin.current = performance.now() - position.current * 1000;
     let lastFrame = Math.floor(position.current * 60);
     let sampled = 0;
     let request: number;
     function tick(timestamp: number) {
-      const elapsed = Math.max(0, (timestamp - origin.current) / 1000);
-      const time = Math.min(duration, elapsed);
+      const elapsed = track
+        ? track.currentTime
+        : Math.max(0, (timestamp - origin.current) / 1000);
+      if (track?.ended && elapsed < duration - 0.1) {
+        silentFallback();
+        return;
+      }
+      const time = track?.ended ? duration : Math.min(duration, elapsed);
       const frame = Math.floor(time * 60);
       if (frame !== lastFrame) {
         position.current = time;
@@ -159,12 +210,26 @@ function useFilm(
       request = requestAnimationFrame(tick);
     }
     request = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(request);
-  }, [playing, phase]);
+    return () => {
+      stopped = true;
+      cancelAnimationFrame(request);
+      if (track) {
+        track.removeEventListener('pause', interrupted);
+        track.removeEventListener('error', silentFallback);
+        track.removeEventListener('waiting', waiting);
+        track.removeEventListener('playing', audible);
+        track.pause();
+        audible();
+      }
+    };
+  }, [playing, phase, voiced, narration, pause]);
 
   function seek(t: number) {
     const time = Math.min(duration, Math.max(0, t));
     origin.current = performance.now() - time * 1000;
+    if (voiced && audio.current && !audio.current.error) {
+      audio.current.currentTime = time;
+    }
     position.current = time;
     setNow(time);
     if (phase === 'poster' || phase === 'failed') {
@@ -178,12 +243,57 @@ function useFilm(
     seek(from ?? (position.current >= duration ? 0 : position.current));
   }
 
-  const pause = useCallback(() => {
-    setPlaying(false);
-    setNow(position.current);
-  }, []);
+  function toggleVoice() {
+    setVoiceError(false);
+    setVoiced((on) => !on);
+  }
 
-  return { phase, playing, now, position, seek, play, pause };
+  return {
+    phase,
+    playing,
+    now,
+    position,
+    seek,
+    play,
+    pause,
+    voiced,
+    toggleVoice,
+    buffering,
+    voiceError,
+  };
+}
+
+function VoiceButton({ on, toggle }: { on: boolean; toggle: () => void }) {
+  return (
+    <button
+      type="button"
+      className={s.voice}
+      aria-label="English voiceover"
+      aria-pressed={on}
+      onClick={toggle}
+      title={on ? 'Turn off voiceover' : 'Turn on English voiceover'}
+    >
+      <svg
+        width="20"
+        height="20"
+        viewBox="0 0 20 20"
+        fill="none"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="1.6"
+        aria-hidden="true"
+      >
+        <path d="M2 7h3l5-4v14l-5-4H2Z" />
+        {on ? (
+          <path d="M13 7q2 3 0 6M16 4q4 6 0 12" />
+        ) : (
+          <path d="m13.5 8 4 4m0-4-4 4" />
+        )}
+      </svg>
+      <span>Voiceover</span>
+    </button>
+  );
 }
 
 function Guides() {
@@ -256,10 +366,20 @@ export default function ChangeTour() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [large, setLarge] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  const { phase, playing, now, position, seek, play, pause } = useFilm(
-    canvas,
-    printsUrl
-  );
+  const {
+    phase,
+    playing,
+    now,
+    position,
+    seek,
+    play,
+    pause,
+    voiced,
+    toggleVoice,
+    voiceError,
+    buffering,
+  } = useFilm(canvas, printsUrl);
+  const voiceText = useBaseUrl('/audio/mate/night-walk.txt');
   const showPoster = phase === 'poster';
   const ended = now >= duration && !playing && phase === 'ready';
 
@@ -420,9 +540,15 @@ export default function ChangeTour() {
               )}
             </button>
             {ended && <Guides />}
-            {phase === 'loading' && (
+            {showPoster && <VoiceButton on={voiced} toggle={toggleVoice} />}
+            {voiceError && (
+              <span className={s.voiceError} role="status">
+                Voiceover unavailable. The tour works without sound.
+              </span>
+            )}
+            {(phase === 'loading' || buffering) && (
               <span role="status" className={s.waiting}>
-                Loading…
+                {buffering ? 'Loading voiceover…' : 'Loading…'}
               </span>
             )}
             {!showPoster && (
@@ -459,6 +585,7 @@ export default function ChangeTour() {
                     } as React.CSSProperties
                   }
                 />
+                <VoiceButton on={voiced} toggle={toggleVoice} />
                 <button
                   type="button"
                   aria-label={fullScreenAction}
@@ -482,7 +609,9 @@ export default function ChangeTour() {
           Build Night Walk with Fen, then join Dana and Rook for a second
           release. This animation simplifies the screens and shortens the wait
           for builds, deployments and DNS updates. The close-ups show how a
-          branch becomes a Preview and what changes when you merge.
+          branch becomes a Preview and what changes when you merge. The optional
+          English voiceover uses an AI voice.{' '}
+          <Link href={voiceText}>Read the voiceover transcript</Link>.
         </p>
         <ol>
           {chapters.map((ch) => (
