@@ -1,51 +1,33 @@
 import React, { useState } from 'react';
 import { SHARED_PREVIEW } from './fixture.cjs';
-import ProjectDiagram, { Environment, Service, Site } from './ProjectDiagram';
-import s from './data.module.css';
+import ProjectDiagram, { BookingPreview } from './ProjectDiagram';
 
-/** The second page only reflects the shared write once the reader reloads it. */
+/** Only the first Preview writes. The other shows the old count until its next read. */
 export default function SharedPreview() {
-  const { mate, production } = SHARED_PREVIEW;
-  const [step, setStep] = useState(0);
-  const [first, second] = mate.previews;
+  const [step, setStep] = useState<'empty' | 'saved' | 'reloaded'>('empty');
+  const [first, second] = SHARED_PREVIEW.mate.previews;
+  const messages = {
+    empty: 'Both Previews use this table.',
+    saved: 'Booking saved. Reload ' + second.line + ' to get the new count.',
+    reloaded: 'One booking. Both Previews show 11 spots left.',
+  };
   return (
     <ProjectDiagram
       shared
-      action={[`Book in ${first.line}`, `Reload ${second.line}`][step]}
-      update={() => setStep((step + 1) % 3)}
-      message={
-        [
-          'Try a test booking on the first site. Both Previews use the same database.',
-          `Test booking saved. ${second.line} still shows the old count until you reload.`,
-          'Both Previews show 11 spots left. Visitors can still book all 12 spots.',
-        ][step]
-      }
+      message={messages[step]}
+      booked={step !== 'empty'}
+      onReset={() => setStep('empty')}
     >
-      {[false, true].map((live) => (
-        <Environment live={live} key={String(live)}>
-          <div className={s.sites}>
-            {(live ? [production.parts[0]] : mate.previews).map(
-              ({ line }: { line: string }, i: number) => (
-                <Site
-                  key={line}
-                  title={live ? 'Public site' : line}
-                  booked={!live && step > i}
-                  changed={!live && step > i}
-                />
-              )
-            )}
-          </div>
-          <div className={s.path} data-joined={!live} />
-          <div className={s.api}>
-            API · {live ? production.parts[1].line : mate.main[0].line}
-          </div>
-          <div className={s.store} data-written={!live && step > 0}>
-            <Service storage />
-            <span>{live ? 'Live' : 'Shared'} PostgreSQL</span>
-            <strong>{!live && step ? '1 test booking' : 'No bookings'}</strong>
-          </div>
-        </Environment>
-      ))}
+      <BookingPreview
+        title={first.line}
+        booked={step !== 'empty'}
+        onBook={() => setStep('saved')}
+      />
+      <BookingPreview
+        title={second.line}
+        booked={step === 'reloaded'}
+        onReload={step === 'saved' ? () => setStep('reloaded') : undefined}
+      />
     </ProjectDiagram>
   );
 }
