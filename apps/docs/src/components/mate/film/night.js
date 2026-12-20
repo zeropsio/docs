@@ -353,6 +353,7 @@ export function night(
     hot = 0,
     landscape = false,
     overlay = false,
+    titleX = 238,
   } = {}
 ) {
   c.save();
@@ -411,7 +412,7 @@ export function night(
   }
   // Dim the ridge behind the gate label so it reads on a small side-by-side preview.
   glow(c, 270, 220, 172, '#0b1139bc', 0.27);
-  text('Night Walk', 238, 69, 55, 550, parchment);
+  text('Night Walk', titleX, 69, 55, 550, parchment);
   box(c, 135, 118, 270, 54, 27, '#11183dcf', gold, 2);
   if (hot > 0) {
     c.save();

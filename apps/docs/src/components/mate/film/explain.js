@@ -1,5 +1,5 @@
-// Editorial cutaways. They replace the entire workspace so a diagram never
-// masquerades as a panel in Mate. The same branch colors carry across cuts.
+// The same page stays in view as its commits land. The build reads the
+// branch and main. Only the merge moves the shared branch.
 export function explain({
   c,
   t,
@@ -12,11 +12,9 @@ export function explain({
   path,
   txt,
   mid,
-  grad,
   icon,
   e,
   fade,
-  check,
   fen,
   rook,
   night,
@@ -26,382 +24,495 @@ export function explain({
   white,
   review,
   sea,
+  zerops,
+  spin,
+  green,
 }) {
-  const x = compact ? 335 : 82;
-  const w = 1200 - 2 * x;
-  const mint = '#188877';
-  const lilac = '#7551d2';
-  const gold = '#ffe295';
-  const faint = '#c0cbcfd9';
-  const small = compact ? 19 : 22;
-  const team = t > 140;
-  const merged = t >= 69.65;
-  const growing = t >= 174;
-  const title = growing
-    ? 'One walk becomes a series'
-    : team
-      ? 'Two changes, one release'
-      : merged
-        ? 'Merge puts #1 on main'
-        : 'A branch for change #1';
-  rect(
-    0,
-    0,
-    1200,
-    720,
-    0,
-    grad(0, 0, 1200, 720, '#f8f6ff', '#f9fbfe', '#e8f6f2')
-  );
-  // A continuation of the Git lines, cropped at the canvas edge.
-  for (let i = 0; i < 6; i++) {
-    const d = i * 13 + Math.sin(t * 0.84) * 8;
-    path(
-      'M560 ' +
-        (-14 - d) +
-        ' C930 ' +
-        (-24 - d) +
-        ' 790 ' +
-        (151 - d) +
-        ' 1220 ' +
-        (151 - d),
-      null,
-      '#7846cf15',
-      2
-    );
-    path(
-      'M-25 ' +
-        (568 + d) +
-        ' C250 ' +
-        (568 + d) +
-        ' 220 ' +
-        (736 + d) +
-        ' 552 ' +
-        (743 + d),
-      null,
-      '#218b701a',
-      2
-    );
-  }
-  icon('git', x + 13, 59, 27, review, 2);
-  txt('Behind the scenes', x + 39, 59, small, review, 620);
-  txt('Night Walk', x + w, 59, small, sub, 525, 'right');
-  txt(title, x, 122, compact ? 36 : 48, ink, 672, 'left', w);
-  function line(words, y, alt = sub) {
-    txt(words, x, y, small, alt, 493, 'left', w);
-  }
-  function node(px, y, col, k = 1) {
-    dot(px, y, 22 * k, col + '1a');
-    dot(px, y, 10 * k, white, col, 4);
-  }
-  // Real artwork from the app. A tiny projection of each new feature
-  // makes the differences visible even when the addresses are hidden.
-  function windowAt(px, y, width, h, kind) {
+  const edge = '#dce0e5';
+  const dim = '#75808c';
+  const indigo = '#653cce';
+  const gold = '#ffde8d';
+  function paper(x, y, w, h, r = 17, depth = 1) {
     c.save();
-    c.shadowColor = '#20204424';
-    c.shadowOffsetY = 9;
-    c.shadowBlur = 22;
-    rect(px, y, width, h, 16, '#151834');
+    c.shadowColor = '#18283c1e';
+    c.shadowOffsetY = depth * 13;
+    c.shadowBlur = depth * 34;
+    rect(x, y, w, h, r, white);
     c.restore();
-    clip(px, y, width, h, 16, () => {
-      A(px, y, width / 540, () => night(c, t, { landscape: true, book: 1 }));
-      rect(px, y, width, h, 0, grad(0, y, 0, y + h, '#0d174423', '#0b10377a'));
-      const cx = px + width / 2;
-      if (kind === 0 || kind === 1) {
-        mid('Night Walk', cx, y + h * 0.32, width * 0.13, '#fffbe6', 655);
-        if (kind === 1) {
-          rect(
-            cx - width * 0.34,
-            y + h * 0.57,
-            width * 0.68,
-            h * 0.25,
-            8,
-            gold
+    c.save();
+    c.shadowColor = '#1c293316';
+    c.shadowOffsetY = 3;
+    c.shadowBlur = 7;
+    rect(x, y, w, h, r, white, edge, 1);
+    c.restore();
+  }
+  function status(x, y, col, full) {
+    dot(x, y, 9, col);
+    if (!full) {
+      path('M' + x + ' ' + y + 'v-7a7 7 0 0 1 7 7z', white);
+    }
+  }
+  function page(x, y, w, h, body) {
+    paper(x - 7, y - 7, w + 14, h + 14, 21, 1.35);
+    clip(x, y, w, h, 15, () => {
+      rect(x, y, w, h, 0, '#080e27');
+      A(x, y, w / 540, body);
+    });
+  }
+
+  if (t < 140) {
+    const merging = t >= 70;
+    const commit = e(55.94, 56.48);
+    const build = e(56.56, 58.02);
+    const join = e(70.52, 71.81);
+    const merged = e(71.64, 72.04);
+    const ready = e(73.23, 73.64);
+    const frame = e(merging ? 70.1 : 54.48, merging ? 70.63 : 55.16);
+    const view = compact ? 520 : 482;
+    // Private repository and history in the same order as the request.
+    A(compact ? 344 : 83, compact ? 51 : 101, compact ? 1 : 1.04, () => {
+      zerops(17, 19, 30);
+      txt('Night Walk', 50, 18, 28, ink, 656);
+      txt('/', 211, 18, 25, '#9aa1ab', 452);
+      txt('web', 235, 18, 27, sub, 524);
+      icon('lock', 17, 63, 18, sub);
+      txt('Private Git repository', 50, 63, 20, sub, 497);
+      const h = compact ? 335 : 427;
+      const base = compact ? 117 : 132;
+      const offset = compact ? 167 : 207;
+      const first = offset + (compact ? 55 : 74);
+      const last = first + (compact ? 55 : 67);
+      const fork = e(54.65, 55.55);
+      seg(17, base, 17, h, '#bfc7cf', 3);
+      dot(17, base, 8, white, dim, 3);
+      txt('main', 44, base, 23, ink, 632);
+      // The working branch unfolds straight from main. A moving tip
+      // follows the same curve as the ink during the merge.
+      clip(
+        17,
+        base + 5,
+        95,
+        Math.max(1, (first - base) * fork + (last - first) * commit),
+        0,
+        () => {
+          path(
+            'M17 ' + (base + 9) + 'c0 33 54 14 54 59V' + last,
+            null,
+            indigo,
+            3.3
           );
-          mid('Reserve a spot', cx, y + h * 0.695, width * 0.079, ink, 630);
-        } else {
-          mid('East gate', cx, y + h * 0.67, width * 0.088, gold, 610);
         }
-      } else if (kind === 2) {
-        const size = Math.min((width - 28) / 3, h * 0.61);
-        for (let i = 0; i < 3; i++) {
-          photo(i, cx + (i - 1.5) * size + 5 * (i - 1), y + h * 0.1, size, 6);
-        }
-        mid('Photo prints', cx, y + h * 0.84, small - 2, white, 607);
-      } else if (kind === 3) {
-        const pos = px + width * 0.29;
-        seg(pos, y + h * 0.35, pos, y + h * 0.56, gold, 4);
-        dot(pos, y + h * 0.32, 12, gold);
-        dot(pos, y + h * 0.32, 4, ink);
-        c.setLineDash([6, 7]);
-        c.lineDashOffset = -t * 12;
-        path(
-          'M' + pos + ' ' + (y + h * 0.56) + 'q35 -25 60 -14t60 -10',
-          null,
-          gold,
-          3
-        );
-        c.setLineDash([]);
-        mid('West gate', cx, y + h * 0.79, small, white, 610);
-      } else if (kind === 4) {
-        mid('July', cx, y + h * 0.26, 19, white, 640);
-        ['05', '12', '19'].forEach((date, i) => {
-          const a = cx + (i - 1) * 50;
-          rect(a - 20, y + h * 0.48, 40, 33, 7, i === 1 ? gold : '#ffffff35');
-          mid(date, a, y + h * 0.48 + 17, 18, i === 1 ? ink : white, 622);
-        });
-      } else if (kind === 5) {
-        mid('Sold out', cx, y + h * 0.28, 20, white, 601);
-        rect(cx - 80, y + h * 0.48, 160, 34, 8, gold);
-        mid('Join waitlist', cx, y + h * 0.48 + 17, 18, ink, 628);
-      } else {
-        photo(0, px + 12, y + 11, h - 22, 7);
-        mid('Print set', px + width * 0.7, y + h * 0.32, 18, white, 600);
-        mid('3 for €50', px + width * 0.7, y + h * 0.68, 19, gold, 630);
-      }
-    });
-  }
-  if (growing) {
-    line('Three organizers test three changes in parallel.', 175);
-    const entries = [
-      ['Kit', 'Fen', 'More dates'],
-      ['Dana', 'Rook', 'Waitlist'],
-      ['Jo', 'Sol', 'Print bundles'],
-    ];
-    entries.forEach(([owner, mate, feature], i) => {
-      const show = e(174.22 + i * 1.35, 175 + i * 1.35);
-      const y = 269 + i * 128;
-      const origin = x + (compact ? 113 : 199);
-      const end = x + w - (compact ? 207 : 311);
-      const col = [lilac, sea, '#3570c9'][i];
-      fade(show, () => {
-        if (i === 2) {
-          fen(x + 26, y, 49, 'flower', '#a9bf5a');
-        } else {
-          (i ? rook : fen)(x + 26, y, 49);
-        }
-        txt(mate, x + 59, y - 12, small, ink, 641);
-        txt(owner, x + 59, y + 14, small - 3, sub, 506);
-        seg(origin + 6, y, end, y, col + '40', 3);
-        const move = e(174.6 + 1.35 * i, 175.65 + 1.35 * i);
-        seg(origin + 6, y, origin + 6 + (end - origin - 6) * move, y, col, 3);
-        node(origin + 16, y, col);
-        txt(
-          '#' + (4 + i) + '  ' + feature,
-          origin + 2,
-          y - 35,
-          small,
-          ink,
-          590,
-          'left',
-          end - origin - 4
-        );
-        fade(move, () =>
-          txt('Preview #' + (4 + i), origin + 5, y + 32, small - 1, col, 595)
-        );
+      );
+      const flap = e(54.86, 55.35);
+      A(
+        98 + (1 - flap) * 12,
+        offset,
+        1,
+        () => {
+          fen(16, 0, 35);
+          txt('Fen’s branch', 45, 0, 24, ink, 629);
+          txt('#1', 205, 0, 23, sub, 548);
+        },
+        flap
+      );
+      const reveal = e(55.25, 55.62);
+      const delta = e(56.18, 56.56);
+      const commitAt = (label, cy, phase, n) => {
         A(
-          end + (1 - move) * 18,
-          y - 53,
+          71,
+          cy,
           1,
-          () => windowAt(0, 0, x + w - end, 106, 4 + i),
-          move
+          () => {
+            dot(0, 0, 8, white, indigo, 3.4);
+            A(26 + (1 - phase) * 16, 0, 1, () => {
+              paper(
+                0,
+                -(compact ? 22 : 25),
+                compact ? 393 : 379,
+                compact ? 44 : 50,
+                11,
+                0.22
+              );
+              const left = compact ? 15 : 13;
+              seg(left, -1, left + 24, -1, sub, 1.8);
+              dot(left + 12, -1, 5, white, sub, 2);
+              txt('Commit ' + n, left + 34, 0, 18, sub, 527);
+              seg(143, -12, 143, 12, edge, 1.4);
+              txt(label, 162, 0, 21, ink, 570);
+            });
+          },
+          phase
         );
-      });
-    });
-    fade(e(179.1, 179.6), () => {
-      line('Every change has its own Preview.', 619, ink);
-      line('Now the team needs a demo that stays put.', 653);
-    });
-    return;
-  }
-  if (team) {
-    line('The team can test the shop and map together on main.', 175);
-    const gap = w / 3;
-    const base = 436;
-    [1, 2, 3].forEach((id, i) => {
-      const v = e(142.87 + i * 0.24, 143.31 + i * 0.24);
-      const at = x + gap * (i + 0.5);
-      const size = compact ? 160 : 263;
-      if (i) {
-        seg(at - gap, base, at - gap + gap * v, base, mint, 4);
-      }
-      fade(v, () => {
-        windowAt(
-          at - size / 2,
-          233 + (1 - v) * 10,
-          size,
-          compact ? 108 : 135,
-          id
+      };
+      commitAt('Create the page', first, reveal, 1);
+      commitAt('Add reservations', last, delta, 2);
+      if (merging) {
+        const y = last + (h - last) * join;
+        const x = 71 - 54 * join * join * (3 - 2 * join);
+        clip(0, last + 8, 100, Math.max(0.01, y - last - 7), 0, () => {
+          path(
+            'M71 ' +
+              last +
+              'C71 ' +
+              (last + (h - last) / 3) +
+              ' 17 ' +
+              (h - (h - last) / 3) +
+              ' 17 ' +
+              h,
+            null,
+            green,
+            3.5
+          );
+        });
+        if (join > 0 && join < 1) {
+          dot(x, y, 5.5, green);
+        }
+        fade(1 - merged, () => dot(17, h, 8, white, dim, 3));
+        fade(merged, () => {
+          dot(17, h, 15, green);
+          icon('check', 17, h, 18, white, 2.7);
+          txt('Merged into main', 46, h, 24, ink, 638);
+        });
+        A(
+          compact ? 268 : 0,
+          h + (compact ? 0 : 56),
+          1,
+          () => {
+            icon('reload', 17, 0, 20, sub);
+            txt(
+              compact ? 'GitHub sync optional' : 'Optional sync with GitHub',
+              45,
+              0,
+              20,
+              sub,
+              505
+            );
+          },
+          e(72.26, 72.77)
         );
-        mid(
-          ['#1  Bookings', '#2  Shop', '#3  Map'][i],
-          at,
-          compact ? 378 : 401,
-          small,
-          ink,
-          587
-        );
-        node(at, base, mint);
-      });
-    });
-    fade(e(143.31, 143.68), () => {
-      seg(x + gap / 2, base + 12, x + gap / 2, 501, faint, 2);
-      mid('Live', x + gap / 2, 530, small, sea, 650);
-      mid('v0.1.0', x + gap / 2, 562, small - 2, sub, 514);
-      path(
-        'M' +
-          (x + gap * 1.5) +
-          ' 470 v16 q0 10 10 10 h' +
-          (gap - 20) +
-          'q10 0 10 -10v-16',
-        null,
-        lilac,
-        3
-      );
-      mid('Merged on main', x + gap * 2, 530, small, review, 619);
-      mid('Waiting for release', x + gap * 2, 562, small - 2, sub, 514);
-    });
-    line('Until you release, visitors can only book a walk.', 648, ink);
-    return;
-  }
-  line(
-    merged
-      ? 'Your teammates can now build on this work.'
-      : 'Your project includes a private Git repository.',
-    175
-  );
-  const a = x + 36;
-  const b = x + w * (compact ? 0.37 : 0.32);
-  const d = x + w * (compact ? 0.68 : 0.568);
-  const last = x + w - 32;
-  const y = 449;
-  const branch = 330;
-  const join = e(70.29, 71.88);
-  const build = e(56.48, 57.88);
-  const fork = e(54.65, 56.72);
-  const tip = last - (compact ? 0 : 34);
-  seg(x, y, x + w, y, faint, 4);
-  txt('main', x, y + 45, small, ink, 631);
-  // The PR build consumes both heads. Only a merge moves main.
-  clip(a - 6, 195, (d - a + 20) * fork, 280, 0, () => {
-    path(
-      'M' +
-        a +
-        ' ' +
-        y +
-        ' C' +
-        (a + 65) +
-        ' ' +
-        y +
-        ' ' +
-        (a + 19) +
-        ' ' +
-        branch +
-        ' ' +
-        (a + 106) +
-        ' ' +
-        branch +
-        ' H' +
-        d,
-      null,
-      lilac,
-      5
-    );
-  });
-  node(a, y, '#657484');
-  [
-    [b, 'Page', 55.15],
-    [d, 'Bookings', 56],
-  ].forEach(([pos, label, at]) => {
-    const v = e(at, at + 0.41);
-    fade(v, () => {
-      node(pos, branch, lilac, v);
-      mid(label, pos, 286, small, ink, 641);
-    });
-  });
-  fade(fork, () => {
-    fen(x + 24, 268, 46);
-    txt(compact ? '#1' : 'Fen  ·  #1', x + 55, 268, small, review, 621);
-  });
-  if (!merged) {
-    const target = compact ? last - 24 : x + w - 267;
-    clip(d + 6, 200, (target - d + 4) * build, 265, 0, () => {
-      c.setLineDash([6, 9]);
-      c.lineDashOffset = -t * 15;
-      path(
-        'M' +
-          d +
-          ' ' +
-          branch +
-          ' H' +
-          target +
-          'M' +
-          d +
-          ' ' +
-          y +
-          ' C' +
-          (d + 63) +
-          ' ' +
-          y +
-          ' ' +
-          (target - 64) +
-          ' ' +
-          branch +
-          ' ' +
-          target +
-          ' ' +
-          branch,
-        null,
-        review,
-        3.8
-      );
-      c.setLineDash([]);
-    });
-    fade(e(57.28, 57.66), () => {
-      if (compact) {
-        check(target, branch, 24);
-        mid('Preview', target, branch + 48, small, sea, 632);
       } else {
-        windowAt(target, 241, w + x - target, 170, 1);
-        mid('Preview #1', target + (w + x - target) / 2, 491, small, sea, 628);
+        dot(17, h, 8, white, dim, 3);
+        txt('main', 45, h, 23, ink, 632);
+        txt('Unchanged', 120, h, 21, sub, 494);
       }
     });
-    line('Fen saved the page and the form as two commits.', 586, ink);
-    fade(e(56.41, 56.9), () =>
-      line('Accept builds a Preview. The main branch stays unchanged.', 631)
+    const main = merged > 0.5;
+    const loading = merging ? main && ready < 0.7 : build < 1;
+    const px = compact ? 340 : 638;
+    const py = compact ? 501 : 109;
+    const height = compact ? 157 : 446;
+    A(
+      px + (1 - frame) * 45,
+      py,
+      1,
+      () => {
+        const header = compact ? -42 : 0;
+        if (loading) {
+          spin(10, header, 9, main ? sea : review);
+        } else {
+          status(10, header, main ? green : review, main);
+        }
+        txt(
+          main ? 'Main preview' : loading ? 'Building Preview' : 'Preview #1',
+          33,
+          header,
+          23,
+          ink,
+          629
+        );
+        txt(
+          main ? 'Not live yet' : 'Built from main + #1',
+          view,
+          header,
+          20,
+          main ? sub : review,
+          530,
+          'right'
+        );
+        const top = compact ? 0 : 41;
+        page(0, top, view, height, () => {
+          if (compact) {
+            A(0, -136, 1, () => night(c, t, { landscape: true, book: 1 }));
+            rect(0, 0, 540, 170, 0, '#0a0e344d');
+            mid('Night Walk', 139, 62, 38, '#fff9e6', 607);
+            mid('East gate', 139, 108, 23, gold, 610);
+            A(
+              0,
+              20 * (1 - commit),
+              1,
+              () => {
+                rect(274, 53, 233, 58, 18, gold);
+                mid('Reserve a spot', 391, 82, 24, ink, 634);
+              },
+              commit
+            );
+          } else {
+            night(c, t, { book: commit, reveal: 1 });
+          }
+        });
+        if (loading) {
+          rect(
+            9,
+            top + height + 2,
+            (view - 18) * (main ? ready : build),
+            4,
+            2,
+            main ? sea : review
+          );
+        }
+      },
+      frame
     );
-  } else {
-    clip(d + 5, branch - 21, (tip - d + 13) * join, 170, 0, () => {
-      path(
-        'M' +
-          d +
-          ' ' +
-          branch +
-          ' C' +
-          (d + (tip - d) * 0.56) +
-          ' ' +
-          branch +
-          ' ' +
-          (tip - (tip - d) * 0.56) +
-          ' ' +
-          y +
-          ' ' +
-          tip +
-          ' ' +
-          y,
-        null,
-        mint,
-        5
+    return;
+  }
+  // Hold the live address still while the combined version opens alongside it.
+  if (t < 174) {
+    [false, true].forEach((updated) => {
+      const show = e(updated ? 143.09 : 142.87, updated ? 143.64 : 143.31);
+      const w = compact ? 458 : 476;
+      const h = compact ? 193 : 441;
+      const x = compact ? 371 : updated ? 652 : 72;
+      const y = compact ? (updated ? 423 : 87) : 142;
+      A(
+        x,
+        y + 24 * (1 - show),
+        1,
+        () => {
+          if (updated) {
+            icon('git', 10, -41, 25, green, 2);
+          } else {
+            icon('web', 11, -41, 24, sea);
+          }
+          txt(updated ? 'Main preview' : 'Production', 35, -41, 24, ink, 637);
+          txt(
+            updated ? 'Ready to release' : 'v0.1.0',
+            w,
+            -41,
+            21,
+            updated ? green : sub,
+            546,
+            'right'
+          );
+          const appear = e(143.37, 143.84);
+          page(0, 0, w, h, () => {
+            if (compact) {
+              A(0, -136, 1, () => night(c, t, { landscape: true, book: 1 }));
+              rect(0, 0, 540, 236, 0, '#080e2755');
+              txt('Night Walk', 28, 56, 41, '#fff9e6', 624);
+              txt(updated ? 'West gate' : 'East gate', 29, 108, 27, gold, 630);
+              if (updated) {
+                A(197, 110, 0.88, () =>
+                  path(
+                    'M0 10 Q-20 -13 0 -18 Q20 -13 0 10 M0 -5 a3 3 0 1 1 0.1 0',
+                    gold
+                  )
+                );
+              }
+              rect(26, 151, 226, 52, 15, gold);
+              mid('Reserve a spot', 139, 177, 23, ink, 602);
+            } else {
+              night(c, t, {
+                west: updated ? appear : 0,
+                book: 1,
+                count: updated ? 12 : 11,
+              });
+            }
+            if (updated) {
+              A(
+                0,
+                8 * (1 - appear),
+                1,
+                () => {
+                  const py = compact ? 58 : 324;
+                  const px = compact ? 295 : 23;
+                  rect(
+                    px,
+                    py,
+                    compact ? 226 : 494,
+                    compact ? 122 : 75,
+                    13,
+                    '#0a1030',
+                    '#ffffff40',
+                    1
+                  );
+                  for (let i = 0; i < 3; i++) {
+                    photo(
+                      i,
+                      px + 12 + i * (compact ? 69 : 70),
+                      py + (compact ? 13 : 7),
+                      compact ? 63 : 61,
+                      7
+                    );
+                  }
+                  mid(
+                    'Shop prints',
+                    px + (compact ? 113 : 351),
+                    py + (compact ? 96 : 37),
+                    compact ? 22 : 26,
+                    gold,
+                    607
+                  );
+                },
+                appear
+              );
+            }
+          });
+          if (!updated) {
+            fen(16, h + 44, 32);
+            txt('#1  Reservations', 44, h + 44, 21, ink, 565);
+            return;
+          }
+          fade(appear, () => {
+            fen(16, h + 44, 32);
+            txt('#2  Print shop', 44, h + 44, 21, ink, 565);
+            rook(265, h + 44, 32);
+            txt('#3  West gate', 292, h + 44, 21, ink, 565);
+          });
+        },
+        show
       );
     });
-    fade(e(71.59, 71.97), () => {
-      seg(a + 12, y, x + w, y, mint, 4);
-      dot(tip, y, 19, mint);
-      icon('check', tip, y, 23, white, 2.4);
-      txt('Merged', x + w, 492, small, sea, 598, 'right');
-    });
-    line('The code is on main. You decide when to release.', 586, ink);
-    fade(e(71.71, 72.23), () =>
-      line('Connect GitHub to sync main with its default branch.', 631)
-    );
+    return;
   }
+
+  // One owner and one real-sized feature per Preview. Each little page
+  // remains alive when the next appears. Their order matches the project.
+  const entries = [
+    ['Kit', 'Fen', 'More dates'],
+    ['Dana', 'Rook', 'Waitlist'],
+    ['Jo', 'Sol', 'Print bundles'],
+  ];
+  const demo = e(180.22, 180.89);
+  entries.forEach(([owner, mate, title], i) => {
+    const start = 174 + 1.49 * i;
+    const show = e(start, start + 0.66);
+    const tryIt = e(start + 1.21, start + 1.52);
+    const w = compact ? 282 : 328;
+    const h = compact ? 154 : 350;
+    const x = compact ? 572 : 64 + 372 * i;
+    const y = compact ? 91 + i * 200 - 37 * demo : 211 - 49 * demo;
+    A(
+      x,
+      y + (1 - show) * 45,
+      1,
+      () => {
+        const mx = compact ? -221 : 26;
+        const my = compact ? 28 : -57;
+        if (i === 2) {
+          fen(mx, my, 49, 'flower', '#a9bf5a');
+        } else {
+          (i === 0 ? fen : rook)(mx, my, 49);
+        }
+        dot(mx + 18, my + 17, 14, '#e1e6eb', white, 2);
+        mid(owner[0], mx + 18, my + 17, 14, ink, 643);
+        txt(
+          owner + ' & ' + mate,
+          mx + 43,
+          my - 10,
+          22,
+          ink,
+          635,
+          'left',
+          compact ? 166 : 130
+        );
+        txt(
+          title,
+          mx + 43,
+          my + 18,
+          19.5,
+          sub,
+          503,
+          'left',
+          compact ? 171 : 130
+        );
+        const lx = compact ? -232 : w - 111;
+        const ly = compact ? 110 : -48;
+        if (show < 0.92) {
+          spin(lx, ly, 8, review);
+        } else {
+          status(lx, ly, review, false);
+        }
+        txt('Preview #' + (i + 4), lx + 20, ly, 19.5, review, 565);
+
+        paper(-6, -6, w + 12, h + 12, 21, 1);
+        clip(0, 0, w, h, 15, () => {
+          rect(0, 0, w, h, 0, '#080e27');
+          A(0, compact ? -80 : 0, w / 540, () =>
+            night(c, t, { landscape: true, book: 1 })
+          );
+          if (!compact) {
+            mid('Night Walk', 142, 49, 34, '#fff9e6', 610);
+          }
+          if (i === 2) {
+            const cy = compact ? 51 : 164;
+            [0, 2, 4].forEach((id, j) => {
+              const size = compact ? 77 : 122;
+              const spread = (j - 1) * tryIt;
+              A(
+                w / 2 + spread * (size * 0.63),
+                cy + Math.abs(spread) * 8,
+                1,
+                () => {
+                  rect(
+                    -size / 2 - 3,
+                    -size / 2 - 3,
+                    size + 6,
+                    size + 6,
+                    7,
+                    white
+                  );
+                  photo(id, -size / 2, -size / 2, size, 5);
+                },
+                1,
+                spread * 0.16
+              );
+            });
+          } else {
+            const cy = compact ? 46 : 180;
+            rect(13, cy - 33, w - 26, 67, 13, '#080e27cc');
+            if (i === 0) {
+              ['Jul 5', 'Jul 12', 'Jul 19'].forEach((date, j) => {
+                const cx = w / 2 + (j - 1) * (compact ? 78 : 90);
+                const active = j === (tryIt > 0.5 ? 1 : 0);
+                rect(cx - 36, cy - 22, 72, 44, 9, active ? white : '#ffffff1f');
+                mid(date, cx, cy, 20, active ? ink : white, 590);
+              });
+            } else {
+              mid('July 5 is full', w / 2, cy, 23, white, 605);
+            }
+          }
+          const by = h - (compact ? 35 : 49);
+          const label =
+            i === 0
+              ? 'Book July ' + (tryIt > 0.5 ? '12' : '5')
+              : i === 1
+                ? 'Join the waitlist'
+                : '3 prints for €50';
+          rect(24, by - 24, w - 48, 48, 15, gold);
+          mid(label, w / 2, by, 21, ink, 624);
+        });
+      },
+      show
+    );
+  });
+  A(
+    600,
+    (compact ? 662 : 607) + 18 * (1 - demo),
+    1,
+    () => {
+      const w = compact ? 512 : 574;
+      rect(-w / 2, -31, w, 62, 18, ink);
+      dot(-w / 2 + 34, 0, 18, '#e1e6eb');
+      mid('J', -w / 2 + 34, 0, 18, ink, 625);
+      txt(
+        'Can we use one link for every demo?',
+        -w / 2 + 67,
+        0,
+        compact ? 22 : 24,
+        white,
+        565
+      );
+    },
+    demo
+  );
 }

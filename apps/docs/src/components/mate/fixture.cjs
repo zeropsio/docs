@@ -357,8 +357,13 @@ const TOUR = [
         caption: 'Open web and try the button. Keep typing in the same chat to add bookings to Draft #1.',
     },
     {
-        id: 'booking', duration: 8, cue: 41.65, title: 'Add a database',
+        id: 'booking', duration: 5, cue: 41.65, title: 'Add a database',
         caption: 'Fen connects the form to PostgreSQL in the development project. You can inspect the database in Data.',
+    },
+    {
+        id: 'devices', duration: 6, cue: 49.2, title: 'Check the phone layout',
+        guide: { label: 'Check different screen sizes', to: '/mate/workspace#browser' },
+        caption: 'Choose Maximize panel in Browser. Switch from Desktop to Phone to check that the form fits below the meeting point. Choose Restore panel size to return to the conversation.',
     },
     {
         id: 'review', duration: 9, cue: 54.1, title: 'Accept the change for review',
