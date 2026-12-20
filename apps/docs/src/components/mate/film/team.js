@@ -150,13 +150,14 @@ export function createTeam({
     ui(241, 15, 151, 38);
     icon('folder', 261, 34, 19, sub);
     txt('Night Walk', 280, 34, 16, ink, 609);
-    ui(929, 15, 135, 38, board ? rail : white);
-    icon('board', 949, 34, 18, sub);
-    txt('Task Board', 966, 34, 15.7, ink, 582);
-    ui(1075, 15, 109, 38);
+    const tasksX = live ? 914 : 929;
+    ui(tasksX, 15, 135, 38, board ? rail : white);
+    icon('board', tasksX + 20, 34, 18, sub);
+    txt('Task Board', tasksX + 37, 34, 15.7, ink, 582);
+    ui(tasksX + 146, 15, live ? 124 : 109, 38);
     if (live) {
-      icon('check', 1088, 34, 14, green);
-      txt('Released', 1099, 34, 14, ink, 582);
+      icon('check', 1076, 34, 14, green);
+      txt('Released', 1089, 34, 14, ink, 582);
     } else {
       txt('Release', 1089, 34, 15.8, ink, 582);
     }

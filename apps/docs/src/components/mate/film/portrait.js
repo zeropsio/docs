@@ -102,8 +102,36 @@ export function portrait(surface, frame, t) {
     if (t < 43.8) {
       return fit(222, 560);
     }
-    if (t < 51.47) {
+    if (t < 50.14) {
       return fit(782, 418, 0, 615);
+    }
+    if (t < 53.6) {
+      // Keep the real width controls readable above the whole desktop.
+      // As the page reflows, crop away the empty space on either side.
+      const ease = (v) => {
+        const u = Math.max(0, Math.min(1, v));
+        return u * u * u * (10 - 15 * u + 6 * u * u);
+      };
+      const expanded = ease((t - 50.14) / 0.54) - ease((t - 53.06) / 0.54);
+      const phone = expanded * ease((t - 51.57) / 0.56);
+      const pane = 418 + 560 * expanded;
+      const frameWidth = 418 + 104 * expanded;
+      const room = 840 / 615;
+      const left = (720 - frameWidth * room) / 2;
+      const x = 1200 - pane;
+      crop(1200 - frameWidth, 0, frameWidth, 108, left, 0, frameWidth * room);
+      const video = pane - 456 * phone;
+      const h = (frameWidth * room * 612) / video;
+      crop(
+        x + (pane - video) / 2,
+        108,
+        video,
+        612,
+        left,
+        108 * room + Math.max(0, (840 - 108 * room - h) / 2),
+        frameWidth * room
+      );
+      return;
     }
     if (t < 59.74) {
       return fit(222, 560);

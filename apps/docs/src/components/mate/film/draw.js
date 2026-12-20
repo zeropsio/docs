@@ -1083,7 +1083,9 @@ function workspace(surface, prints, compact) {
     }
 
     hand(x + w - 29, compY + 98, 41.46, -146, -73, 0.23);
-    hand(x + 58, topCard + 163, 54.08, 141, 55, 0.35);
+    if (t >= 53.61) {
+      hand(x + 58, topCard + 163, 54.08, 141, 55, 0.35);
+    }
     hand(x + 60, topCard + 163, 69.59, 121, 33, 0.17);
     hand(x + 63, topCard + 120, 76.52, 146, 52, 0.24);
   }
@@ -1102,6 +1104,166 @@ function workspace(surface, prints, compact) {
       ),
       confirmed: e(when + 0.02, when + 0.45),
     };
+  }
+  function sizes() {
+    const maximize = 50.14;
+    const phone = 51.57;
+    const restore = 53.06;
+    const expanded = e(maximize, 50.68) - e(restore, 53.6);
+    const narrow = expanded * e(phone, 52.13);
+    const wide = expanded - narrow;
+    const pane = 418 + 560 * expanded;
+    const edge = W - pane;
+    const deviceX = 974;
+
+    // One pointer stays in workspace coordinates while the pane slides beneath it.
+    const [x, y, at, dx, dy] =
+      t < 50.66
+        ? [1134, 32, maximize, -163, 183]
+        : t < 52.16
+          ? [deviceX, 83, phone, 1134 - deviceX, -51]
+          : [1134, 32, restore, deviceX - 1134, 51];
+    const mouse = pointer(x, y, at - 0.18, dx, dy, 1.5);
+    const overSize = mouse.over(1118, 16, 32, 32);
+    const overPhone = mouse.over(deviceX - 17, 66, 34, 34);
+
+    if (expanded > 0) {
+      rect(edge, 0, pane, H, 0, paper);
+      seg(edge, 0, edge, H, rule);
+      const toolsLeft = compact ? W - 418 - 104 * expanded : edge;
+      A(toolsLeft, 0, 1, () => {
+        clip(0, 0, 320, 56, 0, () => tabs('web'));
+        dot(24, 83, 6, blue);
+        txt('Draft #1  ·  web', 38, 83, 16.5, fg, 619);
+        icon('chev', 198, 83, 16, sr);
+        seg(0, 109, pane, 109, rule);
+      });
+      icon('close', 1172, 32, 18, sr);
+      icon('reload', 1092, 83, 17, sr);
+      icon('copy', 1133, 83, 16, sr);
+      icon('open', 1170, 83, 16, sr);
+      fade(e(0.52, 0.87, expanded), () => {
+        const picked = t >= phone;
+        rect(deviceX - 20, 64, 112, 38, 10, rail);
+        if (overPhone && !picked) {
+          rect(deviceX - 17, 67, 34, 32, 8, hair);
+        }
+        const active = deviceX + 72 * (1 - e(phone, phone + 0.23));
+        ui(active - 17, 67, 34, 32, white, 8);
+        rect(deviceX - 6, 74, 12, 18, 2, null, picked ? ink : sr, 1.7);
+        dot(deviceX, 89, 1, picked ? ink : sr);
+        rect(deviceX + 28, 74, 16, 18, 2, null, sr, 1.7);
+        dot(deviceX + 36, 89, 1, sr);
+        icon('monitor', deviceX + 72, 83, 21, picked ? sr : ink);
+      });
+
+      // The app fills the desktop. On Phone, center its 390 px viewport in the pane.
+      const page = pane - 588 * narrow;
+      const top = 108 + 14 * narrow;
+      const h = H - top - 12 * narrow;
+      const scale = page / 540;
+      const sky = 192 - 84 * wide;
+      A(edge + (pane - page) / 2, 0, 1, () => {
+        clip(0, top, page, h, 8 * narrow, () => {
+          rect(0, top, page, h, 0, '#070d2a');
+          A(0, sky, scale, () => night(c, t, { landscape: true, book: 1 }));
+          rect(
+            0,
+            top,
+            page,
+            sky - top,
+            0,
+            grad(0, top, 0, sky, '#050a20', '#080d2c')
+          );
+          rect(
+            0,
+            sky - 1,
+            page,
+            19,
+            0,
+            grad(0, sky, 0, sky + 18, '#080d2c', '#080d2c00')
+          );
+          fade(1 - wide, () => {
+            for (let j = 0; j < 21; j++) {
+              dot(
+                9 + j * 19,
+                118 + ((67 * j) % 68),
+                0.7 + 0.3 * sin(t + j),
+                '#fffae7ad'
+              );
+            }
+            rect(
+              0,
+              sky + scale * 312,
+              page,
+              h,
+              0,
+              grad(
+                0,
+                sky + scale * 312,
+                0,
+                sky + scale * 369,
+                '#070d2a00',
+                '#070d2a'
+              )
+            );
+          });
+          fade(wide, () => {
+            rect(
+              0,
+              top,
+              page,
+              h,
+              0,
+              grad(0, top, 0, H, '#070d2a00', '#070d2a10', '#070d2a94')
+            );
+          });
+
+          // Keep the original text, positions and controls at each end of the resize.
+          // Move the two sections independently over a single animated sky.
+          const small = (page - 978 * wide) / 540;
+          A(-42 * wide, 192 + 43 * wide, small + 1.12 * wide, () => {
+            night(c, t, { overlay: true, titleX: 238 + 32 * wide });
+          });
+          const form = small + 0.84 * wide;
+          A(476 * wide, 192 - 99 * wide + 157 * wide * (1 - wide), form, () => {
+            fade(e(0.52, 1, wide), () =>
+              rect(0, 329, 540, 168, 28, '#080e28df', '#ffffff39')
+            );
+            clip(0, 325, 540, 175, 0, () =>
+              night(c, t, { book: 1, overlay: true })
+            );
+          });
+        });
+      });
+    }
+    if (expanded > 0 || overSize) {
+      rect(1118, 16, 32, 32, 8, overSize ? '#e2e5e9' : rail);
+      if (expanded > 0.5) {
+        A(1125, 23, 18 / 24, () =>
+          path('M14 4v6h6M10 20v-6H4M14 10l7-7M10 14l-7 7', null, ink, 2)
+        );
+      } else {
+        icon('expand', 1134, 32, 18, sr);
+      }
+    }
+    if (at === phone ? overPhone : overSize) {
+      const label =
+        at === phone
+          ? 'Phone'
+          : at === maximize
+            ? 'Maximize panel'
+            : 'Restore panel size';
+      const size = compact && at !== maximize ? 18 : 15;
+      const w = width(label, size, 530) + 24;
+      const left = Math.min(x - w / 2, W - w - 10);
+      const top = compact && at === phone ? y - 51 : y + 26;
+      fade(pulse(at - 0.3, at + 0.03, 0.07), () => {
+        rect(left, top, w, 32, 8, ink, '#ffffff40', 1);
+        mid(label, left + w / 2, top + 16, size, white, 530);
+      });
+    }
+    paintPointer({ ...mouse, at, alpha: pulse(49.2, 53.61, 0.19) });
   }
   function side(right) {
     const reviewing = t > 54.1;
@@ -1245,31 +1407,14 @@ function workspace(surface, prints, compact) {
   function projectData(edge, booked) {
     // Match the row seen in Fen → Data. Only the public site writes to Production.
     A(edge, 0, 1, () => {
-      rect(
-        0,
-        0,
-        588,
-        H,
-        0,
-        grad(0, 0, 588, H, '#f8f6ff', '#f9fbfe', '#e8f6f2')
-      );
+      rect(0, 0, 588, H, 0, light);
       seg(0, 0, 0, H, rule);
-      icon('db', 46, 34, 22, review);
-      txt('Behind the scenes', 69, 34, 18, review, 620);
-      zerops(49, 82, 28);
-      txt('Two Zerops projects', 85, 82, 29, ink, 660);
-      txt(
-        'A release deploys code. Test data stays in development.',
-        35,
-        125,
-        19,
-        sub,
-        490,
-        'left',
-        520
-      );
+      zerops(49, 62, 27);
+      txt('Night Walk', 82, 62, 25, ink, 657);
+      txt('/   Two Zerops projects', 236, 62, 21, sub, 515);
+      txt('Test bookings stay in development.', 35, 110, 22, ink, 553);
       [false, true].forEach((live) => {
-        const color = live ? sea : review;
+        const color = live ? sea : blue;
         const row = live ? booked : 1;
         const show = e(live ? 87.64 : 87.18, live ? 88 : 87.53);
         A(
@@ -1295,7 +1440,7 @@ function workspace(surface, prints, compact) {
               474,
               64,
               10,
-              live ? (row ? '#e1f6ed' : soft) : '#f2edfc'
+              live ? (row ? '#e1f6ed' : soft) : '#ecf3ff'
             );
             if (!row) {
               txt('No bookings yet', 45, 183, 20, sub, 489);
@@ -1841,6 +1986,60 @@ function workspace(surface, prints, compact) {
       a
     );
   }
+  // Reduce the current view before softening it. Only this small copy
+  // is filtered, even on a large Retina canvas.
+  let backdrop;
+  function detail(amount) {
+    if (!backdrop) {
+      backdrop = document.createElement('canvas');
+      backdrop.width = 36;
+      backdrop.height = 22;
+    }
+    const bg = backdrop.getContext('2d', { alpha: false });
+    bg.imageSmoothingQuality = 'high';
+    bg.drawImage(surface, 0, 0, 36, 22);
+    fade(amount, () => {
+      c.drawImage(backdrop, 0, 0, W, H);
+      rect(0, 0, W, H, 0, '#f3f5f7ea');
+    });
+    A(
+      600,
+      360 + (1 - amount) * 12,
+      0.96 + amount * 0.04,
+      () => {
+        c.translate(-600, -360);
+        explain({
+          c,
+          t,
+          compact,
+          A,
+          clip,
+          rect,
+          dot,
+          seg,
+          path,
+          txt,
+          mid,
+          icon,
+          e,
+          fade,
+          fen,
+          rook,
+          night,
+          photo,
+          ink,
+          sub,
+          white,
+          review,
+          sea,
+          zerops,
+          spin,
+          green,
+        });
+      },
+      amount
+    );
+  }
   // Keep the application in frame while following the active control.
   function render(time) {
     t = time < 0 ? 50.52 : sceneTime(time);
@@ -1900,54 +2099,23 @@ function workspace(surface, prints, compact) {
       c.restore();
       return;
     }
-    // Explanations temporarily replace the UI. Leave time to see the action
-    // and its result in Mate on both sides of each cut.
+    // Keep the project in place as the camera moves in on a build.
+    // These are layers of the animation, never pretend controls in the app.
     const inset = compact
-      ? 0
-      : pulse(54.43, 59.98, 0.24) +
+      ? Number(
+          (t >= 54.53 && t < 59.74) ||
+            (t >= 70.16 && t < 75.31) ||
+            (t >= 142.94 && t < 145.05)
+        )
+      : pulse(54.43, 59.98, 0.27) +
         pulse(70.01, 75.44, 0.32) +
-        pulse(142.87, 145.12, 0.15);
-    const closeUp =
-      compact &&
-      ((t >= 54.53 && t < 59.74) ||
-        (t >= 70.16 && t < 75.31) ||
-        (t >= 142.94 && t < 145.05));
-    const explainNow = () =>
-      explain({
-        c,
-        t,
-        compact,
-        A,
-        clip,
-        rect,
-        dot,
-        seg,
-        path,
-        txt,
-        mid,
-        grad,
-        icon,
-        e,
-        fade,
-        check,
-        fen,
-        rook,
-        night,
-        photo,
-        ink,
-        sub,
-        white,
-        review,
-        sea,
-      });
-    if (inset === 1 || closeUp || (t >= 174 && t < 183)) {
-      explainNow();
-      c.restore();
-      return;
-    }
-    if (t >= 183) {
+        pulse(142.87, 145.12, 0.18);
+    if (t >= 174) {
       left();
       team.project(t);
+      if (t < 183) {
+        detail(compact ? 1 : pulse(174, 183, 0.35));
+      }
       c.restore();
       return;
     }
@@ -1994,7 +2162,12 @@ function workspace(surface, prints, compact) {
         });
       }
     });
-    fade(inset, explainNow);
+    if (!still && t >= 49.2 && t < 53.61) {
+      sizes();
+    }
+    if (inset) {
+      detail(inset);
+    }
     const second = t >= 95;
     const modal = second ? e(145.5, 145.89) : pulse(76.5, 87.65, 0.38);
     if (modal && (!compact || t >= (second ? 145.68 : 76.73))) {

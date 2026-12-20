@@ -481,8 +481,8 @@ export default function ChangeTour() {
         <p>
           Build Night Walk with Fen, then join Dana and Rook for a second
           release. This animation simplifies the screens and shortens the wait
-          for builds, deployments and DNS updates. The diagrams marked Behind
-          the scenes explain what happens outside the interface.
+          for builds, deployments and DNS updates. The close-ups show how a
+          branch becomes a Preview and what changes when you merge.
         </p>
         <ol>
           {chapters.map((ch) => (
