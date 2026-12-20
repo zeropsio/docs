@@ -1,5 +1,5 @@
-// Night Walk's mountains are drawn once. Four transparent layers move at different speeds.
-export function createCanvas(width, height) {
+// Paint the landscape once. The tab, Draft and Preview share these layers.
+function createCanvas(width, height) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -352,6 +352,7 @@ export function night(
     reveal = 1,
     hot = 0,
     landscape = false,
+    overlay = false,
   } = {}
 ) {
   c.save();
@@ -367,41 +368,43 @@ export function night(
     c.font = weight + ' ' + px + 'px Inter, Arial, sans-serif';
     c.fillText(s, x, y, max);
   };
-  if (!plates) {
-    plates = build();
+  if (!overlay) {
+    if (!plates) {
+      plates = build();
+    }
+    const draw = (name, x = 0, y = 0) => {
+      const a = plates[name];
+      c.drawImage(a, x - 20, y, 580, a.height / 2);
+    };
+    draw('sky');
+    for (const [x, y, r] of [
+      [72, 126, 6],
+      [393, 28, 5],
+      [347, 154, 3],
+      [56, 20, 3],
+      [501, 126, 5],
+      [217, 187, 4],
+      [114, 37, 5],
+      [410, 110, 3],
+    ]) {
+      const v = 0.5 + 0.5 * sin(t * 0.99 + x);
+      star(c, x, y, r * (0.58 + v * 0.63), '#ffecc8');
+    }
+    const drift = sin(t * 0.19);
+    const f = 1 - book;
+    draw('mountains', 2 * drift, 12 * f);
+    draw('forest', 4 * drift, 18 * f);
+    draw('near', 7 * drift, 23 * f);
+    const alpha = c.globalAlpha;
+    for (let i = 0; i < 32; i++) {
+      const x = 55 + ((i * 233.7) % 429) + 7 * sin(0.76 * t + i);
+      const y = 345 + ((i * 5.7) % 112) + 5 * cos(t * 0.62 + i);
+      const v = 0.5 + 0.5 * cos(t * 0.77 + 2.2 * i);
+      c.globalAlpha = alpha * (0.25 + 0.75 * v);
+      dot(c, x, y, 0.76 + v * 0.78, '#ffd77c');
+    }
+    c.globalAlpha = alpha;
   }
-  const draw = (name, x = 0, y = 0) => {
-    const a = plates[name];
-    c.drawImage(a, x - 20, y, 580, a.height / 2);
-  };
-  draw('sky');
-  for (const [x, y, r] of [
-    [72, 126, 6],
-    [393, 28, 5],
-    [347, 154, 3],
-    [56, 20, 3],
-    [501, 126, 5],
-    [217, 187, 4],
-    [114, 37, 5],
-    [410, 110, 3],
-  ]) {
-    const v = 0.5 + 0.5 * sin(t * 0.99 + x);
-    star(c, x, y, r * (0.58 + v * 0.63), '#ffecc8');
-  }
-  const drift = sin(t * 0.19);
-  const f = 1 - book;
-  draw('mountains', 2 * drift, 12 * f);
-  draw('forest', 4 * drift, 18 * f);
-  draw('near', 7 * drift, 23 * f);
-  const alpha = c.globalAlpha;
-  for (let i = 0; i < 32; i++) {
-    const x = 55 + ((i * 233.7) % 429) + 7 * sin(0.76 * t + i);
-    const y = 345 + ((i * 5.7) % 112) + 5 * cos(t * 0.62 + i);
-    const v = 0.5 + 0.5 * cos(t * 0.77 + 2.2 * i);
-    c.globalAlpha = alpha * (0.25 + 0.75 * v);
-    dot(c, x, y, 0.76 + v * 0.78, '#ffd77c');
-  }
-  c.globalAlpha = alpha;
   if (landscape) {
     c.restore();
     return;
@@ -456,7 +459,9 @@ export function night(
     c.globalAlpha *= book;
     c.translate(0, 30 * (1 - book));
     c.fillStyle = vert(c, 312, 369, '#070d2a00', '#070d2aff');
-    c.fillRect(0, 312, 540, 188);
+    if (!overlay) {
+      c.fillRect(0, 312, 540, 188);
+    }
     text(count + ' of 12 spots left', 270, 375, 25, 550, parchment);
     if (confirmed < 1) {
       c.save();
