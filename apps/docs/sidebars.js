@@ -64,6 +64,2477 @@ module.exports = {
     },
     {
       type: 'category',
+      link: {
+        type: 'doc',
+        id: 'features/infrastructure',
+      },
+      label: 'Projects, Services & Containers',
+      customProps: {
+        sidebar_icon: 'server-stack',
+      },
+      className: 'homepage-sidebar-item',
+      items: [
+        {
+          type: 'doc',
+          id: 'features/container-vs-vm',
+          label: 'Containers vs VMs',
+          customProps: {
+            exclude_from_doc_list: false,
+          },
+        },
+      ],
+    },
+    {
+      type: 'category',
+      link: {
+        type: 'doc',
+        id: 'features/coding-agents',
+      },
+      label: 'Infrastructure for Coding Agents',
+      customProps: {
+        sidebar_icon: 'sparkles',
+      },
+      className: 'homepage-sidebar-item',
+      items: [
+        {
+          type: 'doc',
+          id: 'agents/overview',
+          label: 'Working with Zerops as an AI Agent',
+          customProps: {
+            exclude_from_doc_list: false,
+          },
+        },
+        {
+          type: 'doc',
+          id: 'agents/configuration',
+          label: 'Configuration Reference',
+          customProps: {
+            exclude_from_doc_list: false,
+          },
+        },
+        {
+          type: 'doc',
+          id: 'agents/managed-services',
+          label: 'Managed Services Reference',
+          customProps: {
+            exclude_from_doc_list: false,
+          },
+        },
+        {
+          type: 'doc',
+          id: 'agents/choose-database',
+          label: 'Choose a Database',
+          customProps: {
+            exclude_from_doc_list: false,
+          },
+        },
+        {
+          type: 'doc',
+          id: 'agents/choose-cache',
+          label: 'Choose a Cache',
+          customProps: {
+            exclude_from_doc_list: false,
+          },
+        },
+        {
+          type: 'doc',
+          id: 'agents/choose-queue',
+          label: 'Choose a Message Queue',
+          customProps: {
+            exclude_from_doc_list: false,
+          },
+        },
+        {
+          type: 'doc',
+          id: 'agents/choose-search',
+          label: 'Choose a Search Engine',
+          customProps: {
+            exclude_from_doc_list: false,
+          },
+        },
+        {
+          type: 'doc',
+          id: 'agents/choose-runtime-base',
+          label: 'Choose a Runtime Base',
+          customProps: {
+            exclude_from_doc_list: false,
+          },
+        },
+        {
+          type: 'doc',
+          id: 'agents/production-checklist',
+          label: 'Production Checklist',
+          customProps: {
+            exclude_from_doc_list: false,
+          },
+        },
+      ],
+    },
+    {
+      type: 'category',
+      link: {
+        type: 'doc',
+        id: 'features/pipeline',
+      },
+      label: 'Prepare, Build, Deploy Pipeline',
+      customProps: {
+        sidebar_icon: 'circle-stack',
+      },
+      className: 'homepage-sidebar-item',
+      items: [
+        {
+          type: 'doc',
+          id: 'features/build-cache',
+          label: 'Build Cache',
+          customProps: {
+            exclude_from_doc_list: false,
+          },
+        },
+        {
+          type: 'doc',
+          id: 'features/debug-mode',
+          label: 'Debug Mode',
+          customProps: {
+            exclude_from_doc_list: false,
+          },
+        },
+      ],
+    },
+    {
+      type: 'doc',
+      id: 'features/scaling',
+      label: 'Automatic Scaling & High Availability',
+      customProps: {
+        sidebar_icon: 'adjustments',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'features/access',
+      label: 'Access & Networking',
+      customProps: {
+        sidebar_icon: 'globe-europe',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'features/local-remote-development',
+      label: 'Local & Remote Development',
+      customProps: {
+        sidebar_icon: 'computer-desktop',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'features/rbac',
+      label: 'Roles & Permissions',
+      customProps: {
+        sidebar_icon: 'users',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'features/account-security',
+      label: 'Account & Security',
+      customProps: {
+        sidebar_icon: 'key',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'features/env-variables',
+      label: 'Environment Variables',
+      customProps: {
+        sidebar_icon: 'tools',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'features/backup',
+      label: 'Backup',
+      customProps: {
+        sidebar_icon: 'archive-box',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'features/cdn',
+      label: 'CDN',
+      customProps: {
+        sidebar_icon: 'cdn',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    //    {
+    //      type: 'html',
+    //      value: 'Perfectly suited for',
+    //      customProps: {
+    //        sidebar_is_group_divider: true,
+    //      },
+    //      className: 'homepage-sidebar-item',
+    //    },
+    //    {
+    //      type: 'ref',
+    //      id: 'frameworks/laravel',
+    //      label: 'Laravel',
+    //      customProps: {
+    //        sidebar_icon: 'laravel',
+    //      },
+    //      className: 'homepage-sidebar-item  service-sidebar-item',
+    //    },
+    {
+      type: 'html',
+      value: 'All Supported Services',
+      customProps: {
+        sidebar_is_group_divider: true,
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'category',
+      label: 'Runtimes & Web Servers',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'ref',
+          id: 'nodejs/overview',
+          label: 'Node.js',
+          customProps: {
+            sidebar_icon: 'nodejs',
+          },
+          className: 'homepage-sidebar-item  service-sidebar-item',
+        },
+        {
+          type: 'ref',
+          id: 'php/overview',
+          label: 'PHP',
+          customProps: {
+            sidebar_icon: 'php',
+          },
+          className: 'homepage-sidebar-item  service-sidebar-item',
+        },
+        {
+          type: 'ref',
+          id: 'python/overview',
+          label: 'Python',
+          customProps: {
+            sidebar_icon: 'python',
+          },
+          className: 'homepage-sidebar-item  service-sidebar-item',
+        },
+        {
+          type: 'ref',
+          id: 'go/overview',
+          label: 'Go',
+          customProps: {
+            sidebar_icon: 'go',
+          },
+          className: 'homepage-sidebar-item  service-sidebar-item',
+        },
+        {
+          type: 'ref',
+          id: 'dotnet/overview',
+          label: '.NET',
+          customProps: {
+            sidebar_icon: 'dotnet',
+          },
+          className: 'homepage-sidebar-item  service-sidebar-item',
+        },
+        {
+          type: 'ref',
+          id: 'rust/overview',
+          label: 'Rust',
+          customProps: {
+            sidebar_icon: 'rust',
+          },
+          className: 'homepage-sidebar-item  service-sidebar-item',
+        },
+        {
+          type: 'ref',
+          id: 'java/overview',
+          label: 'Java',
+          customProps: {
+            sidebar_icon: 'java',
+          },
+          className: 'homepage-sidebar-item  service-sidebar-item',
+        },
+        {
+          type: 'ref',
+          id: 'deno/overview',
+          label: 'Deno',
+          customProps: {
+            sidebar_icon: 'deno',
+          },
+          className: 'homepage-sidebar-item  service-sidebar-item',
+        },
+        {
+          type: 'ref',
+          id: 'bun/overview',
+          label: 'Bun',
+          customProps: {
+            sidebar_icon: 'bun',
+          },
+          className: 'homepage-sidebar-item  service-sidebar-item',
+        },
+        {
+          type: 'ref',
+          id: 'elixir/overview',
+          label: 'Elixir',
+          customProps: {
+            sidebar_icon: 'elixir',
+          },
+          className: 'homepage-sidebar-item  service-sidebar-item',
+        },
+        {
+          type: 'ref',
+          id: 'gleam/overview',
+          label: 'Gleam',
+          customProps: {
+            sidebar_icon: 'gleam',
+          },
+          className: 'homepage-sidebar-item  service-sidebar-item',
+        },
+        {
+          type: 'ref',
+          id: 'ruby/overview',
+          label: 'Ruby',
+          customProps: {
+            sidebar_icon: 'ruby',
+          },
+          className: 'homepage-sidebar-item  service-sidebar-item',
+        },
+        {
+          type: 'ref',
+          id: 'nginx/overview',
+          label: 'Nginx static',
+          customProps: {
+            sidebar_icon: 'nginx',
+          },
+          className: 'homepage-sidebar-item  service-sidebar-item',
+        },
+        {
+          type: 'ref',
+          id: 'static/overview',
+          label: 'Static',
+          customProps: {
+            sidebar_icon: 'computer-desktop',
+          },
+          className: 'homepage-sidebar-item  service-sidebar-item',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Linux Containers & VMs',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'ref',
+          id: 'ubuntu/overview',
+          label: 'Ubuntu',
+          customProps: {
+            sidebar_icon: 'ubuntu',
+          },
+          className: 'homepage-sidebar-item  service-sidebar-item',
+        },
+        {
+          type: 'ref',
+          id: 'alpine/overview',
+          label: 'Alpine',
+          customProps: {
+            sidebar_icon: 'alpine',
+          },
+          className: 'homepage-sidebar-item  service-sidebar-item',
+        },
+        {
+          type: 'ref',
+          id: 'docker/overview',
+          label: 'Docker',
+          customProps: {
+            sidebar_icon: 'docker',
+          },
+          className: 'homepage-sidebar-item  service-sidebar-item',
+        },
+        {
+          type: 'ref',
+          id: 'swarm/overview',
+          label: 'Swarm',
+          customProps: {
+            sidebar_icon: 'servers-connected',
+          },
+          className: 'homepage-sidebar-item  service-sidebar-item',
+        },
+        {
+          type: 'ref',
+          id: 'zbox/overview',
+          label: 'Box Workspace',
+          customProps: {
+            sidebar_icon: 'zerops-box',
+          },
+          className: 'homepage-sidebar-item  service-sidebar-item',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Databases, Search Engines & Message Brokers',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'ref',
+          id: 'postgresql/overview',
+          label: 'PostgreSQL',
+          customProps: {
+            sidebar_icon: 'postgresql',
+          },
+          className: 'homepage-sidebar-item  service-sidebar-item',
+        },
+        {
+          type: 'ref',
+          id: 'mariadb/overview',
+          label: 'MariaDB (MySQL)',
+          customProps: {
+            sidebar_icon: 'mariadb',
+          },
+          className: 'homepage-sidebar-item  service-sidebar-item',
+        },
+        {
+          type: 'ref',
+          id: 'valkey/overview',
+          label: 'Valkey (Redis)',
+          customProps: {
+            sidebar_icon: 'valkey',
+          },
+          className: 'homepage-sidebar-item  service-sidebar-item',
+        },
+        {
+          type: 'ref',
+          id: 'elasticsearch/overview',
+          label: 'Elasticsearch',
+          customProps: {
+            sidebar_icon: 'elasticsearch',
+          },
+          className: 'homepage-sidebar-item  service-sidebar-item',
+        },
+        {
+          type: 'ref',
+          id: 'typesense/overview',
+          label: 'Typesense',
+          customProps: {
+            sidebar_icon: 'typesense',
+          },
+          className: 'homepage-sidebar-item  service-sidebar-item',
+        },
+        {
+          type: 'ref',
+          id: 'meilisearch/overview',
+          label: 'Meilisearch',
+          customProps: {
+            sidebar_icon: 'meilisearch',
+          },
+          className: 'homepage-sidebar-item  service-sidebar-item',
+        },
+        {
+          type: 'ref',
+          id: 'qdrant/overview',
+          label: 'Qdrant',
+          customProps: {
+            sidebar_icon: 'qdrant',
+          },
+          className: 'homepage-sidebar-item  service-sidebar-item',
+        },
+        {
+          type: 'ref',
+          id: 'nats/overview',
+          label: 'NATS',
+          customProps: {
+            sidebar_icon: 'nats',
+          },
+          className: 'homepage-sidebar-item  service-sidebar-item',
+        },
+        {
+          type: 'ref',
+          id: 'kafka/overview',
+          label: 'Kafka',
+          customProps: {
+            sidebar_icon: 'kafka',
+          },
+          className: 'homepage-sidebar-item  service-sidebar-item',
+        },
+        {
+          type: 'ref',
+          id: 'clickhouse/overview',
+          label: 'Clickhouse',
+          customProps: {
+            sidebar_icon: 'clickhouse',
+          },
+          className: 'homepage-sidebar-item  service-sidebar-item',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Storages',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'ref',
+          id: 'storage/overview',
+          label: 'Storage overview',
+          customProps: {
+            sidebar_icon: 'archive-box',
+          },
+          className: 'homepage-sidebar-item  service-sidebar-item',
+        },
+        {
+          type: 'ref',
+          id: 'object-storage/overview',
+          label: 'Object Storage',
+          customProps: {
+            sidebar_icon: 'cube-solid',
+          },
+          className: 'homepage-sidebar-item  service-sidebar-item',
+        },
+        {
+          type: 'ref',
+          id: 'local-storage/overview',
+          label: 'Local Storage',
+          customProps: {
+            sidebar_icon: 'circle-stack',
+          },
+          className: 'homepage-sidebar-item  service-sidebar-item',
+        },
+        {
+          type: 'ref',
+          id: 'seaweedfs/overview',
+          label: 'SeaweedFS',
+          customProps: {
+            sidebar_icon: 'seaweedfs',
+          },
+          className: 'homepage-sidebar-item  service-sidebar-item',
+        },
+      ],
+    },
+    {
+      type: 'html',
+      value: 'Zerops.yaml',
+      customProps: {
+        sidebar_is_group_divider: true,
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'zerops-yaml/specification',
+      label: 'Specification',
+      customProps: {
+        sidebar_icon: 'document-text',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'zerops-yaml/base-list',
+      label: 'Base List',
+      customProps: {
+        sidebar_icon: 'swatch',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'zerops-yaml/cron',
+      label: 'Cron',
+      customProps: {
+        sidebar_icon: 'arrow-path',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'html',
+      value: 'References',
+      customProps: {
+        sidebar_is_group_divider: true,
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'category',
+      label: 'Command Line Tools',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'category',
+          label: 'zCLI',
+          link: {
+            type: 'doc',
+            id: 'references/cli',
+          },
+          customProps: {
+            sidebar_icon: 'window',
+          },
+          className: 'homepage-sidebar-item',
+          items: [
+            {
+              type: 'doc',
+              id: 'references/zcli/configuration',
+              label: 'Configuration',
+              customProps: {
+                exclude_from_doc_list: false,
+              },
+            },
+            {
+              type: 'doc',
+              id: 'references/zcli/commands',
+              label: 'Commands',
+              customProps: {
+                exclude_from_doc_list: false,
+              },
+            },
+          ],
+        },
+        {
+          type: 'doc',
+          label: 'zsc',
+          id: 'references/zsc',
+          customProps: {
+            sidebar_icon: 'command-line',
+          },
+          className: 'homepage-sidebar-item',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Zerops Control Plane MCP',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'zcp/overview',
+          label: 'Overview',
+          customProps: {
+            sidebar_icon: 'sparkles',
+          },
+          className: 'homepage-sidebar-item',
+        },
+        {
+          type: 'doc',
+          id: 'zcp/quickstart',
+          label: 'Quickstart',
+          customProps: {
+            sidebar_icon: 'rocket-launch',
+          },
+          className: 'homepage-sidebar-item',
+        },
+        {
+          type: 'doc',
+          id: 'zcp/concept/how-it-works',
+          label: 'How it works',
+          customProps: {
+            sidebar_icon: 'cog-six-tooth',
+          },
+          className: 'homepage-sidebar-item',
+        },
+        {
+          type: 'category',
+          label: 'Remote or local setup',
+          collapsed: true,
+          link: {
+            type: 'doc',
+            id: 'zcp/setup/choose-workspace',
+          },
+          customProps: {
+            sidebar_icon: 'computer-desktop',
+          },
+          className: 'homepage-sidebar-item',
+          items: [
+            {
+              type: 'doc',
+              id: 'zcp/setup/hosted-workspace',
+              label: 'What remote workspace gives you',
+            },
+            {
+              type: 'doc',
+              id: 'zcp/setup/local-agent-bridge',
+              label: 'Run locally',
+            },
+          ],
+        },
+        {
+          type: 'category',
+          label: 'Build and ship',
+          collapsed: true,
+          link: {
+            type: 'doc',
+            id: 'zcp/workflows/build-with-zcp',
+          },
+          customProps: {
+            sidebar_icon: 'circle-stack',
+          },
+          className: 'homepage-sidebar-item',
+          items: [
+            {
+              type: 'doc',
+              id: 'zcp/workflows/package-running-service',
+              label: 'Package a running service',
+            },
+            {
+              type: 'doc',
+              id: 'zcp/workflows/promote-to-production',
+              label: 'Promote to production',
+            },
+          ],
+        },
+        {
+          type: 'category',
+          label: 'Security',
+          collapsed: true,
+          link: {
+            type: 'doc',
+            id: 'zcp/security/trust-model',
+          },
+          customProps: {
+            sidebar_icon: 'users',
+          },
+          className: 'homepage-sidebar-item',
+          items: [
+            {
+              type: 'doc',
+              id: 'zcp/security/tokens-and-project-access',
+              label: 'Tokens and credentials',
+            },
+            {
+              type: 'doc',
+              id: 'zcp/security/production-policy',
+              label: 'Production boundary',
+            },
+          ],
+        },
+        {
+          type: 'category',
+          label: 'Reference',
+          collapsed: true,
+          link: {
+            type: 'doc',
+            id: 'zcp/reference/index',
+          },
+          customProps: {
+            sidebar_icon: 'command-line',
+          },
+          className: 'homepage-sidebar-item',
+          items: [
+            {
+              type: 'doc',
+              id: 'zcp/reference/agent-workflow',
+              label: 'Workflows in depth',
+            },
+            {
+              type: 'doc',
+              id: 'zcp/reference/mcp-operations',
+              label: 'MCP tools',
+            },
+            {
+              type: 'doc',
+              id: 'zcp/reference/troubleshooting',
+              label: 'Troubleshooting',
+            },
+            {
+              type: 'doc',
+              id: 'zcp/glossary',
+              label: 'Glossary',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Networking',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'references/networking/public-access',
+          label: 'Public Access',
+          customProps: {
+            sidebar_icon: 'globe-europe',
+          },
+          className: 'homepage-sidebar-item',
+        },
+        {
+          type: 'doc',
+          id: 'references/networking/internal-access',
+          label: 'Internal Access',
+          customProps: {
+            sidebar_icon: 'internal-access',
+          },
+          className: 'homepage-sidebar-item',
+        },
+        {
+          type: 'doc',
+          id: 'references/networking/dns',
+          label: 'DNS and Proxy',
+          customProps: {
+            sidebar_icon: 'dns',
+          },
+          className: 'homepage-sidebar-item',
+        },
+        {
+          type: 'doc',
+          id: 'references/networking/cloudflare',
+          label: 'Cloudflare',
+          customProps: {
+            sidebar_icon: 'cloudflare',
+          },
+          className: 'homepage-sidebar-item',
+        },
+        {
+          type: 'doc',
+          id: 'references/networking/vpn',
+          label: 'VPN',
+          customProps: {
+            sidebar_icon: 'vpn',
+          },
+          className: 'homepage-sidebar-item',
+        },
+        {
+          type: 'doc',
+          id: 'references/networking/ssh',
+          label: 'SSH',
+          customProps: {
+            sidebar_icon: 'command-line-solid',
+          },
+          className: 'homepage-sidebar-item',
+        },
+        {
+          type: 'doc',
+          id: 'references/networking/l7-balancer-config',
+          label: 'L7 Balancer',
+          customProps: {
+            sidebar_icon: 'balancer',
+          },
+          className: 'homepage-sidebar-item',
+        },
+        {
+          type: 'doc',
+          id: 'references/networking/firewall',
+          label: 'Firewall',
+          customProps: {
+            sidebar_icon: 'firewall',
+          },
+          className: 'homepage-sidebar-item',
+        },
+        {
+          type: 'doc',
+          id: 'references/networking/zerops-ca',
+          label: 'Zerops CA',
+          customProps: {
+            sidebar_icon: 'key',
+          },
+          className: 'homepage-sidebar-item',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Deployment & Integration',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'category',
+          label: 'Import & Export File',
+          link: {
+            type: 'doc',
+            id: 'references/import',
+          },
+          customProps: {
+            sidebar_icon: 'cloud-arrow-up',
+          },
+          className: 'homepage-sidebar-item',
+          items: [
+            {
+              type: 'doc',
+              id: 'references/import-yaml/pre-processor',
+              label: 'Yaml Preprocessing',
+              customProps: {
+                exclude_from_doc_list: false,
+              },
+            },
+            {
+              type: 'doc',
+              id: 'references/import-yaml/type-list',
+              label: 'Service Types',
+              customProps: {
+                exclude_from_doc_list: false,
+              },
+            },
+          ],
+        },
+        {
+          type: 'doc',
+          id: 'references/github-integration',
+          label: 'Github Integration',
+          customProps: {
+            sidebar_icon: 'github',
+          },
+          className: 'homepage-sidebar-item',
+        },
+        {
+          type: 'doc',
+          id: 'references/gitlab-integration',
+          label: 'Gitlab Integration',
+          customProps: {
+            sidebar_icon: 'gitlab',
+          },
+          className: 'homepage-sidebar-item',
+        },
+        {
+          type: 'doc',
+          id: 'references/terraform',
+          label: 'Terraform / OpenTofu',
+          customProps: {
+            sidebar_icon: 'terraform',
+          },
+          className: 'homepage-sidebar-item',
+        },
+        {
+          type: 'doc',
+          id: 'references/alchemy',
+          label: 'Alchemy',
+          customProps: {
+            sidebar_icon: 'alchemy',
+          },
+          className: 'homepage-sidebar-item',
+        },
+        {
+          type: 'doc',
+          id: 'references/pulumi',
+          label: 'Pulumi',
+          customProps: {
+            sidebar_icon: 'pulumi',
+          },
+          className: 'homepage-sidebar-item',
+        },
+        {
+          type: 'doc',
+          id: 'references/api',
+          label: 'API',
+          customProps: {
+            sidebar_icon: 'curly-braces',
+          },
+          className: 'homepage-sidebar-item',
+        },
+        {
+          type: 'doc',
+          id: 'references/smtp',
+          label: 'SMTP',
+          customProps: {
+            sidebar_icon: 'envelope',
+          },
+          className: 'homepage-sidebar-item',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Observability',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'references/logging',
+          label: 'Logs',
+          customProps: {
+            sidebar_icon: 'list-bullet',
+          },
+          className: 'homepage-sidebar-item',
+        },
+        {
+          type: 'doc',
+          id: 'references/log-forwarding',
+          label: 'Log Forwarding',
+          customProps: {
+            sidebar_icon: 'arrow-right-on-rectangle',
+          },
+          className: 'homepage-sidebar-item',
+        },
+        {
+          type: 'doc',
+          id: 'references/metrics',
+          label: 'Metrics & Tracing',
+          customProps: {
+            sidebar_icon: 'chart-bar',
+          },
+          className: 'homepage-sidebar-item',
+        },
+      ],
+    },
+    {
+      type: 'html',
+      value: 'Pricing & Billing',
+      customProps: {
+        sidebar_is_group_divider: true,
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'billing/pricing',
+      label: 'Pricing',
+      customProps: {
+        sidebar_icon: 'currency-dollar',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'billing/overview',
+      label: 'Billing',
+      customProps: {
+        sidebar_icon: 'receipt-percent',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'html',
+      value: 'Help',
+      customProps: {
+        sidebar_is_group_divider: true,
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'help/faq',
+      label: 'FAQ',
+      customProps: {
+        sidebar_icon: 'question-mark',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'help/troubleshooting',
+      label: 'Troubleshooting',
+      customProps: {
+        sidebar_icon: 'tools',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'help/maintenance',
+      label: 'Maintenance & Availability',
+      customProps: {
+        sidebar_icon: 'cloudok',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'help/contacts',
+      label: 'Contacts',
+      customProps: {
+        sidebar_icon: 'chat-bubble-left-right',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'html',
+      value: 'Company',
+      customProps: {
+        sidebar_is_group_divider: true,
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'company/about',
+      label: 'About',
+      customProps: {
+        sidebar_icon: 'information-circle',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'company/branding',
+      label: 'Branding',
+      customProps: {
+        sidebar_icon: 'tag',
+      },
+      className: 'homepage-sidebar-item',
+    },
+  ],
+  nodejs: [
+    {
+      type: 'ref',
+      id: 'homepage',
+      label: 'Back to home',
+      customProps: {
+        sidebar_is_back_link: true,
+        sidebar_icon: 'back-arrow',
+      },
+    },
+    {
+      type: 'doc',
+      id: 'nodejs/overview',
+      label: 'Node.js',
+      customProps: {
+        sidebar_is_title: true,
+        sidebar_icon: 'nodejs',
+      },
+    },
+    {
+      type: 'category',
+      label: 'Management',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'nodejs/how-to/create',
+          label: 'Create Node.js service',
+        },
+        {
+          type: 'doc',
+          id: 'nodejs/how-to/upgrade',
+          label: 'Upgrade Node.js service',
+        },
+        {
+          type: 'doc',
+          id: 'nodejs/how-to/controls',
+          label: 'Stop, start & delete Node.js runtime service',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Configuration & Environment',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'nodejs/how-to/env-variables',
+          label: 'Manage environment variables',
+        },
+        {
+          type: 'doc',
+          id: 'nodejs/how-to/customize-runtime',
+          label: 'Customize Node.js runtime',
+        },
+        {
+          type: 'doc',
+          id: 'nodejs/how-to/scaling',
+          label: 'Scale Node.js runtime service',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Build & Deployment',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'nodejs/how-to/build-pipeline',
+          label: 'Configure build & deploy pipeline',
+        },
+        {
+          type: 'doc',
+          id: 'nodejs/how-to/trigger-pipeline',
+          label: 'Trigger build pipeline',
+        },
+        {
+          type: 'doc',
+          id: 'nodejs/how-to/build-process',
+          label: 'Build process',
+        },
+        {
+          type: 'doc',
+          id: 'nodejs/how-to/deploy-process',
+          label: 'Deploy process',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Maintenance & Monitoring',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'nodejs/how-to/logs',
+          label: 'Setup & access logs',
+        },
+        {
+          type: 'doc',
+          id: 'nodejs/how-to/filebrowser',
+          label: 'Browse container files',
+        },
+      ],
+    },
+    {
+      type: 'doc',
+      id: 'nodejs/faq',
+      label: 'FAQ',
+      customProps: {
+        sidebar_is_title: true,
+        sidebar_icon: 'chat-bubble-left-right',
+      },
+    },
+  ],
+  php: [
+    {
+      type: 'ref',
+      id: 'homepage',
+      label: 'Back to home',
+      customProps: {
+        sidebar_is_back_link: true,
+        sidebar_icon: 'back-arrow',
+      },
+    },
+    {
+      type: 'doc',
+      id: 'php/overview',
+      label: 'PHP',
+      customProps: {
+        sidebar_is_title: true,
+        sidebar_icon: 'php',
+      },
+    },
+    {
+      type: 'category',
+      label: 'Management',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'php/how-to/create',
+          label: 'Create PHP service',
+        },
+        {
+          type: 'doc',
+          id: 'php/how-to/upgrade',
+          label: 'Upgrade PHP service',
+        },
+        {
+          type: 'doc',
+          id: 'php/how-to/controls',
+          label: 'Stop, start & delete PHP runtime service',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Configuration & Environment',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'php/how-to/env-variables',
+          label: 'Manage environment variables',
+        },
+        {
+          type: 'doc',
+          id: 'php/how-to/customize-runtime',
+          label: 'Customize PHP runtime',
+        },
+        {
+          type: 'doc',
+          id: 'php/how-to/customize-web-server',
+          label: 'Customize web server',
+        },
+        {
+          type: 'doc',
+          id: 'php/how-to/scaling',
+          label: 'Scale PHP runtime service',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Build & Deployment',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'php/how-to/build-pipeline',
+          label: 'Configure build & deploy pipeline',
+        },
+        {
+          type: 'doc',
+          id: 'php/how-to/trigger-pipeline',
+          label: 'Trigger build pipeline',
+        },
+        {
+          type: 'doc',
+          id: 'php/how-to/build-process',
+          label: 'Build process',
+        },
+        {
+          type: 'doc',
+          id: 'php/how-to/deploy-process',
+          label: 'Deploy process',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Maintenance & Monitoring',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'php/how-to/logs',
+          label: 'Setup & access logs',
+        },
+        {
+          type: 'doc',
+          id: 'php/how-to/filebrowser',
+          label: 'Browse container files',
+        },
+      ],
+    },
+  ],
+  python: [
+    {
+      type: 'ref',
+      id: 'homepage',
+      label: 'Back to home',
+      customProps: {
+        sidebar_is_back_link: true,
+        sidebar_icon: 'back-arrow',
+      },
+    },
+    {
+      type: 'doc',
+      id: 'python/overview',
+      label: 'Python',
+      customProps: {
+        sidebar_is_title: true,
+        sidebar_icon: 'python',
+      },
+    },
+    {
+      type: 'category',
+      label: 'Management',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'python/how-to/create',
+          label: 'Create Python service',
+        },
+        {
+          type: 'doc',
+          id: 'python/how-to/upgrade',
+          label: 'Upgrade Python service',
+        },
+        {
+          type: 'doc',
+          id: 'python/how-to/controls',
+          label: 'Stop, start & delete Python runtime service',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Configuration & Environment',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'python/how-to/env-variables',
+          label: 'Manage environment variables',
+        },
+        {
+          type: 'doc',
+          id: 'python/how-to/customize-runtime',
+          label: 'Customize Python runtime',
+        },
+        {
+          type: 'doc',
+          id: 'python/how-to/scaling',
+          label: 'Scale Python runtime service',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Build & Deployment',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'python/how-to/build-pipeline',
+          label: 'Configure build & deploy pipeline',
+        },
+        {
+          type: 'doc',
+          id: 'python/how-to/trigger-pipeline',
+          label: 'Trigger build pipeline',
+        },
+        {
+          type: 'doc',
+          id: 'python/how-to/build-process',
+          label: 'Build process',
+        },
+        {
+          type: 'doc',
+          id: 'python/how-to/deploy-process',
+          label: 'Deploy process',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Maintenance & Monitoring',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'python/how-to/logs',
+          label: 'Setup & access logs',
+        },
+        {
+          type: 'doc',
+          id: 'python/how-to/filebrowser',
+          label: 'Browse container files',
+        },
+      ],
+    },
+  ],
+  go: [
+    {
+      type: 'ref',
+      id: 'homepage',
+      label: 'Back to home',
+      customProps: {
+        sidebar_is_back_link: true,
+        sidebar_icon: 'back-arrow',
+      },
+    },
+    {
+      type: 'doc',
+      id: 'go/overview',
+      label: 'Go',
+      customProps: {
+        sidebar_is_title: true,
+        sidebar_icon: 'go',
+      },
+    },
+    {
+      type: 'category',
+      label: 'Management',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'go/how-to/create',
+          label: 'Create Go service',
+        },
+        {
+          type: 'doc',
+          id: 'go/how-to/upgrade',
+          label: 'Upgrade Go service',
+        },
+        {
+          type: 'doc',
+          id: 'go/how-to/controls',
+          label: 'Stop, start & delete Go runtime service',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Configuration & Environment',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'go/how-to/env-variables',
+          label: 'Manage environment variables',
+        },
+        {
+          type: 'doc',
+          id: 'go/how-to/customize-runtime',
+          label: 'Customize Go runtime',
+        },
+        {
+          type: 'doc',
+          id: 'go/how-to/scaling',
+          label: 'Scale Go runtime service',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Build & Deployment',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'go/how-to/build-pipeline',
+          label: 'Configure build & deploy pipeline',
+        },
+        {
+          type: 'doc',
+          id: 'go/how-to/trigger-pipeline',
+          label: 'Trigger build pipeline',
+        },
+        {
+          type: 'doc',
+          id: 'go/how-to/build-process',
+          label: 'Build process',
+        },
+        {
+          type: 'doc',
+          id: 'go/how-to/deploy-process',
+          label: 'Deploy process',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Maintenance & Monitoring',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'go/how-to/logs',
+          label: 'Setup & access logs',
+        },
+        {
+          type: 'doc',
+          id: 'go/how-to/filebrowser',
+          label: 'Browse container files',
+        },
+      ],
+    },
+  ],
+  rust: [
+    {
+      type: 'ref',
+      id: 'homepage',
+      label: 'Back to home',
+      customProps: {
+        sidebar_is_back_link: true,
+        sidebar_icon: 'back-arrow',
+      },
+    },
+    {
+      type: 'doc',
+      id: 'rust/overview',
+      label: 'Rust',
+      customProps: {
+        sidebar_is_title: true,
+        sidebar_icon: 'rust',
+      },
+    },
+    {
+      type: 'category',
+      label: 'Management',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'rust/how-to/create',
+          label: 'Create Rust service',
+        },
+        {
+          type: 'doc',
+          id: 'rust/how-to/upgrade',
+          label: 'Upgrade Rust service',
+        },
+        {
+          type: 'doc',
+          id: 'rust/how-to/controls',
+          label: 'Stop, start & delete Rust runtime service',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Configuration & Environment',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'rust/how-to/env-variables',
+          label: 'Manage environment variables',
+        },
+        {
+          type: 'doc',
+          id: 'rust/how-to/customize-runtime',
+          label: 'Customize Rust runtime',
+        },
+        {
+          type: 'doc',
+          id: 'rust/how-to/scaling',
+          label: 'Scale Rust runtime service',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Build & Deployment',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'rust/how-to/build-pipeline',
+          label: 'Configure build & deploy pipeline',
+        },
+        {
+          type: 'doc',
+          id: 'rust/how-to/trigger-pipeline',
+          label: 'Trigger build pipeline',
+        },
+        {
+          type: 'doc',
+          id: 'rust/how-to/build-process',
+          label: 'Build process',
+        },
+        {
+          type: 'doc',
+          id: 'rust/how-to/deploy-process',
+          label: 'Deploy process',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Maintenance & Monitoring',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'rust/how-to/logs',
+          label: 'Setup & access logs',
+        },
+        {
+          type: 'doc',
+          id: 'rust/how-to/filebrowser',
+          label: 'Browse container files',
+        },
+      ],
+    },
+  ],
+  dotnet: [
+    {
+      type: 'ref',
+      id: 'homepage',
+      label: 'Back to home',
+      customProps: {
+        sidebar_is_back_link: true,
+        sidebar_icon: 'back-arrow',
+      },
+    },
+    {
+      type: 'doc',
+      id: 'dotnet/overview',
+      label: '.NET',
+      customProps: {
+        sidebar_is_title: true,
+        sidebar_icon: 'dotnet',
+      },
+    },
+    {
+      type: 'category',
+      label: 'Management',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'dotnet/how-to/create',
+          label: 'Create .NET service',
+        },
+        {
+          type: 'doc',
+          id: 'dotnet/how-to/upgrade',
+          label: 'Upgrade .NET service',
+        },
+        {
+          type: 'doc',
+          id: 'dotnet/how-to/controls',
+          label: 'Stop, start & delete .NET runtime service',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Configuration & Environment',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'dotnet/how-to/env-variables',
+          label: 'Manage environment variables',
+        },
+        {
+          type: 'doc',
+          id: 'dotnet/how-to/customize-runtime',
+          label: 'Customize .NET runtime',
+        },
+        {
+          type: 'doc',
+          id: 'dotnet/how-to/scaling',
+          label: 'Scale .NET runtime service',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Build & Deployment',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'dotnet/how-to/build-pipeline',
+          label: 'Configure build & deploy pipeline',
+        },
+        {
+          type: 'doc',
+          id: 'dotnet/how-to/trigger-pipeline',
+          label: 'Trigger build pipeline',
+        },
+        {
+          type: 'doc',
+          id: 'dotnet/how-to/build-process',
+          label: 'Build process',
+        },
+        {
+          type: 'doc',
+          id: 'dotnet/how-to/deploy-process',
+          label: 'Deploy process',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Maintenance & Monitoring',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'dotnet/how-to/logs',
+          label: 'Setup & access logs',
+        },
+        {
+          type: 'doc',
+          id: 'dotnet/how-to/filebrowser',
+          label: 'Browse container files',
+        },
+      ],
+    },
+  ],
+  java: [
+    {
+      type: 'ref',
+      id: 'homepage',
+      label: 'Back to home',
+      customProps: {
+        sidebar_is_back_link: true,
+        sidebar_icon: 'back-arrow',
+      },
+    },
+    {
+      type: 'doc',
+      id: 'java/overview',
+      label: 'Java',
+      customProps: {
+        sidebar_is_title: true,
+        sidebar_icon: 'java',
+      },
+    },
+    {
+      type: 'category',
+      label: 'Management',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'java/how-to/create',
+          label: 'Create Java service',
+        },
+        {
+          type: 'doc',
+          id: 'java/how-to/upgrade',
+          label: 'Upgrade Java service',
+        },
+        {
+          type: 'doc',
+          id: 'java/how-to/controls',
+          label: 'Stop, start & delete Java runtime service',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Configuration & Environment',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'java/how-to/env-variables',
+          label: 'Manage environment variables',
+        },
+        {
+          type: 'doc',
+          id: 'java/how-to/customize-runtime',
+          label: 'Customize Java runtime',
+        },
+        {
+          type: 'doc',
+          id: 'java/how-to/scaling',
+          label: 'Scale Java runtime service',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Build & Deployment',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'java/how-to/build-pipeline',
+          label: 'Configure build & deploy pipeline',
+        },
+        {
+          type: 'doc',
+          id: 'java/how-to/trigger-pipeline',
+          label: 'Trigger build pipeline',
+        },
+        {
+          type: 'doc',
+          id: 'java/how-to/build-process',
+          label: 'Build process',
+        },
+        {
+          type: 'doc',
+          id: 'java/how-to/deploy-process',
+          label: 'Deploy process',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Maintenance & Monitoring',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'java/how-to/logs',
+          label: 'Setup & access logs',
+        },
+        {
+          type: 'doc',
+          id: 'java/how-to/filebrowser',
+          label: 'Browse container files',
+        },
+      ],
+    },
+  ],
+  nginx: [
+    {
+      type: 'ref',
+      id: 'homepage',
+      label: 'Back to home',
+      customProps: {
+        sidebar_is_back_link: true,
+        sidebar_icon: 'back-arrow',
+      },
+    },
+    {
+      type: 'doc',
+      id: 'nginx/overview',
+      label: 'Nginx Static',
+      customProps: {
+        sidebar_is_title: true,
+        sidebar_icon: 'nginx',
+      },
+    },
+    {
+      type: 'category',
+      label: 'Management',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'nginx/how-to/create',
+          label: 'Create Nginx static service',
+        },
+        {
+          type: 'doc',
+          id: 'nginx/how-to/upgrade',
+          label: 'Upgrade Nginx service',
+        },
+        {
+          type: 'doc',
+          id: 'nginx/how-to/controls',
+          label: 'Stop, start & delete Nginx static service',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Configuration & Environment',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'nginx/how-to/env-variables',
+          label: 'Manage environment variables',
+        },
+        {
+          type: 'doc',
+          id: 'nginx/how-to/customize-runtime',
+          label: 'Customize Nginx static runtime',
+        },
+        {
+          type: 'doc',
+          id: 'nginx/how-to/customize-web-server',
+          label: 'Customize web server',
+        },
+        {
+          type: 'doc',
+          id: 'nginx/how-to/scaling',
+          label: 'Scale Nginx static service',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Build & Deployment',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'nginx/how-to/build-pipeline',
+          label: 'Configure build & deploy pipeline',
+        },
+        {
+          type: 'doc',
+          id: 'nginx/how-to/trigger-pipeline',
+          label: 'Trigger build pipeline',
+        },
+        {
+          type: 'doc',
+          id: 'nginx/how-to/deploy-process',
+          label: 'Deploy process',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Maintenance & Monitoring',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'nginx/how-to/logs',
+          label: 'Setup & access logs',
+        },
+        {
+          type: 'doc',
+          id: 'nginx/how-to/filebrowser',
+          label: 'Browse container files',
+        },
+      ],
+    },
+    {
+      type: 'doc',
+      id: 'nginx/faq',
+      label: 'FAQ',
+      customProps: {
+        sidebar_is_title: true,
+        sidebar_icon: 'chat-bubble-left-right',
+      },
+    },
+  ],
+  static: [
+    {
+      type: 'ref',
+      id: 'homepage',
+      label: 'Back to home',
+      customProps: {
+        sidebar_is_back_link: true,
+        sidebar_icon: 'back-arrow',
+      },
+    },
+    {
+      type: 'doc',
+      id: 'static/overview',
+      label: 'Static Service',
+      customProps: {
+        sidebar_is_title: true,
+        sidebar_icon: 'computer-desktop',
+      },
+    },
+  ],
+  ubuntu: [
+    {
+      type: 'ref',
+      id: 'homepage',
+      label: 'Back to home',
+      customProps: {
+        sidebar_is_back_link: true,
+        sidebar_icon: 'back-arrow',
+      },
+    },
+    {
+      type: 'doc',
+      id: 'ubuntu/overview',
+      label: 'Ubuntu',
+      customProps: {
+        sidebar_is_title: true,
+        sidebar_icon: 'ubuntu',
+      },
+    },
+    {
+      type: 'category',
+      label: 'Management',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'ubuntu/how-to/create',
+          label: 'Create Ubuntu service',
+        },
+        {
+          type: 'doc',
+          id: 'ubuntu/how-to/upgrade',
+          label: 'Upgrade Ubuntu service',
+        },
+        {
+          type: 'doc',
+          id: 'ubuntu/how-to/controls',
+          label: 'Stop, start & delete Ubuntu runtime service',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Configuration & Environment',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'ubuntu/how-to/env-variables',
+          label: 'Manage environment variables',
+        },
+        {
+          type: 'doc',
+          id: 'ubuntu/how-to/customize-runtime',
+          label: 'Customize Ubuntu runtime',
+        },
+        {
+          type: 'doc',
+          id: 'ubuntu/how-to/scaling',
+          label: 'Scale Ubuntu runtime service',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Build & Deployment',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'ubuntu/how-to/build-pipeline',
+          label: 'Configure build & deploy pipeline',
+        },
+        {
+          type: 'doc',
+          id: 'ubuntu/how-to/trigger-pipeline',
+          label: 'Trigger build pipeline',
+        },
+        {
+          type: 'doc',
+          id: 'ubuntu/how-to/build-process',
+          label: 'Build process',
+        },
+        {
+          type: 'doc',
+          id: 'ubuntu/how-to/deploy-process',
+          label: 'Deploy process',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Maintenance & Monitoring',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'ubuntu/how-to/logs',
+          label: 'Setup & access logs',
+        },
+        {
+          type: 'doc',
+          id: 'ubuntu/how-to/filebrowser',
+          label: 'Browse container files',
+        },
+      ],
+    },
+  ],
+  alpine: [
+    {
+      type: 'ref',
+      id: 'homepage',
+      label: 'Back to home',
+      customProps: {
+        sidebar_is_back_link: true,
+        sidebar_icon: 'back-arrow',
+      },
+    },
+    {
+      type: 'doc',
+      id: 'alpine/overview',
+      label: 'Alpine',
+      customProps: {
+        sidebar_is_title: true,
+        sidebar_icon: 'alpine',
+      },
+    },
+    {
+      type: 'category',
+      label: 'Management',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'alpine/how-to/create',
+          label: 'Create Alpine service',
+        },
+        {
+          type: 'doc',
+          id: 'alpine/how-to/upgrade',
+          label: 'Upgrade Alpine service',
+        },
+        {
+          type: 'doc',
+          id: 'alpine/how-to/controls',
+          label: 'Stop, start & delete Alpine runtime service',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Configuration & Environment',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'alpine/how-to/env-variables',
+          label: 'Manage environment variables',
+        },
+        {
+          type: 'doc',
+          id: 'alpine/how-to/customize-runtime',
+          label: 'Customize Alpine runtime',
+        },
+        {
+          type: 'doc',
+          id: 'alpine/how-to/scaling',
+          label: 'Scale Alpine runtime service',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Build & Deployment',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'alpine/how-to/build-pipeline',
+          label: 'Configure build & deploy pipeline',
+        },
+        {
+          type: 'doc',
+          id: 'alpine/how-to/trigger-pipeline',
+          label: 'Trigger build pipeline',
+        },
+        {
+          type: 'doc',
+          id: 'alpine/how-to/build-process',
+          label: 'Build process',
+        },
+        {
+          type: 'doc',
+          id: 'alpine/how-to/deploy-process',
+          label: 'Deploy process',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Maintenance & Monitoring',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'alpine/how-to/logs',
+          label: 'Setup & access logs',
+        },
+        {
+          type: 'doc',
+          id: 'alpine/how-to/filebrowser',
+          label: 'Browse container files',
+        },
+      ],
+    },
+  ],
+  docker: [
+    {
+      type: 'ref',
+      id: 'homepage',
+      label: 'Back to home',
+      customProps: {
+        sidebar_is_back_link: true,
+        sidebar_icon: 'back-arrow',
+      },
+    },
+    {
+      type: 'doc',
+      id: 'docker/overview',
+      label: 'Docker Service',
+      customProps: {
+        sidebar_is_title: true,
+        sidebar_icon: 'docker',
+      },
+    },
+  ],
+  swarm: [
+    {
+      type: 'ref',
+      id: 'homepage',
+      label: 'Back to home',
+      customProps: {
+        sidebar_is_back_link: true,
+        sidebar_icon: 'back-arrow',
+      },
+    },
+    {
+      type: 'doc',
+      id: 'swarm/overview',
+      label: 'Swarm Service',
+      customProps: {
+        sidebar_is_title: true,
+        sidebar_icon: 'servers-connected',
+      },
+    },
+    {
+      type: 'category',
+      label: 'How-to',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'swarm/how-to/create',
+          label: 'Create & import',
+        },
+        {
+          type: 'doc',
+          id: 'swarm/how-to/connect',
+          label: 'Connect & authenticate',
+        },
+        {
+          type: 'doc',
+          id: 'swarm/how-to/use',
+          label: 'Work with the pool',
+        },
+        {
+          type: 'doc',
+          id: 'swarm/how-to/deploy',
+          label: 'Custom image & rollout',
+        },
+      ],
+    },
+  ],
+  mate: [
+    {
+      type: 'ref',
+      id: 'homepage',
+      label: 'Back to home',
+      customProps: {
+        sidebar_is_back_link: true,
+        sidebar_icon: 'back-arrow',
+      },
+    },
+    {
+      type: 'doc',
+      id: 'mate/overview',
+      label: 'Zerops Mate',
+      customProps: {
+        sidebar_is_title: true,
+        sidebar_icon: 'mate',
+      },
+    },
+    {
+      type: 'category',
       label: 'Get started',
       collapsible: false,
       customProps: { sidebar_is_group_headline: true },
