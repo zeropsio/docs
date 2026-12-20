@@ -411,7 +411,7 @@ function workspace(surface, prints, compact) {
     const header =
       t < 18.39
         ? 'Start a conversation'
-        : t < 37.95
+        : t < 41.62
           ? 'Night Walk page'
           : t < 85.25
             ? 'Add reservations'
@@ -468,25 +468,10 @@ function workspace(surface, prints, compact) {
     );
     icon('chev', right - 32, 34, 14, sr);
   }
-  function composer(
-    x,
-    y,
-    w,
-    lines = [],
-    from = 0,
-    to = 0,
-    on = false,
-    busy = false
-  ) {
-    const h = on ? 154 : 129;
+  function composer(x, y, w, lines = [], from = 0, to = 0, busy = false) {
+    const h = 129;
     drop(x, y, w, h, 14);
-    if (on) {
-      ui(x + 15, y + 12, 223, 31, soft, 8, hair);
-      icon('back', x + 31, y + 27, 15, sr);
-      txt('On #1  Night Walk page', x + 47, y + 27, 14.5, ink, 567);
-      icon('close', x + 222, y + 27, 13, sr);
-    }
-    const yy = y + (on ? 65 : 32);
+    const yy = y + 32;
     if (!lines.length || t < from) {
       fit(
         'Describe what you want to build or change…',
@@ -827,7 +812,7 @@ function workspace(surface, prints, compact) {
         ? 'Night Walk reservations'
         : 'Night Walk page';
     const empty = n >= 2;
-    drop(x, y, w, empty ? 158 : 195);
+    drop(x, y, w, empty || busy ? 158 : 195);
     A(x, y, 1, () => {
       ui(16, 16, 40, 28, soft, 5, hair);
       mid('#' + id, 36, 30, 16, sub, 638);
@@ -868,7 +853,6 @@ function workspace(surface, prints, compact) {
           sr,
           540
         );
-        txt('Ask Fen to change it', 18, 166, 16, fg, 560);
         return;
       }
       if (!empty) {
@@ -903,7 +887,6 @@ function workspace(surface, prints, compact) {
           seg(108, 150, 108, 177, '#ffffff50', 1);
           icon('chev', 125, 164, 16, white);
         }
-        txt('Ask Fen to change it', n ? 130 : 157, 164, 16, ink, 579);
       } else {
         const label = 'Put it live';
         const l = 111;
@@ -1011,7 +994,7 @@ function workspace(surface, prints, compact) {
         () => {
           bubble(w - 504, 107, 504, request);
           working(0, 214, w, false);
-          composer(0, 557, w, [], 0, 0, false, true);
+          composer(0, 557, w, [], 0, 0, true);
         },
         opening
       );
@@ -1027,12 +1010,11 @@ function workspace(surface, prints, compact) {
     const updated = t > 47.55;
     const n = t < 54.12 ? 0 : t < 69.65 ? 1 : 2;
     const busy = n === 1 && t < 59.73;
-    const open = e(37.96, 38.44) - e(41.47, 41.97);
     if (inWork) {
       bubble(x + w - 419, 92, 419, edit);
       working(x, 198, w, true);
 
-      composer(x, 557, w, [], 0, 0, false, true);
+      composer(x, 557, w, [], 0, 0, true);
       return;
     }
     const msgs = updated
@@ -1057,7 +1039,7 @@ function workspace(surface, prints, compact) {
         ? 'worked for 1m 28s · 3 commands'
         : 'worked for 52s · 1 page checked'
     );
-    const topCard = still ? 426 : 330 - 13 * open;
+    const topCard = still ? 426 : 330;
     workCard(x, topCard, w, n, false, updated, busy);
     if (still) {
       ui(x, 643, w, 57, white, 12);
@@ -1072,8 +1054,8 @@ function workspace(surface, prints, compact) {
       icon('paperclip', x + w - 34, 672, 18, sr);
       return;
     }
-    const compY = 557 - 25 * open;
-    composer(x, compY, w, isEditing ? edit : [], 38.52, 40.86, isEditing);
+    const compY = 557;
+    composer(x, compY, w, isEditing ? edit : [], 37.95, 40.7);
     if (t >= 65.35 && t < 65.88) {
       hand(465, 34, 65.75, 61, 97, 0.19);
     }
@@ -1081,10 +1063,7 @@ function workspace(surface, prints, compact) {
     if (t < 37) {
       hand(x + 97, topCard + 117, 32.89, 96, -88, 0.48);
     }
-    if (t < 39) {
-      hand(x + 251, topCard + 164, 37.93, 102, 51, 0.46);
-    }
-    hand(x + w - 29, compY + (isEditing ? 123 : 98), 41.46, -146, -73, 0.23);
+    hand(x + w - 29, compY + 98, 41.46, -146, -73, 0.23);
     hand(x + 58, topCard + 163, 54.08, 141, 55, 0.35);
     hand(x + 60, topCard + 163, 69.59, 121, 33, 0.17);
     hand(x + 63, topCard + 120, 76.52, 146, 52, 0.24);
@@ -2186,7 +2165,7 @@ function workspace(surface, prints, compact) {
       },
       begin
     );
-    composer(355, 557, 711, [], 0, 0, false, true);
+    composer(355, 557, 711, [], 0, 0, true);
   }
   function testShop(right) {
     const w = Math.min(711, right - 266);

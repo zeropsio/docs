@@ -7,10 +7,7 @@ import delivery from './delivery.module.css';
 import cues from './cues.module.css';
 import styles from './firstAction.module.css';
 
-const request =
-  'Add a booking form for 12 walkers. One spot per email. Keep East gate.';
-
-type Step = 'draft' | 'compose' | 'reopen' | 'updated';
+type Step = 'draft' | 'reopen' | 'updated';
 
 function Reply({
   changed,
@@ -94,35 +91,42 @@ export default function Orientation() {
       </div>
       <div className={styles.screen}>
         <div className={styles.chat}>
-          {step !== 'compose' && (
-            <div className={styles.request} data-updated={step === 'updated'}>
-              {changed
-                ? request
-                : 'Build Night Walk. Reveal East gate when I press a button.'}
-            </div>
-          )}
+          <div className={styles.request} data-updated={step === 'updated'}>
+            {changed ? draft.followup : draft.message}
+          </div>
           <Reply
             changed={changed}
             expanded={expanded}
             toggle={() => setExpanded(!expanded)}
           />
-          {step === 'compose' ? (
+          <div className={styles.change}>
+            <strong>
+              #{draft.number} {draft.title}
+            </strong>
+            <span className={styles.status}>
+              <StopGlyph stop={0} size={14} /> In progress
+            </span>
+            {changed && (
+              <button
+                ref={step === 'reopen' ? next : undefined}
+                className={styles.web}
+                type="button"
+                onClick={() => move('updated')}
+              >
+                <span className={styles.liveDot} />
+                <span>
+                  <b>{PROJECT.service}</b> · Booking form
+                </span>
+                <Icon name="arrow" size={16} />
+              </button>
+            )}
+          </div>
+          {step === 'draft' && (
             <div className={styles.composer}>
-              <span className={styles.target}>
-                On&nbsp;#{draft.number} <strong>{draft.title}</strong>
-                <button
-                  type="button"
-                  aria-label="Cancel sample request"
-                  onClick={() => move('draft')}
-                >
-                  <Icon name="close" />
-                </button>
-              </span>
-              {request}
+              {draft.followup}
               <span className={styles.sendRow}>
-                Sample request
+                Sample message
                 <button
-                  ref={next}
                   className={styles.send}
                   type="button"
                   onClick={() => move('reopen')}
@@ -130,39 +134,6 @@ export default function Orientation() {
                   Send <Icon name="send" size={16} />
                 </button>
               </span>
-            </div>
-          ) : (
-            <div className={styles.change}>
-              <strong>
-                #{draft.number} {draft.title}
-              </strong>
-              <span className={styles.status}>
-                <StopGlyph stop={0} size={14} /> In progress
-              </span>
-              {step === 'draft' && (
-                <button
-                  ref={next}
-                  className={styles.ask}
-                  type="button"
-                  onClick={() => move('compose')}
-                >
-                  Ask {MATES.fen.name} to change it
-                </button>
-              )}
-              {changed && (
-                <button
-                  ref={step === 'reopen' ? next : undefined}
-                  className={styles.web}
-                  type="button"
-                  onClick={() => move('updated')}
-                >
-                  <span className={styles.liveDot} />
-                  <span>
-                    <b>{PROJECT.service}</b> · Booking form
-                  </span>
-                  <Icon name="arrow" size={16} />
-                </button>
-              )}
             </div>
           )}
         </div>

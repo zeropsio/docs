@@ -658,7 +658,8 @@ test('Mate animation keeps its timeline and exports the user actions and consequ
 test('Mate’s first edit stays on Draft #1 and can be verified in the service', () => {
     const out = C.convertMateKitToMarkdown('<Orientation />');
     assert.match(out, /Draft #1.*Night Walk page/);
-    assert.match(out, /Ask Fen to change it.*On #1.*booking form.*12 walkers/);
+    assert.match(out, /same chat.*Draft #1.*booking form.*12 walkers/);
+    assert.doesNotMatch(out, /Ask Fen to change it|On #1/);
     assert.match(out, /PostgreSQL.*web.*same Draft/);
     assert.match(out, /Reserve a spot.*11 of 12 spots left.*East gate/);
     const browser = C.convertMateKitToMarkdown('<SideBrowser />');
