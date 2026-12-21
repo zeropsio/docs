@@ -146,8 +146,27 @@ With `leaseTtlSeconds` the reservation expires when you do not use it for that l
 When a reservation expires, the container goes back to the pool as it is, without a reset. The next consumer finds the files of the previous one and the background processes it left running, unless it acquires with [`clean`](#clean-and-dirty-containers).
 
 :::tip
-Set `leaseTtlSeconds` unless the consumer lives as long as the container. A consumer that crashes, or never receives the acquire response, would otherwise keep its container reserved until somebody takes it back with the admin token.
+Set `leaseTtlSeconds` unless the consumer lives as long as the container. A consumer that crashes would otherwise keep its container reserved until somebody takes it back with the admin token.
 :::
+
+### Retry safely
+
+If the response to an acquire gets lost, so does the lease. To be able to repeat the request, send an idempotency key with it:
+
+```bash
+curl -s -X POST http://orch.sandbox.zerops/container/acquire \
+  -H "X-Swarm-Idempotency-Key: 7d0c2f4be19a4c0e8f35" \
+  -H "Content-Type: application/json" \
+  -d '{"start": true, "leaseTtlSeconds": 600}'
+```
+
+Repeating the request with the same key returns the same container and lease, with `"replayed": true`, and extends the reservation. If the first request is still running, the second one waits for it. The container is returned as it is now, and the rest of the request is ignored.
+
+- The key has to have 16 to 255 characters. Use a random string and keep it secret, since anyone who repeats it gets the lease.
+- The key is forgotten together with the lease: when the container is released, removed or taken over, or when the reservation expires. After that the same key reserves another container.
+- While the container is being removed, the request is refused with `container-deleting`, which is retryable in this case.
+- The key works for acquire and [fork](#fork-a-container), which share the keys. Use a new key for every container you want. Other calls ignore it.
+- If the orchestrator restarted during the first request, its `start` or `clean` may not have finished. Check `status` and `dirty` of the returned container.
 
 ### Release
 
@@ -200,7 +219,7 @@ Both calls answer with newline-delimited JSON, one object per line:
 - `stdout` and `stderr` carry the output. `data` is base64-encoded, so binary output gets through.
 - `note` is a message from the orchestrator, for example which container a run picked.
 - `exit` is the last line of a command and carries its `exitCode`.
-- `error` means the connection to the container failed. It can arrive after some output, so the command may have run partly.
+- `error` means the connection to the container ended before the command did. It can arrive after some output, so the command may have run partly.
 
 When something other than the command itself ended it, the last line has a `reason`:
 
@@ -227,6 +246,10 @@ When something other than the command itself ended it, the last line has a `reas
     <tr>
       <td className="w-fit"><code>command-killed</code></td>
       <td className="w-fit">A signal killed the command. What it did until then stays done.</td>
+    </tr>
+    <tr>
+      <td className="w-fit"><code>orchestrator-restarting</code></td>
+      <td className="w-fit">The orchestrator had to <a href="#orchestrator-restarts">restart</a> and the command did not end in time, so it was killed. What it did until then stays done.</td>
     </tr>
   </tbody>
 </table>
@@ -279,6 +302,8 @@ curl -s -X POST "http://orch.sandbox.zerops/container/<id>/fork?lease=<lease>"
 A fork is a new pool container with a copy of the source's disk, reserved for you like an acquired one. Use it to try several continuations of the same work, or to look into a copy of a container without disturbing the original.
 
 The fork keeps the source's primary snapshot and gets a `fork` snapshot of the state it was copied at. Other snapshots of the source are not copied. By default the copy is taken while the source runs, which gives you a disk as consistent as after a power cut. That is fine for most sandboxes. With `{"consistent": true}` the source is stopped for the copy and started again. Copying takes a while, a VM in particular.
+
+Fork takes an [idempotency key](#retry-safely) too. Repeating the request returns the same fork, as long as its source is still in the pool.
 
 ## Take a container from somebody else
 
@@ -362,6 +387,11 @@ The message is for people. In code, read `meta[].metadata.reason` and `retryable
       <td className="w-fit">Every container is taken and another one could not be created.</td>
     </tr>
     <tr>
+      <td className="w-fit"><code>orchestrator-restarting</code></td>
+      <td className="w-fit">yes</td>
+      <td className="w-fit">The orchestrator is finishing its work before a <a href="#orchestrator-restarts">restart</a>.</td>
+    </tr>
+    <tr>
       <td className="w-fit"><code>container-unreachable</code>, <code>container-not-ready</code></td>
       <td className="w-fit">yes</td>
       <td className="w-fit">The container does not answer on the private network, or has no address yet.</td>
@@ -417,9 +447,21 @@ Before acquire or run hands out a running container, the orchestrator checks tha
 
 An unreachable container still counts against the pool maximum. If every free container is unreachable, acquire and run fail with `container-unreachable` and do not create more containers around the dead ones. Restart or remove containers that do not recover.
 
+## Orchestrator restarts
+
+Zerops restarts the orchestrator to update it. Your containers keep running, and the orchestrator finishes the work in progress first, for up to 10 minutes:
+
+- `GET` requests and `renew` still work. Everything else is refused with `orchestrator-restarting`, which is retryable.
+- Creates, acquires, forks, removals and other operations that are already running get to finish.
+- Running commands get 1 minute, or more if another operation is still running. Then they are killed, and their stream ends with the reason `orchestrator-restarting`.
+
+It restarts as soon as the work is done. The API is unavailable for a few seconds at that point, so retry a refused connection too. Reservations survive the restart, and with an [idempotency key](#retry-safely) you can safely repeat an acquire whose response you did not get.
+
+A restart, reload or stop of the whole Swarm service waits for at most 90 seconds.
+
 ## Good to know
 
 - The orchestrator runs up to 10 container operations (create, remove, start, stop, snapshot, restore, fork) at the same time, and operations on a single existing container one at a time. Further requests wait in a queue.
-- Reservations are stored on the orchestrator's disk and survive its restart. A command that was running during the restart is lost, and the container goes back to its holder, or to the pool if nobody held it.
+- Reservations are stored on the orchestrator's disk and survive its [restart](#orchestrator-restarts). When a restart kills a command, the container goes back to its holder, or to the pool if nobody held it.
 - A restart of the whole Swarm service keeps the containers, their files and their reservations. The processes in them end.
 - Batch delete and rollout continue when the client disconnects.
