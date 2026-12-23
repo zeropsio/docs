@@ -653,7 +653,7 @@ test('Mate animation keeps its timeline and exports the user actions and consequ
     assert.ok(TOUR.every((scene, i) => scene.duration > 0 && (!i || scene.cue > TOUR[i - 1].cue)));
     assert.match(out, /test order[\s\S]*Accept and merge[\s\S]*Dana takes the task[\s\S]*choose Merge/);
     assert.ok(steps.every((step, i) => step.startsWith((i + 1) + '. ')));
-    assert.match(out, /private Git[\s\S]*Draft[\s\S]*PostgreSQL[\s\S]*pull request[\s\S]*test spot[\s\S]*Merge[\s\S]*Put it live[\s\S]*12 spots[\s\S]*visitor books[\s\S]*six photos[\s\S]*cart[\s\S]*Task Board[\s\S]*Dana takes the task with Rook[\s\S]*What goes out[\s\S]*West gate[\s\S]*original booking/);
+    assert.match(out, /private Git[\s\S]*Draft[\s\S]*PostgreSQL[\s\S]*pull request[\s\S]*test spot[\s\S]*Merge[\s\S]*Put live[\s\S]*12 spots[\s\S]*visitor books[\s\S]*six photos[\s\S]*cart[\s\S]*Task Board[\s\S]*Dana takes the task with Rook[\s\S]*What goes out[\s\S]*West gate[\s\S]*original booking/);
 });
 
 test('Mate walkthrough links still reach their guide sections', () => {

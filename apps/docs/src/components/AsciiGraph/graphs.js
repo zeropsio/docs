@@ -7,7 +7,7 @@ module.exports = {
     text: `Development
   Draft #1 ─────┐
   Draft #2 ─────┼─► dev db
-  Main preview ─┘
+  Merged app ───┘
 
 Production
   Live service ───► live db`,
