@@ -2563,6 +2563,7 @@ module.exports = {
       customProps: { sidebar_is_group_headline: true },
       items: [
         { type: 'doc', id: 'mate/working-with-your-mate', label: 'Working with your Mate' },
+        { type: 'doc', id: 'mate/your-computer', label: 'Your own computer' },
         { type: 'doc', id: 'mate/git', label: 'Git and GitHub' },
         { type: 'doc', id: 'mate/which-address', label: 'Previews, URLs and Stages' },
         { type: 'doc', id: 'mate/review-changes', label: 'Review and merge' },
