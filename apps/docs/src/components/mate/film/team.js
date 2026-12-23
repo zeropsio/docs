@@ -42,7 +42,8 @@ export function createTeam({
     'Photo print shop',
     'West gate map',
   ];
-  const stages = ['Backlog', 'In progress', 'In review', 'Merged', 'Live'];
+  const stages = ['Backlog', 'Draft', 'Pull request', 'main', 'Production'];
+  const lanes = ['Backlog', 'Drafts', 'Pull requests', 'main', 'Production'];
   const colors = [sub, blue, review, green, sea];
   function marker(stage, x, y) {
     const col = colors[stage];
@@ -60,7 +61,7 @@ export function createTeam({
     mid(initial, x, y, r, ink, 631);
   }
   function overview(t) {
-    txt('Overview', 250, 45, 26, ink, 665);
+    txt('Projects & Mates', 250, 45, 26, ink, 665);
     ui(1020, 24, 155, 40);
     icon('plus', 1042, 44, 19, sub);
     txt('New project', 1060, 44, 16, ink, 589);
@@ -106,7 +107,7 @@ export function createTeam({
           );
           seg(20, 105, 276, 105, rule, 1);
           if (i) {
-            txt('In progress  ·  1', 20, 132, 16, sub, 586);
+            txt('Drafts  ·  1', 20, 132, 16, sub, 586);
             fen(37, 177, 32, shape, tint);
             txt(work, 66, 169, 17, ink, 610);
             marker(1, 73, 197);
@@ -337,7 +338,7 @@ export function createTeam({
             dot(x + 230, 301, 5, green);
             seg(x + 16, 355, x + 242, 355, rule, 1);
             icon('monitor', x + 32, 385, 18, sub);
-            txt('Main preview', x + 51, 385, 16, ink, 548);
+            txt('Open app', x + 51, 385, 16, ink, 548);
             icon('key', x + 210, 385, 19, sub);
           }
         );
@@ -423,11 +424,11 @@ export function createTeam({
     });
   }
   function board(t) {
-    rect(849, 91, 130, 37, 9, '#ebeff3');
-    mid('Task sources', 914, 109, 15.2, sub, 571);
-    ui(990, 91, 132, 37);
-    icon('plus', 1010, 109, 16, sub);
-    txt('New task', 1028, 109, 16, ink, 581);
+    rect(819, 91, 130, 37, 9, '#ebeff3');
+    mid('Task sources', 884, 109, 15.2, sub, 571);
+    ui(960, 91, 218, 37);
+    icon('plus', 980, 109, 16, sub);
+    txt('Add task to backlog', 998, 109, 16, ink, 581);
     const state3 =
       t < 127.35 ? -1 : t < 129.33 ? 0 : t < 131.68 ? 1 : t < 142.29 ? 2 : 3;
     const state2 = t < 134.3 ? 2 : 3;
@@ -442,7 +443,7 @@ export function createTeam({
     const y3 = 227;
     function group(stage, y, n) {
       marker(stage, 319, y);
-      txt(stages[stage], 358, y, 17, sub, 580);
+      txt(lanes[stage], 358, y, 17, sub, 580);
       txt(String(n), 476, y, 16, sub, 482);
     }
     function row(id, y) {
@@ -577,7 +578,7 @@ export function createTeam({
         txt('Dana', 59, 81, 17, sub);
         rook(144, 81, 27);
         txt('Rook', 168, 81, 17, sub);
-        [30, 177, 308, 423].forEach((x, i) => {
+        [30, 110, 238, 320].forEach((x, i) => {
           const current = merged ? 2 : 1;
           if (i < current) {
             dot(x, 126, 7, sub);

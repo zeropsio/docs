@@ -2,7 +2,7 @@
 
 // First release dialog (PlaceConfirms.tsx) and plan choices (putLiveShapes).
 const PUT_LIVE = {
-    title: 'Put it live',
+    title: 'Put live',
     ask: 'Who is it for?',
     choices: [
         {
@@ -71,7 +71,7 @@ const TOUR = [
         caption: 'Merge brings the page and the booking form onto main. Your team can build on them. You can also connect the repository to keep main in sync with GitHub’s default branch. You choose when to release on Zerops.',
     },
     {
-        id: 'publish', duration: 10, cue: 76.54, title: 'Put it live',
+        id: 'publish', duration: 10, cue: 76.54, title: 'Put live',
         caption: 'Choose Trying it out for this example and confirm. Lightweight Core is free. Zerops still charges for running services. Production gets its own web service and database. Test bookings stay in development.',
     },
     {
@@ -90,13 +90,13 @@ const TOUR = [
     },
     {
         id: 'projects', duration: 7, cue: 116.75, title: 'Find the team’s project',
-        caption: 'Open the shared project in Overview. You work with Fen and Dana works with Rook. Each Mate has its own development project. Both contribute to the same app through private Git.',
+        caption: 'Open the shared project from the sidebar. You work with Fen and Dana works with Rook. Each Mate has its own development project. Both contribute to the same app through private Git.',
     },
     {
         id: 'task', duration: 7, cue: 121.92, title: 'Post a task for the team',
         request: 'Move the meeting point to West gate. Show the route on a map.',
         guide: { label: 'Choose who takes a task', to: '/mate/automated-mates#assign' },
-        caption: 'In Task Board, select New task. Choose Put on board. Here the task waits in Backlog for a teammate. An automated Mate could pick it up instead.',
+        caption: 'In Task Board, select Add task to backlog. Choose Put on board. Here the task waits in Backlog for a teammate. An automated Mate could pick it up instead.',
     },
     {
         id: 'board', duration: 7, cue: 128.2, title: 'Work on two changes in parallel',
@@ -108,8 +108,8 @@ const TOUR = [
     },
     {
         id: 'together', duration: 5, cue: 142.87, title: 'See what’s ready to release',
-        guide: { label: 'Open Main preview', to: '/mate/which-address#main-preview' },
-        caption: 'Both changes have joined main. Check them together in an up-to-date Main preview. Visitors still see the booking page without the map or the shop.',
+        guide: { label: 'Open the merged app', to: '/mate/which-address#main-preview' },
+        caption: 'Both changes have joined main. Check them together in an up-to-date merged app. Visitors still see the booking page without the map or the shop.',
     },
     {
         id: 'release', duration: 8, cue: 145.5, title: 'Release both changes together',
@@ -119,7 +119,7 @@ const TOUR = [
     {
         id: 'domain', duration: 12, cue: 153.85, title: 'Use your own domain',
         guide: { label: 'Connect a domain', to: '/mate/running-your-app#domain' },
-        caption: 'The site is already live. In Overview, open the project menu and choose Put it on your domain. Enter a domain you own. Copy the records Mate shows you to your DNS provider, then choose Check now. Once Mate confirms DNS and HTTPS, open the new address. This example uses go.matewalk.com.',
+        caption: 'The site is already live. In Projects & Mates, open the project menu and choose Put it on your domain. Enter a domain you own. Copy the records Mate shows you to your DNS provider, then choose Check now. Once Mate confirms DNS and HTTPS, open the new address. This example uses go.matewalk.com.',
     },
     {
         id: 'verify', duration: 9, cue: 165.85, title: 'Verify the update',
@@ -133,7 +133,7 @@ const TOUR = [
     {
         id: 'demo', duration: 7, cue: 183, title: 'Keep a demo ready',
         guide: { label: 'Set up a Stage', to: '/mate/which-address#need-stage' },
-        caption: 'For a stable demo address, choose Add a Stage… on the project page. Name it Demo and open Options. Build from main, choose Only manually and use sample data. The Stage runs in a separate Zerops project and incurs its own charges.',
+        caption: 'For a stable demo address, choose Add a Stage… on the project page. Name it Demo and open More options. Build from main, choose Only manually and use sample data. The Stage runs in a separate Zerops project and incurs its own charges.',
     },
     {
         id: 'recap', duration: 5, cue: 190, title: 'Keep building after release',

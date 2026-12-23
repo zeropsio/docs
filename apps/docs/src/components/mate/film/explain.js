@@ -213,7 +213,7 @@ export function explain({
           status(10, header, main ? green : review, main);
         }
         txt(
-          main ? 'Main preview' : loading ? 'Building Preview' : 'Preview #1',
+          main ? 'Merged app' : loading ? 'Building Preview' : 'Preview #1',
           33,
           header,
           23,
@@ -283,7 +283,7 @@ export function explain({
           } else {
             icon('web', 11, -41, 24, sea);
           }
-          txt(updated ? 'Main preview' : 'Production', 35, -41, 24, ink, 637);
+          txt(updated ? 'Merged app' : 'Production', 35, -41, 24, ink, 637);
           txt(
             updated ? 'Ready to release' : 'v0.1.0',
             w,

@@ -5,7 +5,7 @@ description: Connect Slack, Discord, GitHub or a signed webhook to a project and
 
 A task source turns a Slack or Discord message, GitHub issue or signed webhook into a task on one project’s **Task Board**. To repeat a fixed brief, [create a schedule](/mate/automated-mates#schedule).
 
-An Owner or Admin adds sources under **Task Board → Task sources**. Use **Add…** after the first source. Everyone in the organization can read the brief and result. Mate can also post questions and results in the original thread or issue.
+An Owner or Admin adds sources under **Task Board → Task sources**. Use **Add…** after the first source. Everyone who can open the project can read the brief and result. Mate can also post questions and results in the original thread or issue.
 
 ## Slack {#slack}
 
@@ -45,15 +45,16 @@ By default, the person applying the label or replying in issue comments needs wr
    }
    ```
 
-3. Compute HMAC-SHA256 over the exact JSON bytes using the secret as shown. POST those bytes to the URL with `X-Mate-Signature` set to `sha256=` followed by the lowercase hexadecimal digest.
+3. Take the current time in Unix seconds. Compute HMAC-SHA256 with the secret as shown over that number, a dot and the exact JSON bytes, `<timestamp>.<body>`.
+4. POST the same bytes to the URL. Set `X-Mate-Timestamp` to the number and `X-Mate-Signature` to `sha256=` followed by the lowercase hexadecimal digest.
 
-Set the optional `X-Mate-Delivery` header to a unique event ID and reuse it for retries. A new delivery with the same `dedupeKey` can add details to an active task. Without a key, Mate matches identical payloads.
+Mate accepts a timestamp within five minutes of its own clock, so sign again before a late retry. A new call with the same `dedupeKey` can add details to an active task. Without a key, Mate matches identical payloads.
 
 | Status in an HTTP `202` response | What happened |
 | --- | --- |
 | `queued` | A new task entered the queue. |
 | `approval` | A new task awaits approval. |
-| `duplicate` | Mate already received this delivery. |
+| `duplicate` | Mate already received this exact signed call. |
 | `told` | Mate matched an existing task. An empty body or a copy of the original brief adds no message. |
 
 ## Approve incoming work {#approval}
@@ -64,4 +65,4 @@ If a request is held for approval, an Owner or Admin can open it in **Backlog**.
 
 Look for the issue or webhook title on the **Task Board**. For Slack or Discord, look for the first line of the request. Check the source on the task. Even a task in **Backlog** confirms delivery. To run it unattended, [set up an automated Mate](/mate/automated-mates#setup).
 
-If nothing arrived, check the selected channel or issue label. The Discord bot needs permission to create public threads and send messages in them. A webhook response of `401` means the signature check failed.
+If nothing arrived, check the selected channel or issue label. The Discord bot needs permission to create public threads and send messages in them. A webhook response of `401` means the signature is wrong or the timestamp is too old.

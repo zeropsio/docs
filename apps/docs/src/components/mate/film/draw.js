@@ -953,8 +953,8 @@ function workspace(surface, prints, compact) {
       txt(title, 65, 30, 19.5, ink, 635);
       icon('expand', w - 66, 30, 16, sub);
       txt('•••', w - 43, 29, 15, sr);
-      const pos = [23, 143, 249, 341];
-      ['In progress', 'In review', 'Merged', 'Live'].forEach((label, i) => {
+      const pos = [23, 92, 211, 279];
+      ['Draft', 'Pull request', 'main', 'Production'].forEach((label, i) => {
         const k = i === n;
         const xx = pos[i];
         const color = k
@@ -1026,7 +1026,7 @@ function workspace(surface, prints, compact) {
         }
         paintPointer(openWeb);
       } else {
-        const label = 'Put it live';
+        const label = 'Put live';
         const l = 111;
         ui(17, 101, l, 38, light, 9, hair);
         mid(label, 17 + l / 2, 120, 16.5, fg, 618);
@@ -1036,7 +1036,7 @@ function workspace(surface, prints, compact) {
           check(149, 120, 10);
         }
         txt(
-          t < 73.6 ? 'Updating main preview…' : 'Main preview is up to date',
+          t < 73.6 ? 'Updating the merged app…' : 'The merged app is up to date',
           l + 57,
           120,
           15.4,
@@ -1831,7 +1831,7 @@ function workspace(surface, prints, compact) {
         const push = pulse(confirm - 0.14, confirm + 0.19, 0.14);
         A(421, 498, 1 - 0.045 * push, () => {
           rect(-67, -22, 134, 44, 10, chosen < 0.4 ? '#dfe1e4' : ink);
-          mid('Put it live', 0, 0, 18, chosen < 0.4 ? quiet : white, 590);
+          mid('Put live', 0, 0, 18, chosen < 0.4 ? quiet : white, 590);
         });
       });
       hand(159, 199, pick, 110, -69, 0.24);
@@ -1947,7 +1947,7 @@ function workspace(surface, prints, compact) {
         updateRelease();
       } else {
         txt(
-          live > 0.5 ? 'v0.1.0 is live' : 'Putting it live',
+          live > 0.5 ? 'v0.1.0 is live' : 'Putting live',
           26,
           72,
           24,
