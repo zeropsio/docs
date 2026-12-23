@@ -1947,7 +1947,7 @@ function workspace(surface, prints, compact) {
         updateRelease();
       } else {
         txt(
-          live > 0.5 ? 'v0.1.0 is live' : 'Putting live',
+          live > 0.5 ? 'v0.1.0 is live' : 'Putting it live',
           26,
           72,
           24,
