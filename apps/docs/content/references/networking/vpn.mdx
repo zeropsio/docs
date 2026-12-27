@@ -35,7 +35,8 @@ zcli vpn up [project-id] [flags]
 **Flags:**
 - `--auto-disconnect` - Automatically disconnect from VPN if already connected
 - `--help` - Display help for the vpn up command
-- `--mtu int` - Set custom MTU value for Wireguard interface (default: 1420)
+- `--mtu int` - Set custom MTU value for Wireguard interface (default: 1420, or 1280 with `--multi`)
+- `--multi` - Connect the project beside the connected ones ([several projects at once](#connect-several-projects-at-once))
 - `-P, --project-id string` - Required when you have access to multiple projects
 
 To connect to a specific project without using the interactive mode, use the project ID from your Zerops dashboard:
@@ -52,19 +53,45 @@ Confirm with `y` when prompted (administrator privileges may be required).
 Upon connection, you'll have secure access to your project's private network with the following characteristics:
 
 - All services are accessible via their hostnames
-- Only one project connection is possible at a time (new connections automatically close existing ones)
+- One project is connected at a time, unless you [connect several projects](#connect-several-projects-at-once)
 - The VPN daemon maintains connection stability with automatic reconnection
 - Environment variables are not available through VPN connections
 
-### Stop VPN
+### Connect several projects at once
 
-Disconnects from the Zerops VPN.
+With zCLI v1.2.0 and newer, `--multi` connects a project beside the ones that are already connected:
 
 ```bash
-zcli vpn down [flags]
+zcli vpn up [project-id] --multi
+```
+
+Without `--multi`, zCLI asks whether to disconnect the connected project or to connect both.
+
+The names of services depend on how you connected their project:
+
+| Connected with | Name of the service `db` |
+|---|---|
+| `zcli vpn up` | `db` or `db.zerops` |
+| `zcli vpn up --multi` | `db.<zone>.zerops-project` |
+
+Every project has its own zone. To see it, together with the connected projects and whether each VPN works, run:
+
+```bash
+zcli vpn status
+```
+
+On Windows, you may be asked for administrator credentials for each additional project. These projects connect again after a restart.
+
+### Stop VPN
+
+Disconnects from the Zerops VPN. If several projects are connected, zCLI lets you select one, or you can name it by its ID.
+
+```bash
+zcli vpn down [project-id] [flags]
 ```
 
 **Flags:**
+- `--all` - Disconnect all projects
 - `--help` - Display help for the vpn down command
 
 ## Troubleshooting
@@ -121,10 +148,14 @@ zcli vpn up --mtu 1350
 
 This resolves packet size conflicts that can occur when multiple VPN connections are active simultaneously.
 
-#### 5. wg-quick Issues on Ubuntu 25.*
-**Problem**: VPN fails to start due to wg-quick errors on Ubuntu 25.* systems.
+#### 5. wg-quick Issues on Ubuntu 25.04 and newer
+**Problem**: `zcli vpn up` or `zcli vpn down` ends with:
+```
+/usr/bin/wg-quick: line 85: /usr/bin/sudo: Permission denied
+```
+Since Ubuntu 25.04, the AppArmor profile of wg-quick forbids it to run sudo. zCLI v1.1.6 and newer print the two commands below with this error.
 
-**Solution**: Install and configure AppArmor utilities:
+**Solution**: Switch the profile to complain mode once, then run the command again:
 ```bash
 sudo apt install apparmor-utils
 sudo aa-complain wg-quick
