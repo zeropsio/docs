@@ -212,6 +212,18 @@ function useFilm(
         unavailable();
       }
     }
+    // Without a click on this page, the browser may refuse to start sound.
+    function refused(error: DOMException) {
+      if (stopped) {
+        return;
+      }
+      if (error.name === 'NotAllowedError') {
+        setPlaying(false);
+        setPhase('poster');
+      } else {
+        unavailable();
+      }
+    }
     function interrupted() {
       if (track?.paused && !track.ended && !track.error) {
         pause();
@@ -221,7 +233,7 @@ function useFilm(
       track.addEventListener('pause', interrupted);
       track.addEventListener('error', silentFallback);
       track.currentTime = position.current;
-      void track.play().catch(silentFallback);
+      void track.play().catch(refused);
     }
     origin.current = performance.now() - position.current * 1000;
     let lastFrame = Math.floor(position.current * 60);
@@ -336,7 +348,7 @@ function VoiceButton({ on, toggle }: { on: boolean; toggle: () => void }) {
   );
 }
 
-function Guides() {
+function Guides({ target }: { target?: '_blank' }) {
   const landscape = useRef<HTMLCanvasElement>(null);
   const scene = useRef<{
     look: (value: number) => void;
@@ -397,7 +409,13 @@ function Guides() {
         ].map(([title, line, to], i) => {
           const look = () => scene.current?.look((i - 2) / 2);
           return (
-            <Link key={to} to={to} onPointerEnter={look} onFocus={look}>
+            <Link
+              key={to}
+              to={to}
+              target={target}
+              onPointerEnter={look}
+              onFocus={look}
+            >
               <span>
                 {title}
                 <small>{line}</small>
@@ -411,7 +429,11 @@ function Guides() {
   );
 }
 
-export default function ChangeTour() {
+/**
+ * `embedded` is the player alone, for a page that another site shows in a frame:
+ * it fills the page, plays at once and opens its links in a new tab.
+ */
+export default function ChangeTour({ embedded = false }) {
   const printsUrl = useBaseUrl('/img/mate/prints.webp');
   const poster = useBaseUrl('/img/mate/workspace.webp');
   const player = useRef<HTMLDivElement>(null);
@@ -419,6 +441,8 @@ export default function ChangeTour() {
   const [captions, setCaptions] = useState(false);
   const [large, setLarge] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [canExpand, setCanExpand] = useState(true);
+  const target = embedded ? '_blank' : undefined;
   const {
     phase,
     playing,
@@ -469,14 +493,26 @@ export default function ChangeTour() {
     };
   }, [pause]);
 
+  useEffect(() => {
+    if (embedded) {
+      // The player already fills the page, so only real full screen adds anything.
+      setCanExpand(document.fullscreenEnabled);
+      play();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [embedded]);
+
   async function expand() {
+    if (!canExpand) {
+      return;
+    }
     if (large) {
       await document.exitFullscreen();
     } else if (document.fullscreenEnabled && !expanded) {
       try {
         await player.current?.requestFullscreen();
       } catch {
-        setExpanded(true);
+        setExpanded(!embedded);
       }
     } else {
       setExpanded(!expanded);
@@ -486,6 +522,7 @@ export default function ChangeTour() {
   function start(from?: number) {
     const rect = player.current!.getBoundingClientRect();
     if (
+      !embedded &&
       !large &&
       !expanded &&
       (rect.top < 56 || rect.bottom > window.innerHeight)
@@ -570,7 +607,7 @@ export default function ChangeTour() {
       <div
         ref={player}
         className={s.player}
-        data-expanded={expanded}
+        data-expanded={embedded || expanded}
         data-scene={showPoster ? 'poster' : 'movie'}
         onKeyDown={keyboard}
       >
@@ -587,7 +624,16 @@ export default function ChangeTour() {
         />
         {phase === 'failed' ? (
           <div className={s.error} role="alert">
-            The animation couldn’t play. You can read the walkthrough below.
+            {embedded ? (
+              <>
+                The animation couldn’t play.
+                <Link to="/mate/overview" target={target}>
+                  Read the walkthrough
+                </Link>
+              </>
+            ) : (
+              'The animation couldn’t play. You can read the walkthrough below.'
+            )}
             <button type="button" onClick={() => start()}>
               Try again
             </button>
@@ -614,7 +660,7 @@ export default function ChangeTour() {
                 </>
               )}
             </button>
-            {ended && <Guides />}
+            {ended && <Guides target={target} />}
             {showPoster && <div className={s.media}>{mediaControls}</div>}
             {captions && !showPoster && !ended && (
               <div className={s.captions} lang="en" data-captions="">
@@ -666,57 +712,61 @@ export default function ChangeTour() {
                   }
                 />
                 {mediaControls}
-                <button
-                  type="button"
-                  aria-label={fullScreenAction}
-                  title={fullScreenAction}
-                  onClick={expand}
-                >
-                  {large || expanded ? (
-                    <XMark viewBox="0 0 20 20" />
-                  ) : (
-                    <ArrowsPointingOut viewBox="0 0 20 20" />
-                  )}
-                </button>
+                {canExpand && (
+                  <button
+                    type="button"
+                    aria-label={fullScreenAction}
+                    title={fullScreenAction}
+                    onClick={expand}
+                  >
+                    {large || expanded ? (
+                      <XMark viewBox="0 0 20 20" />
+                    ) : (
+                      <ArrowsPointingOut viewBox="0 0 20 20" />
+                    )}
+                  </button>
+                )}
               </div>
             )}
           </>
         )}
       </div>
-      <details className={s.transcript}>
-        <summary>Read the walkthrough</summary>
-        <p>
-          Follow a change from Draft through review to Production, then see how
-          a team updates the app while people use it. The example is a booking
-          site for an evening walk. The animation simplifies the screens and
-          shortens the wait for builds, deployments and DNS updates. The English
-          narration uses an AI voice. Select <strong>CC</strong> to read along,
-          even with the sound off.{' '}
-          <Link href={voiceText}>Read the voiceover transcript</Link>.
-        </p>
-        <ol>
-          {chapters.map((ch) => (
-            <li key={ch.id}>
-              <button
-                type="button"
-                className={s.timecode}
-                aria-label={'Play ' + ch.title + ' at ' + clock(ch.start)}
-                onClick={() => start(ch.start)}
-              >
-                {clock(ch.start)}
-              </button>{' '}
-              <strong>{ch.title}.</strong>
-              {ch.request && ' “' + ch.request + '”'} {ch.caption}
-              {ch.guide && (
-                <>
-                  {' '}
-                  <Link to={ch.guide.to}>{ch.guide.label}</Link>
-                </>
-              )}
-            </li>
-          ))}
-        </ol>
-      </details>
+      {!embedded && (
+        <details className={s.transcript}>
+          <summary>Read the walkthrough</summary>
+          <p>
+            Follow a change from Draft through review to Production, then see how
+            a team updates the app while people use it. The example is a booking
+            site for an evening walk. The animation simplifies the screens and
+            shortens the wait for builds, deployments and DNS updates. The English
+            narration uses an AI voice. Select <strong>CC</strong> to read along,
+            even with the sound off.{' '}
+            <Link href={voiceText}>Read the voiceover transcript</Link>.
+          </p>
+          <ol>
+            {chapters.map((ch) => (
+              <li key={ch.id}>
+                <button
+                  type="button"
+                  className={s.timecode}
+                  aria-label={'Play ' + ch.title + ' at ' + clock(ch.start)}
+                  onClick={() => start(ch.start)}
+                >
+                  {clock(ch.start)}
+                </button>{' '}
+                <strong>{ch.title}.</strong>
+                {ch.request && ' “' + ch.request + '”'} {ch.caption}
+                {ch.guide && (
+                  <>
+                    {' '}
+                    <Link to={ch.guide.to}>{ch.guide.label}</Link>
+                  </>
+                )}
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
     </section>
   );
 }
