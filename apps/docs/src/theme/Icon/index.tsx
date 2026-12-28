@@ -118,6 +118,7 @@ import IconPuzzleSolid from './PuzzleSolid';
 import IconNextjs from './Nextjs';
 import IconFlagMini from './FlagMini';
 import IconBeaker from './Beaker';
+import { BoxArt, MateArt, PlatformArt } from '../../components/BrandArt';
 import IconZeropsBox from './ZeropsBox';
 import IconGitHub from './GitHub';
 import IconNestjs from './Nestjs';
@@ -333,6 +334,9 @@ export default {
   alpine: IconAlpine,
   mate: IconMate,
   zerops: IconZerops,
+  'platform-art': PlatformArt,
+  'mate-art': MateArt,
+  'box-art': BoxArt,
   database: IconDatabase,
   cloudok: IconCloudOk,
   typesense: IconTypesense,

@@ -210,7 +210,7 @@ async function generateLLMDocs() {
     [
       '# Zerops',
       '',
-      '> Zerops is a developer-first Platform-as-a-Service, running on bare metal, with every part built from scratch. Zerops aims to be the perfect mix of developer experience, flexibility, scalability and affordability, making it a great fit for applications of any size, complexity and traffic.',
+      '> Zerops is a set of computing primitives, packaged into three products: Platform, Mate and Box. All three run on the same infrastructure, so you can start with one and use another later.',
       '',
       '## Docs',
       '',

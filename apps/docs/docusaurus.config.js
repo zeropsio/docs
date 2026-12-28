@@ -181,12 +181,10 @@ const config = {
         height: 20,
       },
       items: [
-        {
-          type: "docSidebar",
-          sidebarId: "homepage",
-          label: "Docs",
-          position: "left",
-        },
+        { type: "custom-productTab", product: "zerops", label: "Zerops", to: "/", position: "left" },
+        { type: "custom-productTab", product: "platform", label: "Platform", to: "/platform/overview", position: "left" },
+        { type: "custom-productTab", product: "mate", label: "Mate", to: "/mate/overview", position: "left" },
+        { type: "custom-productTab", product: "box", label: "Box", to: "/zbox/overview", position: "left" },
         {
           type: "search",
           position: "right",
@@ -280,7 +278,10 @@ const config = {
           showLastUpdateAuthor: false,
         },
         theme: {
-          customCss: require.resolve("./src/css/custom.css"),
+          customCss: [
+            require.resolve("./src/css/custom.css"),
+            require.resolve("./src/css/brand.css"),
+          ],
         },
         ...(gtagTrackingId
           ? {

@@ -27,36 +27,17 @@ module.exports = {
       className: 'homepage-sidebar-item',
     },
     {
-      type: 'category',
-      label: 'Quickstart',
-      link: {
-        type: 'doc',
-        id: 'quickstart/quickstart',
-      },
+      type: 'doc',
+      id: 'features/infrastructure',
+      label: 'Projects, Services & Containers',
       customProps: {
-        sidebar_icon: 'rocket-launch',
-      },
-      className: 'homepage-sidebar-item',
-      items: [
-        {
-          type: 'doc',
-          id: 'quickstart/quickstart-going-further',
-          label: 'Deploy Your First App',
-        },
-      ],
-    },
-    {
-      type: 'ref',
-      id: 'mate/overview',
-      label: 'Zerops Mate',
-      customProps: {
-        sidebar_icon: 'mate',
+        sidebar_icon: 'server-stack',
       },
       className: 'homepage-sidebar-item',
     },
     {
       type: 'html',
-      value: 'Features',
+      value: 'Primitives',
       customProps: {
         sidebar_is_group_divider: true,
       },
@@ -64,23 +45,293 @@ module.exports = {
     },
     {
       type: 'category',
-      link: {
-        type: 'doc',
-        id: 'features/infrastructure',
-      },
-      label: 'Projects, Services & Containers',
+      label: 'Compute',
+      collapsible: false,
       customProps: {
-        sidebar_icon: 'server-stack',
+        sidebar_is_group_headline: true,
       },
-      className: 'homepage-sidebar-item',
       items: [
         {
           type: 'doc',
           id: 'features/container-vs-vm',
           label: 'Containers vs VMs',
           customProps: {
-            exclude_from_doc_list: false,
+            sidebar_icon: 'server-stack',
           },
+          className: 'homepage-sidebar-item',
+        },
+        {
+          type: 'link',
+          label: 'Runtimes & Containers',
+          href: '/platform/overview#runtimes--web-servers',
+          customProps: {
+            sidebar_icon: 'command-line',
+          },
+          className: 'homepage-sidebar-item other-tab-link',
+        },
+        {
+          type: 'link',
+          label: 'Sandboxes',
+          href: '/zbox/overview',
+          customProps: {
+            sidebar_icon: 'zerops-box',
+          },
+          className: 'homepage-sidebar-item other-tab-link',
+        },
+        {
+          type: 'doc',
+          id: 'features/cdn',
+          label: 'CDN',
+          customProps: {
+            sidebar_icon: 'cdn',
+          },
+          className: 'homepage-sidebar-item',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Data',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'link',
+          label: 'Databases, Search & Queues',
+          href: '/platform/overview#databases-search-engines--message-brokers',
+          customProps: {
+            sidebar_icon: 'circle-stack',
+          },
+          className: 'homepage-sidebar-item other-tab-link',
+        },
+        {
+          type: 'link',
+          label: 'Storage',
+          href: '/storage/overview',
+          customProps: {
+            sidebar_icon: 'cube-solid',
+          },
+          className: 'homepage-sidebar-item other-tab-link',
+        },
+        {
+          type: 'doc',
+          id: 'features/backup',
+          label: 'Backup',
+          customProps: {
+            sidebar_icon: 'archive-box',
+          },
+          className: 'homepage-sidebar-item',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Network & Operations',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'features/access',
+          label: 'Access & Networking',
+          customProps: {
+            sidebar_icon: 'globe-europe',
+          },
+          className: 'homepage-sidebar-item',
+        },
+        {
+          type: 'doc',
+          id: 'features/scaling',
+          label: 'Scaling & High Availability',
+          customProps: {
+            sidebar_icon: 'adjustments',
+          },
+          className: 'homepage-sidebar-item',
+        },
+        {
+          type: 'doc',
+          id: 'features/env-variables',
+          label: 'Environment Variables',
+          customProps: {
+            sidebar_icon: 'tools',
+          },
+          className: 'homepage-sidebar-item',
+        },
+        {
+          type: 'doc',
+          id: 'features/rbac',
+          label: 'Roles & Permissions',
+          customProps: {
+            sidebar_icon: 'users',
+          },
+          className: 'homepage-sidebar-item',
+        },
+        {
+          type: 'link',
+          label: 'Build & Deploy',
+          href: '/features/pipeline',
+          customProps: {
+            sidebar_icon: 'rocket-launch',
+          },
+          className: 'homepage-sidebar-item other-tab-link',
+        },
+        {
+          type: 'link',
+          label: 'Logs',
+          href: '/references/logging',
+          customProps: {
+            sidebar_icon: 'list-bullet',
+          },
+          className: 'homepage-sidebar-item other-tab-link',
+        },
+      ],
+    },
+    {
+      type: 'html',
+      value: 'Zerops Control Plane (ZCP)',
+      customProps: {
+        sidebar_is_group_divider: true,
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'zcp/overview',
+      label: 'Overview',
+      customProps: {
+        sidebar_icon: 'sparkles',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'zcp/quickstart',
+      label: 'Quickstart',
+      customProps: {
+        sidebar_icon: 'rocket-launch',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'zcp/concept/how-it-works',
+      label: 'How it works',
+      customProps: {
+        sidebar_icon: 'cog-six-tooth',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'category',
+      label: 'Remote or local setup',
+      collapsed: true,
+      link: {
+        type: 'doc',
+        id: 'zcp/setup/choose-workspace',
+      },
+      customProps: {
+        sidebar_icon: 'computer-desktop',
+      },
+      className: 'homepage-sidebar-item',
+      items: [
+        {
+          type: 'doc',
+          id: 'zcp/setup/hosted-workspace',
+          label: 'What remote workspace gives you',
+        },
+        {
+          type: 'doc',
+          id: 'zcp/setup/local-agent-bridge',
+          label: 'Run locally',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Build and ship',
+      collapsed: true,
+      link: {
+        type: 'doc',
+        id: 'zcp/workflows/build-with-zcp',
+      },
+      customProps: {
+        sidebar_icon: 'circle-stack',
+      },
+      className: 'homepage-sidebar-item',
+      items: [
+        {
+          type: 'doc',
+          id: 'zcp/workflows/package-running-service',
+          label: 'Package a running service',
+        },
+        {
+          type: 'doc',
+          id: 'zcp/workflows/promote-to-production',
+          label: 'Promote to production',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Security',
+      collapsed: true,
+      link: {
+        type: 'doc',
+        id: 'zcp/security/trust-model',
+      },
+      customProps: {
+        sidebar_icon: 'users',
+      },
+      className: 'homepage-sidebar-item',
+      items: [
+        {
+          type: 'doc',
+          id: 'zcp/security/tokens-and-project-access',
+          label: 'Tokens and credentials',
+        },
+        {
+          type: 'doc',
+          id: 'zcp/security/production-policy',
+          label: 'Production boundary',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Reference',
+      collapsed: true,
+      link: {
+        type: 'doc',
+        id: 'zcp/reference/index',
+      },
+      customProps: {
+        sidebar_icon: 'command-line',
+      },
+      className: 'homepage-sidebar-item',
+      items: [
+        {
+          type: 'doc',
+          id: 'zcp/reference/agent-workflow',
+          label: 'Workflows in depth',
+        },
+        {
+          type: 'doc',
+          id: 'zcp/reference/mcp-operations',
+          label: 'MCP tools',
+        },
+        {
+          type: 'doc',
+          id: 'zcp/reference/troubleshooting',
+          label: 'Troubleshooting',
+        },
+        {
+          type: 'doc',
+          id: 'zcp/glossary',
+          label: 'Glossary',
         },
       ],
     },
@@ -92,7 +343,7 @@ module.exports = {
       },
       label: 'Infrastructure for Coding Agents',
       customProps: {
-        sidebar_icon: 'sparkles',
+        sidebar_icon: 'light-bulb',
       },
       className: 'homepage-sidebar-item',
       items: [
@@ -171,12 +422,264 @@ module.exports = {
       ],
     },
     {
+      type: 'html',
+      value: 'Control Zerops',
+      customProps: {
+        sidebar_is_group_divider: true,
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'references/api',
+      label: 'API',
+      customProps: {
+        sidebar_icon: 'curly-braces',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'category',
+      label: 'zCLI',
+      link: {
+        type: 'doc',
+        id: 'references/cli',
+      },
+      customProps: {
+        sidebar_icon: 'window',
+      },
+      className: 'homepage-sidebar-item',
+      items: [
+        {
+          type: 'doc',
+          id: 'references/zcli/configuration',
+          label: 'Configuration',
+          customProps: {
+            exclude_from_doc_list: false,
+          },
+        },
+        {
+          type: 'doc',
+          id: 'references/zcli/commands',
+          label: 'Commands',
+          customProps: {
+            exclude_from_doc_list: false,
+          },
+        },
+      ],
+    },
+    {
+      type: 'doc',
+      id: 'references/terraform',
+      label: 'Terraform / OpenTofu',
+      customProps: {
+        sidebar_icon: 'terraform',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'references/pulumi',
+      label: 'Pulumi',
+      customProps: {
+        sidebar_icon: 'pulumi',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'references/alchemy',
+      label: 'Alchemy',
+      customProps: {
+        sidebar_icon: 'alchemy',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'html',
+      value: 'Account & Billing',
+      customProps: {
+        sidebar_is_group_divider: true,
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'features/account-security',
+      label: 'Account & Security',
+      customProps: {
+        sidebar_icon: 'key',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'billing/pricing',
+      label: 'Pricing',
+      customProps: {
+        sidebar_icon: 'currency-dollar',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'billing/overview',
+      label: 'Billing',
+      customProps: {
+        sidebar_icon: 'receipt-percent',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'html',
+      value: 'Help',
+      customProps: {
+        sidebar_is_group_divider: true,
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'help/faq',
+      label: 'FAQ',
+      customProps: {
+        sidebar_icon: 'question-mark',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'help/troubleshooting',
+      label: 'Troubleshooting',
+      customProps: {
+        sidebar_icon: 'tools',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'help/maintenance',
+      label: 'Maintenance & Availability',
+      customProps: {
+        sidebar_icon: 'cloudok',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'help/contacts',
+      label: 'Contacts',
+      customProps: {
+        sidebar_icon: 'chat-bubble-left-right',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'html',
+      value: 'Company',
+      customProps: {
+        sidebar_is_group_divider: true,
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'company/about',
+      label: 'About',
+      customProps: {
+        sidebar_icon: 'information-circle',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'company/branding',
+      label: 'Branding',
+      customProps: {
+        sidebar_icon: 'tag',
+      },
+      className: 'homepage-sidebar-item',
+    },
+  ],
+  platform: [
+    {
+      type: 'doc',
+      id: 'platform/overview',
+      label: 'Zerops Platform',
+      customProps: {
+        sidebar_is_title: true,
+        sidebar_icon: 'zerops',
+      },
+    },
+    {
+      type: 'html',
+      value: 'Get started',
+      customProps: {
+        sidebar_is_group_divider: true,
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'platform/how-it-works',
+      label: 'How Platform Works',
+      customProps: {
+        sidebar_icon: 'light-bulb',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'category',
+      label: 'Quickstart',
+      link: {
+        type: 'doc',
+        id: 'quickstart/quickstart',
+      },
+      customProps: {
+        sidebar_icon: 'rocket-launch',
+      },
+      className: 'homepage-sidebar-item',
+      items: [
+        {
+          type: 'doc',
+          id: 'quickstart/quickstart-going-further',
+          label: 'Deploy Your First App',
+        },
+      ],
+    },
+    {
+      type: 'doc',
+      id: 'features/local-remote-development',
+      label: 'Local & Remote Development',
+      customProps: {
+        sidebar_icon: 'computer-desktop',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'link',
+      label: 'ZCP for Coding Agents',
+      href: '/zcp/overview',
+      customProps: {
+        sidebar_icon: 'sparkles',
+      },
+      className: 'homepage-sidebar-item other-tab-link',
+    },
+    {
+      type: 'html',
+      value: 'Build & Deploy',
+      customProps: {
+        sidebar_is_group_divider: true,
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
       type: 'category',
       link: {
         type: 'doc',
         id: 'features/pipeline',
       },
-      label: 'Prepare, Build, Deploy Pipeline',
+      label: 'Build & Deploy Pipeline',
       customProps: {
         sidebar_icon: 'circle-stack',
       },
@@ -202,96 +705,34 @@ module.exports = {
     },
     {
       type: 'doc',
-      id: 'features/scaling',
-      label: 'Automatic Scaling & High Availability',
+      id: 'zerops-yaml/specification',
+      label: 'zerops.yaml',
       customProps: {
-        sidebar_icon: 'adjustments',
+        sidebar_icon: 'document-text',
       },
       className: 'homepage-sidebar-item',
     },
     {
       type: 'doc',
-      id: 'features/access',
-      label: 'Access & Networking',
+      id: 'references/github-integration',
+      label: 'GitHub Integration',
       customProps: {
-        sidebar_icon: 'globe-europe',
+        sidebar_icon: 'github',
       },
       className: 'homepage-sidebar-item',
     },
     {
       type: 'doc',
-      id: 'features/local-remote-development',
-      label: 'Local & Remote Development',
+      id: 'references/gitlab-integration',
+      label: 'GitLab Integration',
       customProps: {
-        sidebar_icon: 'computer-desktop',
+        sidebar_icon: 'gitlab',
       },
       className: 'homepage-sidebar-item',
     },
-    {
-      type: 'doc',
-      id: 'features/rbac',
-      label: 'Roles & Permissions',
-      customProps: {
-        sidebar_icon: 'users',
-      },
-      className: 'homepage-sidebar-item',
-    },
-    {
-      type: 'doc',
-      id: 'features/account-security',
-      label: 'Account & Security',
-      customProps: {
-        sidebar_icon: 'key',
-      },
-      className: 'homepage-sidebar-item',
-    },
-    {
-      type: 'doc',
-      id: 'features/env-variables',
-      label: 'Environment Variables',
-      customProps: {
-        sidebar_icon: 'tools',
-      },
-      className: 'homepage-sidebar-item',
-    },
-    {
-      type: 'doc',
-      id: 'features/backup',
-      label: 'Backup',
-      customProps: {
-        sidebar_icon: 'archive-box',
-      },
-      className: 'homepage-sidebar-item',
-    },
-    {
-      type: 'doc',
-      id: 'features/cdn',
-      label: 'CDN',
-      customProps: {
-        sidebar_icon: 'cdn',
-      },
-      className: 'homepage-sidebar-item',
-    },
-    //    {
-    //      type: 'html',
-    //      value: 'Perfectly suited for',
-    //      customProps: {
-    //        sidebar_is_group_divider: true,
-    //      },
-    //      className: 'homepage-sidebar-item',
-    //    },
-    //    {
-    //      type: 'ref',
-    //      id: 'frameworks/laravel',
-    //      label: 'Laravel',
-    //      customProps: {
-    //        sidebar_icon: 'laravel',
-    //      },
-    //      className: 'homepage-sidebar-item  service-sidebar-item',
-    //    },
     {
       type: 'html',
-      value: 'All Supported Services',
+      value: 'Add Services',
       customProps: {
         sidebar_is_group_divider: true,
       },
@@ -300,10 +741,11 @@ module.exports = {
     {
       type: 'category',
       label: 'Runtimes & Web Servers',
-      collapsible: false,
+      collapsed: true,
       customProps: {
-        sidebar_is_group_headline: true,
+        sidebar_icon: 'command-line',
       },
+      className: 'homepage-sidebar-item',
       items: [
         {
           type: 'ref',
@@ -436,10 +878,11 @@ module.exports = {
     {
       type: 'category',
       label: 'Linux Containers & VMs',
-      collapsible: false,
+      collapsed: true,
       customProps: {
-        sidebar_is_group_headline: true,
+        sidebar_icon: 'server-stack',
       },
+      className: 'homepage-sidebar-item',
       items: [
         {
           type: 'ref',
@@ -490,11 +933,12 @@ module.exports = {
     },
     {
       type: 'category',
-      label: 'Databases, Search Engines & Message Brokers',
-      collapsible: false,
+      label: 'Databases, Search & Queues',
+      collapsed: true,
       customProps: {
-        sidebar_is_group_headline: true,
+        sidebar_icon: 'circle-stack',
       },
+      className: 'homepage-sidebar-item',
       items: [
         {
           type: 'ref',
@@ -590,11 +1034,12 @@ module.exports = {
     },
     {
       type: 'category',
-      label: 'Storages',
-      collapsible: false,
+      label: 'Storage',
+      collapsed: true,
       customProps: {
-        sidebar_is_group_headline: true,
+        sidebar_icon: 'archive-box',
       },
+      className: 'homepage-sidebar-item',
       items: [
         {
           type: 'ref',
@@ -635,8 +1080,38 @@ module.exports = {
       ],
     },
     {
+      type: 'category',
+      label: 'Import & Export YAML',
+      link: {
+        type: 'doc',
+        id: 'references/import',
+      },
+      customProps: {
+        sidebar_icon: 'cloud-arrow-up',
+      },
+      className: 'homepage-sidebar-item',
+      items: [
+        {
+          type: 'doc',
+          id: 'references/import-yaml/pre-processor',
+          label: 'Yaml Preprocessing',
+          customProps: {
+            exclude_from_doc_list: false,
+          },
+        },
+        {
+          type: 'doc',
+          id: 'references/import-yaml/type-list',
+          label: 'Service Types',
+          customProps: {
+            exclude_from_doc_list: false,
+          },
+        },
+      ],
+    },
+    {
       type: 'html',
-      value: 'Zerops.yaml',
+      value: 'Go Live',
       customProps: {
         sidebar_is_group_divider: true,
       },
@@ -644,10 +1119,125 @@ module.exports = {
     },
     {
       type: 'doc',
-      id: 'zerops-yaml/specification',
-      label: 'Specification',
+      id: 'references/networking/public-access',
+      label: 'Public Access',
       customProps: {
-        sidebar_icon: 'document-text',
+        sidebar_icon: 'globe-europe',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'references/networking/dns',
+      label: 'DNS and Proxy',
+      customProps: {
+        sidebar_icon: 'dns',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'references/networking/cloudflare',
+      label: 'Cloudflare',
+      customProps: {
+        sidebar_icon: 'cloudflare',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'references/networking/l7-balancer-config',
+      label: 'L7 Balancer',
+      customProps: {
+        sidebar_icon: 'balancer',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'references/networking/firewall',
+      label: 'Firewall',
+      customProps: {
+        sidebar_icon: 'firewall',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'html',
+      value: 'Run & Monitor',
+      customProps: {
+        sidebar_is_group_divider: true,
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'references/logging',
+      label: 'Logs',
+      customProps: {
+        sidebar_icon: 'list-bullet',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'references/log-forwarding',
+      label: 'Log Forwarding',
+      customProps: {
+        sidebar_icon: 'arrow-right-on-rectangle',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'references/metrics',
+      label: 'Metrics & Tracing',
+      customProps: {
+        sidebar_icon: 'chart-bar',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'references/networking/ssh',
+      label: 'SSH',
+      customProps: {
+        sidebar_icon: 'command-line-solid',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'references/networking/vpn',
+      label: 'VPN',
+      customProps: {
+        sidebar_icon: 'vpn',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'references/networking/internal-access',
+      label: 'Internal Access',
+      customProps: {
+        sidebar_icon: 'internal-access',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'doc',
+      id: 'zerops-yaml/cron',
+      label: 'Cron Jobs',
+      customProps: {
+        sidebar_icon: 'arrow-path',
+      },
+      className: 'homepage-sidebar-item',
+    },
+    {
+      type: 'html',
+      value: 'Reference',
+      customProps: {
+        sidebar_is_group_divider: true,
       },
       className: 'homepage-sidebar-item',
     },
@@ -662,550 +1252,37 @@ module.exports = {
     },
     {
       type: 'doc',
-      id: 'zerops-yaml/cron',
-      label: 'Cron',
+      label: 'zsc',
+      id: 'references/zsc',
       customProps: {
-        sidebar_icon: 'arrow-path',
-      },
-      className: 'homepage-sidebar-item',
-    },
-    {
-      type: 'html',
-      value: 'References',
-      customProps: {
-        sidebar_is_group_divider: true,
-      },
-      className: 'homepage-sidebar-item',
-    },
-    {
-      type: 'category',
-      label: 'Command Line Tools',
-      collapsible: false,
-      customProps: {
-        sidebar_is_group_headline: true,
-      },
-      items: [
-        {
-          type: 'category',
-          label: 'zCLI',
-          link: {
-            type: 'doc',
-            id: 'references/cli',
-          },
-          customProps: {
-            sidebar_icon: 'window',
-          },
-          className: 'homepage-sidebar-item',
-          items: [
-            {
-              type: 'doc',
-              id: 'references/zcli/configuration',
-              label: 'Configuration',
-              customProps: {
-                exclude_from_doc_list: false,
-              },
-            },
-            {
-              type: 'doc',
-              id: 'references/zcli/commands',
-              label: 'Commands',
-              customProps: {
-                exclude_from_doc_list: false,
-              },
-            },
-          ],
-        },
-        {
-          type: 'doc',
-          label: 'zsc',
-          id: 'references/zsc',
-          customProps: {
-            sidebar_icon: 'command-line',
-          },
-          className: 'homepage-sidebar-item',
-        },
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Zerops Control Plane MCP',
-      collapsible: false,
-      customProps: {
-        sidebar_is_group_headline: true,
-      },
-      items: [
-        {
-          type: 'doc',
-          id: 'zcp/overview',
-          label: 'Overview',
-          customProps: {
-            sidebar_icon: 'sparkles',
-          },
-          className: 'homepage-sidebar-item',
-        },
-        {
-          type: 'doc',
-          id: 'zcp/quickstart',
-          label: 'Quickstart',
-          customProps: {
-            sidebar_icon: 'rocket-launch',
-          },
-          className: 'homepage-sidebar-item',
-        },
-        {
-          type: 'doc',
-          id: 'zcp/concept/how-it-works',
-          label: 'How it works',
-          customProps: {
-            sidebar_icon: 'cog-six-tooth',
-          },
-          className: 'homepage-sidebar-item',
-        },
-        {
-          type: 'category',
-          label: 'Remote or local setup',
-          collapsed: true,
-          link: {
-            type: 'doc',
-            id: 'zcp/setup/choose-workspace',
-          },
-          customProps: {
-            sidebar_icon: 'computer-desktop',
-          },
-          className: 'homepage-sidebar-item',
-          items: [
-            {
-              type: 'doc',
-              id: 'zcp/setup/hosted-workspace',
-              label: 'What remote workspace gives you',
-            },
-            {
-              type: 'doc',
-              id: 'zcp/setup/local-agent-bridge',
-              label: 'Run locally',
-            },
-          ],
-        },
-        {
-          type: 'category',
-          label: 'Build and ship',
-          collapsed: true,
-          link: {
-            type: 'doc',
-            id: 'zcp/workflows/build-with-zcp',
-          },
-          customProps: {
-            sidebar_icon: 'circle-stack',
-          },
-          className: 'homepage-sidebar-item',
-          items: [
-            {
-              type: 'doc',
-              id: 'zcp/workflows/package-running-service',
-              label: 'Package a running service',
-            },
-            {
-              type: 'doc',
-              id: 'zcp/workflows/promote-to-production',
-              label: 'Promote to production',
-            },
-          ],
-        },
-        {
-          type: 'category',
-          label: 'Security',
-          collapsed: true,
-          link: {
-            type: 'doc',
-            id: 'zcp/security/trust-model',
-          },
-          customProps: {
-            sidebar_icon: 'users',
-          },
-          className: 'homepage-sidebar-item',
-          items: [
-            {
-              type: 'doc',
-              id: 'zcp/security/tokens-and-project-access',
-              label: 'Tokens and credentials',
-            },
-            {
-              type: 'doc',
-              id: 'zcp/security/production-policy',
-              label: 'Production boundary',
-            },
-          ],
-        },
-        {
-          type: 'category',
-          label: 'Reference',
-          collapsed: true,
-          link: {
-            type: 'doc',
-            id: 'zcp/reference/index',
-          },
-          customProps: {
-            sidebar_icon: 'command-line',
-          },
-          className: 'homepage-sidebar-item',
-          items: [
-            {
-              type: 'doc',
-              id: 'zcp/reference/agent-workflow',
-              label: 'Workflows in depth',
-            },
-            {
-              type: 'doc',
-              id: 'zcp/reference/mcp-operations',
-              label: 'MCP tools',
-            },
-            {
-              type: 'doc',
-              id: 'zcp/reference/troubleshooting',
-              label: 'Troubleshooting',
-            },
-            {
-              type: 'doc',
-              id: 'zcp/glossary',
-              label: 'Glossary',
-            },
-          ],
-        },
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Networking',
-      collapsible: false,
-      customProps: {
-        sidebar_is_group_headline: true,
-      },
-      items: [
-        {
-          type: 'doc',
-          id: 'references/networking/public-access',
-          label: 'Public Access',
-          customProps: {
-            sidebar_icon: 'globe-europe',
-          },
-          className: 'homepage-sidebar-item',
-        },
-        {
-          type: 'doc',
-          id: 'references/networking/internal-access',
-          label: 'Internal Access',
-          customProps: {
-            sidebar_icon: 'internal-access',
-          },
-          className: 'homepage-sidebar-item',
-        },
-        {
-          type: 'doc',
-          id: 'references/networking/dns',
-          label: 'DNS and Proxy',
-          customProps: {
-            sidebar_icon: 'dns',
-          },
-          className: 'homepage-sidebar-item',
-        },
-        {
-          type: 'doc',
-          id: 'references/networking/cloudflare',
-          label: 'Cloudflare',
-          customProps: {
-            sidebar_icon: 'cloudflare',
-          },
-          className: 'homepage-sidebar-item',
-        },
-        {
-          type: 'doc',
-          id: 'references/networking/vpn',
-          label: 'VPN',
-          customProps: {
-            sidebar_icon: 'vpn',
-          },
-          className: 'homepage-sidebar-item',
-        },
-        {
-          type: 'doc',
-          id: 'references/networking/ssh',
-          label: 'SSH',
-          customProps: {
-            sidebar_icon: 'command-line-solid',
-          },
-          className: 'homepage-sidebar-item',
-        },
-        {
-          type: 'doc',
-          id: 'references/networking/l7-balancer-config',
-          label: 'L7 Balancer',
-          customProps: {
-            sidebar_icon: 'balancer',
-          },
-          className: 'homepage-sidebar-item',
-        },
-        {
-          type: 'doc',
-          id: 'references/networking/firewall',
-          label: 'Firewall',
-          customProps: {
-            sidebar_icon: 'firewall',
-          },
-          className: 'homepage-sidebar-item',
-        },
-        {
-          type: 'doc',
-          id: 'references/networking/zerops-ca',
-          label: 'Zerops CA',
-          customProps: {
-            sidebar_icon: 'key',
-          },
-          className: 'homepage-sidebar-item',
-        },
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Deployment & Integration',
-      collapsible: false,
-      customProps: {
-        sidebar_is_group_headline: true,
-      },
-      items: [
-        {
-          type: 'category',
-          label: 'Import & Export File',
-          link: {
-            type: 'doc',
-            id: 'references/import',
-          },
-          customProps: {
-            sidebar_icon: 'cloud-arrow-up',
-          },
-          className: 'homepage-sidebar-item',
-          items: [
-            {
-              type: 'doc',
-              id: 'references/import-yaml/pre-processor',
-              label: 'Yaml Preprocessing',
-              customProps: {
-                exclude_from_doc_list: false,
-              },
-            },
-            {
-              type: 'doc',
-              id: 'references/import-yaml/type-list',
-              label: 'Service Types',
-              customProps: {
-                exclude_from_doc_list: false,
-              },
-            },
-          ],
-        },
-        {
-          type: 'doc',
-          id: 'references/github-integration',
-          label: 'Github Integration',
-          customProps: {
-            sidebar_icon: 'github',
-          },
-          className: 'homepage-sidebar-item',
-        },
-        {
-          type: 'doc',
-          id: 'references/gitlab-integration',
-          label: 'Gitlab Integration',
-          customProps: {
-            sidebar_icon: 'gitlab',
-          },
-          className: 'homepage-sidebar-item',
-        },
-        {
-          type: 'doc',
-          id: 'references/terraform',
-          label: 'Terraform / OpenTofu',
-          customProps: {
-            sidebar_icon: 'terraform',
-          },
-          className: 'homepage-sidebar-item',
-        },
-        {
-          type: 'doc',
-          id: 'references/alchemy',
-          label: 'Alchemy',
-          customProps: {
-            sidebar_icon: 'alchemy',
-          },
-          className: 'homepage-sidebar-item',
-        },
-        {
-          type: 'doc',
-          id: 'references/pulumi',
-          label: 'Pulumi',
-          customProps: {
-            sidebar_icon: 'pulumi',
-          },
-          className: 'homepage-sidebar-item',
-        },
-        {
-          type: 'doc',
-          id: 'references/api',
-          label: 'API',
-          customProps: {
-            sidebar_icon: 'curly-braces',
-          },
-          className: 'homepage-sidebar-item',
-        },
-        {
-          type: 'doc',
-          id: 'references/smtp',
-          label: 'SMTP',
-          customProps: {
-            sidebar_icon: 'envelope',
-          },
-          className: 'homepage-sidebar-item',
-        },
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Observability',
-      collapsible: false,
-      customProps: {
-        sidebar_is_group_headline: true,
-      },
-      items: [
-        {
-          type: 'doc',
-          id: 'references/logging',
-          label: 'Logs',
-          customProps: {
-            sidebar_icon: 'list-bullet',
-          },
-          className: 'homepage-sidebar-item',
-        },
-        {
-          type: 'doc',
-          id: 'references/log-forwarding',
-          label: 'Log Forwarding',
-          customProps: {
-            sidebar_icon: 'arrow-right-on-rectangle',
-          },
-          className: 'homepage-sidebar-item',
-        },
-        {
-          type: 'doc',
-          id: 'references/metrics',
-          label: 'Metrics & Tracing',
-          customProps: {
-            sidebar_icon: 'chart-bar',
-          },
-          className: 'homepage-sidebar-item',
-        },
-      ],
-    },
-    {
-      type: 'html',
-      value: 'Pricing & Billing',
-      customProps: {
-        sidebar_is_group_divider: true,
+        sidebar_icon: 'command-line',
       },
       className: 'homepage-sidebar-item',
     },
     {
       type: 'doc',
-      id: 'billing/pricing',
-      label: 'Pricing',
+      id: 'references/smtp',
+      label: 'SMTP',
       customProps: {
-        sidebar_icon: 'currency-dollar',
+        sidebar_icon: 'envelope',
       },
       className: 'homepage-sidebar-item',
     },
     {
       type: 'doc',
-      id: 'billing/overview',
-      label: 'Billing',
+      id: 'references/networking/zerops-ca',
+      label: 'Zerops CA',
       customProps: {
-        sidebar_icon: 'receipt-percent',
-      },
-      className: 'homepage-sidebar-item',
-    },
-    {
-      type: 'html',
-      value: 'Help',
-      customProps: {
-        sidebar_is_group_divider: true,
-      },
-      className: 'homepage-sidebar-item',
-    },
-    {
-      type: 'doc',
-      id: 'help/faq',
-      label: 'FAQ',
-      customProps: {
-        sidebar_icon: 'question-mark',
-      },
-      className: 'homepage-sidebar-item',
-    },
-    {
-      type: 'doc',
-      id: 'help/troubleshooting',
-      label: 'Troubleshooting',
-      customProps: {
-        sidebar_icon: 'tools',
-      },
-      className: 'homepage-sidebar-item',
-    },
-    {
-      type: 'doc',
-      id: 'help/maintenance',
-      label: 'Maintenance & Availability',
-      customProps: {
-        sidebar_icon: 'cloudok',
-      },
-      className: 'homepage-sidebar-item',
-    },
-    {
-      type: 'doc',
-      id: 'help/contacts',
-      label: 'Contacts',
-      customProps: {
-        sidebar_icon: 'chat-bubble-left-right',
-      },
-      className: 'homepage-sidebar-item',
-    },
-    {
-      type: 'html',
-      value: 'Company',
-      customProps: {
-        sidebar_is_group_divider: true,
-      },
-      className: 'homepage-sidebar-item',
-    },
-    {
-      type: 'doc',
-      id: 'company/about',
-      label: 'About',
-      customProps: {
-        sidebar_icon: 'information-circle',
-      },
-      className: 'homepage-sidebar-item',
-    },
-    {
-      type: 'doc',
-      id: 'company/branding',
-      label: 'Branding',
-      customProps: {
-        sidebar_icon: 'tag',
+        sidebar_icon: 'key',
       },
       className: 'homepage-sidebar-item',
     },
   ],
   nodejs: [
     {
-      type: 'ref',
-      id: 'homepage',
-      label: 'Back to home',
+      type: 'link',
+      href: '/platform/overview',
+      label: 'Back to Platform',
       customProps: {
         sidebar_is_back_link: true,
         sidebar_icon: 'back-arrow',
@@ -1222,7 +1299,7 @@ module.exports = {
     },
     {
       type: 'category',
-      label: 'Management',
+      label: 'Start',
       collapsible: false,
       customProps: {
         sidebar_is_group_headline: true,
@@ -1231,62 +1308,27 @@ module.exports = {
         {
           type: 'doc',
           id: 'nodejs/how-to/create',
-          label: 'Create Node.js service',
+          label: 'Create a service',
         },
-        {
-          type: 'doc',
-          id: 'nodejs/how-to/upgrade',
-          label: 'Upgrade Node.js service',
-        },
-        {
-          type: 'doc',
-          id: 'nodejs/how-to/controls',
-          label: 'Stop, start & delete Node.js runtime service',
-        },
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Configuration & Environment',
-      collapsible: false,
-      customProps: {
-        sidebar_is_group_headline: true,
-      },
-      items: [
-        {
-          type: 'doc',
-          id: 'nodejs/how-to/env-variables',
-          label: 'Manage environment variables',
-        },
-        {
-          type: 'doc',
-          id: 'nodejs/how-to/customize-runtime',
-          label: 'Customize Node.js runtime',
-        },
-        {
-          type: 'doc',
-          id: 'nodejs/how-to/scaling',
-          label: 'Scale Node.js runtime service',
-        },
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Build & Deployment',
-      collapsible: false,
-      customProps: {
-        sidebar_is_group_headline: true,
-      },
-      items: [
         {
           type: 'doc',
           id: 'nodejs/how-to/build-pipeline',
-          label: 'Configure build & deploy pipeline',
+          label: 'Configure the pipeline',
         },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Deploy',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
         {
           type: 'doc',
           id: 'nodejs/how-to/trigger-pipeline',
-          label: 'Trigger build pipeline',
+          label: 'Trigger the pipeline',
         },
         {
           type: 'doc',
@@ -1302,7 +1344,32 @@ module.exports = {
     },
     {
       type: 'category',
-      label: 'Maintenance & Monitoring',
+      label: 'Configure',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'nodejs/how-to/env-variables',
+          label: 'Environment variables',
+        },
+        {
+          type: 'doc',
+          id: 'nodejs/how-to/customize-runtime',
+          label: 'Customize the runtime',
+        },
+        {
+          type: 'doc',
+          id: 'nodejs/how-to/scaling',
+          label: 'Scaling',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Run and maintain',
       collapsible: false,
       customProps: {
         sidebar_is_group_headline: true,
@@ -1311,12 +1378,22 @@ module.exports = {
         {
           type: 'doc',
           id: 'nodejs/how-to/logs',
-          label: 'Setup & access logs',
+          label: 'Logs',
         },
         {
           type: 'doc',
           id: 'nodejs/how-to/filebrowser',
           label: 'Browse container files',
+        },
+        {
+          type: 'doc',
+          id: 'nodejs/how-to/upgrade',
+          label: 'Upgrade Node.js',
+        },
+        {
+          type: 'doc',
+          id: 'nodejs/how-to/controls',
+          label: 'Stop, start & delete',
         },
       ],
     },
@@ -1332,9 +1409,9 @@ module.exports = {
   ],
   php: [
     {
-      type: 'ref',
-      id: 'homepage',
-      label: 'Back to home',
+      type: 'link',
+      href: '/platform/overview',
+      label: 'Back to Platform',
       customProps: {
         sidebar_is_back_link: true,
         sidebar_icon: 'back-arrow',
@@ -1351,7 +1428,7 @@ module.exports = {
     },
     {
       type: 'category',
-      label: 'Management',
+      label: 'Start',
       collapsible: false,
       customProps: {
         sidebar_is_group_headline: true,
@@ -1360,67 +1437,27 @@ module.exports = {
         {
           type: 'doc',
           id: 'php/how-to/create',
-          label: 'Create PHP service',
+          label: 'Create a service',
         },
-        {
-          type: 'doc',
-          id: 'php/how-to/upgrade',
-          label: 'Upgrade PHP service',
-        },
-        {
-          type: 'doc',
-          id: 'php/how-to/controls',
-          label: 'Stop, start & delete PHP runtime service',
-        },
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Configuration & Environment',
-      collapsible: false,
-      customProps: {
-        sidebar_is_group_headline: true,
-      },
-      items: [
-        {
-          type: 'doc',
-          id: 'php/how-to/env-variables',
-          label: 'Manage environment variables',
-        },
-        {
-          type: 'doc',
-          id: 'php/how-to/customize-runtime',
-          label: 'Customize PHP runtime',
-        },
-        {
-          type: 'doc',
-          id: 'php/how-to/customize-web-server',
-          label: 'Customize web server',
-        },
-        {
-          type: 'doc',
-          id: 'php/how-to/scaling',
-          label: 'Scale PHP runtime service',
-        },
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Build & Deployment',
-      collapsible: false,
-      customProps: {
-        sidebar_is_group_headline: true,
-      },
-      items: [
         {
           type: 'doc',
           id: 'php/how-to/build-pipeline',
-          label: 'Configure build & deploy pipeline',
+          label: 'Configure the pipeline',
         },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Deploy',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
         {
           type: 'doc',
           id: 'php/how-to/trigger-pipeline',
-          label: 'Trigger build pipeline',
+          label: 'Trigger the pipeline',
         },
         {
           type: 'doc',
@@ -1436,7 +1473,37 @@ module.exports = {
     },
     {
       type: 'category',
-      label: 'Maintenance & Monitoring',
+      label: 'Configure',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'php/how-to/env-variables',
+          label: 'Environment variables',
+        },
+        {
+          type: 'doc',
+          id: 'php/how-to/customize-runtime',
+          label: 'Customize the runtime',
+        },
+        {
+          type: 'doc',
+          id: 'php/how-to/customize-web-server',
+          label: 'Customize the web server',
+        },
+        {
+          type: 'doc',
+          id: 'php/how-to/scaling',
+          label: 'Scaling',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Run and maintain',
       collapsible: false,
       customProps: {
         sidebar_is_group_headline: true,
@@ -1445,21 +1512,31 @@ module.exports = {
         {
           type: 'doc',
           id: 'php/how-to/logs',
-          label: 'Setup & access logs',
+          label: 'Logs',
         },
         {
           type: 'doc',
           id: 'php/how-to/filebrowser',
           label: 'Browse container files',
         },
+        {
+          type: 'doc',
+          id: 'php/how-to/upgrade',
+          label: 'Upgrade PHP',
+        },
+        {
+          type: 'doc',
+          id: 'php/how-to/controls',
+          label: 'Stop, start & delete',
+        },
       ],
     },
   ],
   python: [
     {
-      type: 'ref',
-      id: 'homepage',
-      label: 'Back to home',
+      type: 'link',
+      href: '/platform/overview',
+      label: 'Back to Platform',
       customProps: {
         sidebar_is_back_link: true,
         sidebar_icon: 'back-arrow',
@@ -1476,7 +1553,7 @@ module.exports = {
     },
     {
       type: 'category',
-      label: 'Management',
+      label: 'Start',
       collapsible: false,
       customProps: {
         sidebar_is_group_headline: true,
@@ -1485,62 +1562,27 @@ module.exports = {
         {
           type: 'doc',
           id: 'python/how-to/create',
-          label: 'Create Python service',
+          label: 'Create a service',
         },
-        {
-          type: 'doc',
-          id: 'python/how-to/upgrade',
-          label: 'Upgrade Python service',
-        },
-        {
-          type: 'doc',
-          id: 'python/how-to/controls',
-          label: 'Stop, start & delete Python runtime service',
-        },
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Configuration & Environment',
-      collapsible: false,
-      customProps: {
-        sidebar_is_group_headline: true,
-      },
-      items: [
-        {
-          type: 'doc',
-          id: 'python/how-to/env-variables',
-          label: 'Manage environment variables',
-        },
-        {
-          type: 'doc',
-          id: 'python/how-to/customize-runtime',
-          label: 'Customize Python runtime',
-        },
-        {
-          type: 'doc',
-          id: 'python/how-to/scaling',
-          label: 'Scale Python runtime service',
-        },
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Build & Deployment',
-      collapsible: false,
-      customProps: {
-        sidebar_is_group_headline: true,
-      },
-      items: [
         {
           type: 'doc',
           id: 'python/how-to/build-pipeline',
-          label: 'Configure build & deploy pipeline',
+          label: 'Configure the pipeline',
         },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Deploy',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
         {
           type: 'doc',
           id: 'python/how-to/trigger-pipeline',
-          label: 'Trigger build pipeline',
+          label: 'Trigger the pipeline',
         },
         {
           type: 'doc',
@@ -1556,7 +1598,32 @@ module.exports = {
     },
     {
       type: 'category',
-      label: 'Maintenance & Monitoring',
+      label: 'Configure',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'python/how-to/env-variables',
+          label: 'Environment variables',
+        },
+        {
+          type: 'doc',
+          id: 'python/how-to/customize-runtime',
+          label: 'Customize the runtime',
+        },
+        {
+          type: 'doc',
+          id: 'python/how-to/scaling',
+          label: 'Scaling',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Run and maintain',
       collapsible: false,
       customProps: {
         sidebar_is_group_headline: true,
@@ -1565,21 +1632,31 @@ module.exports = {
         {
           type: 'doc',
           id: 'python/how-to/logs',
-          label: 'Setup & access logs',
+          label: 'Logs',
         },
         {
           type: 'doc',
           id: 'python/how-to/filebrowser',
           label: 'Browse container files',
         },
+        {
+          type: 'doc',
+          id: 'python/how-to/upgrade',
+          label: 'Upgrade Python',
+        },
+        {
+          type: 'doc',
+          id: 'python/how-to/controls',
+          label: 'Stop, start & delete',
+        },
       ],
     },
   ],
   go: [
     {
-      type: 'ref',
-      id: 'homepage',
-      label: 'Back to home',
+      type: 'link',
+      href: '/platform/overview',
+      label: 'Back to Platform',
       customProps: {
         sidebar_is_back_link: true,
         sidebar_icon: 'back-arrow',
@@ -1596,7 +1673,7 @@ module.exports = {
     },
     {
       type: 'category',
-      label: 'Management',
+      label: 'Start',
       collapsible: false,
       customProps: {
         sidebar_is_group_headline: true,
@@ -1605,62 +1682,27 @@ module.exports = {
         {
           type: 'doc',
           id: 'go/how-to/create',
-          label: 'Create Go service',
+          label: 'Create a service',
         },
-        {
-          type: 'doc',
-          id: 'go/how-to/upgrade',
-          label: 'Upgrade Go service',
-        },
-        {
-          type: 'doc',
-          id: 'go/how-to/controls',
-          label: 'Stop, start & delete Go runtime service',
-        },
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Configuration & Environment',
-      collapsible: false,
-      customProps: {
-        sidebar_is_group_headline: true,
-      },
-      items: [
-        {
-          type: 'doc',
-          id: 'go/how-to/env-variables',
-          label: 'Manage environment variables',
-        },
-        {
-          type: 'doc',
-          id: 'go/how-to/customize-runtime',
-          label: 'Customize Go runtime',
-        },
-        {
-          type: 'doc',
-          id: 'go/how-to/scaling',
-          label: 'Scale Go runtime service',
-        },
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Build & Deployment',
-      collapsible: false,
-      customProps: {
-        sidebar_is_group_headline: true,
-      },
-      items: [
         {
           type: 'doc',
           id: 'go/how-to/build-pipeline',
-          label: 'Configure build & deploy pipeline',
+          label: 'Configure the pipeline',
         },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Deploy',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
         {
           type: 'doc',
           id: 'go/how-to/trigger-pipeline',
-          label: 'Trigger build pipeline',
+          label: 'Trigger the pipeline',
         },
         {
           type: 'doc',
@@ -1676,7 +1718,32 @@ module.exports = {
     },
     {
       type: 'category',
-      label: 'Maintenance & Monitoring',
+      label: 'Configure',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'go/how-to/env-variables',
+          label: 'Environment variables',
+        },
+        {
+          type: 'doc',
+          id: 'go/how-to/customize-runtime',
+          label: 'Customize the runtime',
+        },
+        {
+          type: 'doc',
+          id: 'go/how-to/scaling',
+          label: 'Scaling',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Run and maintain',
       collapsible: false,
       customProps: {
         sidebar_is_group_headline: true,
@@ -1685,21 +1752,31 @@ module.exports = {
         {
           type: 'doc',
           id: 'go/how-to/logs',
-          label: 'Setup & access logs',
+          label: 'Logs',
         },
         {
           type: 'doc',
           id: 'go/how-to/filebrowser',
           label: 'Browse container files',
         },
+        {
+          type: 'doc',
+          id: 'go/how-to/upgrade',
+          label: 'Upgrade Go',
+        },
+        {
+          type: 'doc',
+          id: 'go/how-to/controls',
+          label: 'Stop, start & delete',
+        },
       ],
     },
   ],
   rust: [
     {
-      type: 'ref',
-      id: 'homepage',
-      label: 'Back to home',
+      type: 'link',
+      href: '/platform/overview',
+      label: 'Back to Platform',
       customProps: {
         sidebar_is_back_link: true,
         sidebar_icon: 'back-arrow',
@@ -1716,7 +1793,7 @@ module.exports = {
     },
     {
       type: 'category',
-      label: 'Management',
+      label: 'Start',
       collapsible: false,
       customProps: {
         sidebar_is_group_headline: true,
@@ -1725,62 +1802,27 @@ module.exports = {
         {
           type: 'doc',
           id: 'rust/how-to/create',
-          label: 'Create Rust service',
+          label: 'Create a service',
         },
-        {
-          type: 'doc',
-          id: 'rust/how-to/upgrade',
-          label: 'Upgrade Rust service',
-        },
-        {
-          type: 'doc',
-          id: 'rust/how-to/controls',
-          label: 'Stop, start & delete Rust runtime service',
-        },
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Configuration & Environment',
-      collapsible: false,
-      customProps: {
-        sidebar_is_group_headline: true,
-      },
-      items: [
-        {
-          type: 'doc',
-          id: 'rust/how-to/env-variables',
-          label: 'Manage environment variables',
-        },
-        {
-          type: 'doc',
-          id: 'rust/how-to/customize-runtime',
-          label: 'Customize Rust runtime',
-        },
-        {
-          type: 'doc',
-          id: 'rust/how-to/scaling',
-          label: 'Scale Rust runtime service',
-        },
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Build & Deployment',
-      collapsible: false,
-      customProps: {
-        sidebar_is_group_headline: true,
-      },
-      items: [
         {
           type: 'doc',
           id: 'rust/how-to/build-pipeline',
-          label: 'Configure build & deploy pipeline',
+          label: 'Configure the pipeline',
         },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Deploy',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
         {
           type: 'doc',
           id: 'rust/how-to/trigger-pipeline',
-          label: 'Trigger build pipeline',
+          label: 'Trigger the pipeline',
         },
         {
           type: 'doc',
@@ -1796,7 +1838,32 @@ module.exports = {
     },
     {
       type: 'category',
-      label: 'Maintenance & Monitoring',
+      label: 'Configure',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'rust/how-to/env-variables',
+          label: 'Environment variables',
+        },
+        {
+          type: 'doc',
+          id: 'rust/how-to/customize-runtime',
+          label: 'Customize the runtime',
+        },
+        {
+          type: 'doc',
+          id: 'rust/how-to/scaling',
+          label: 'Scaling',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Run and maintain',
       collapsible: false,
       customProps: {
         sidebar_is_group_headline: true,
@@ -1805,21 +1872,31 @@ module.exports = {
         {
           type: 'doc',
           id: 'rust/how-to/logs',
-          label: 'Setup & access logs',
+          label: 'Logs',
         },
         {
           type: 'doc',
           id: 'rust/how-to/filebrowser',
           label: 'Browse container files',
         },
+        {
+          type: 'doc',
+          id: 'rust/how-to/upgrade',
+          label: 'Upgrade Rust',
+        },
+        {
+          type: 'doc',
+          id: 'rust/how-to/controls',
+          label: 'Stop, start & delete',
+        },
       ],
     },
   ],
   dotnet: [
     {
-      type: 'ref',
-      id: 'homepage',
-      label: 'Back to home',
+      type: 'link',
+      href: '/platform/overview',
+      label: 'Back to Platform',
       customProps: {
         sidebar_is_back_link: true,
         sidebar_icon: 'back-arrow',
@@ -1836,7 +1913,7 @@ module.exports = {
     },
     {
       type: 'category',
-      label: 'Management',
+      label: 'Start',
       collapsible: false,
       customProps: {
         sidebar_is_group_headline: true,
@@ -1845,62 +1922,27 @@ module.exports = {
         {
           type: 'doc',
           id: 'dotnet/how-to/create',
-          label: 'Create .NET service',
+          label: 'Create a service',
         },
-        {
-          type: 'doc',
-          id: 'dotnet/how-to/upgrade',
-          label: 'Upgrade .NET service',
-        },
-        {
-          type: 'doc',
-          id: 'dotnet/how-to/controls',
-          label: 'Stop, start & delete .NET runtime service',
-        },
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Configuration & Environment',
-      collapsible: false,
-      customProps: {
-        sidebar_is_group_headline: true,
-      },
-      items: [
-        {
-          type: 'doc',
-          id: 'dotnet/how-to/env-variables',
-          label: 'Manage environment variables',
-        },
-        {
-          type: 'doc',
-          id: 'dotnet/how-to/customize-runtime',
-          label: 'Customize .NET runtime',
-        },
-        {
-          type: 'doc',
-          id: 'dotnet/how-to/scaling',
-          label: 'Scale .NET runtime service',
-        },
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Build & Deployment',
-      collapsible: false,
-      customProps: {
-        sidebar_is_group_headline: true,
-      },
-      items: [
         {
           type: 'doc',
           id: 'dotnet/how-to/build-pipeline',
-          label: 'Configure build & deploy pipeline',
+          label: 'Configure the pipeline',
         },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Deploy',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
         {
           type: 'doc',
           id: 'dotnet/how-to/trigger-pipeline',
-          label: 'Trigger build pipeline',
+          label: 'Trigger the pipeline',
         },
         {
           type: 'doc',
@@ -1916,7 +1958,32 @@ module.exports = {
     },
     {
       type: 'category',
-      label: 'Maintenance & Monitoring',
+      label: 'Configure',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'dotnet/how-to/env-variables',
+          label: 'Environment variables',
+        },
+        {
+          type: 'doc',
+          id: 'dotnet/how-to/customize-runtime',
+          label: 'Customize the runtime',
+        },
+        {
+          type: 'doc',
+          id: 'dotnet/how-to/scaling',
+          label: 'Scaling',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Run and maintain',
       collapsible: false,
       customProps: {
         sidebar_is_group_headline: true,
@@ -1925,21 +1992,31 @@ module.exports = {
         {
           type: 'doc',
           id: 'dotnet/how-to/logs',
-          label: 'Setup & access logs',
+          label: 'Logs',
         },
         {
           type: 'doc',
           id: 'dotnet/how-to/filebrowser',
           label: 'Browse container files',
         },
+        {
+          type: 'doc',
+          id: 'dotnet/how-to/upgrade',
+          label: 'Upgrade .NET',
+        },
+        {
+          type: 'doc',
+          id: 'dotnet/how-to/controls',
+          label: 'Stop, start & delete',
+        },
       ],
     },
   ],
   java: [
     {
-      type: 'ref',
-      id: 'homepage',
-      label: 'Back to home',
+      type: 'link',
+      href: '/platform/overview',
+      label: 'Back to Platform',
       customProps: {
         sidebar_is_back_link: true,
         sidebar_icon: 'back-arrow',
@@ -1956,7 +2033,7 @@ module.exports = {
     },
     {
       type: 'category',
-      label: 'Management',
+      label: 'Start',
       collapsible: false,
       customProps: {
         sidebar_is_group_headline: true,
@@ -1965,62 +2042,27 @@ module.exports = {
         {
           type: 'doc',
           id: 'java/how-to/create',
-          label: 'Create Java service',
+          label: 'Create a service',
         },
-        {
-          type: 'doc',
-          id: 'java/how-to/upgrade',
-          label: 'Upgrade Java service',
-        },
-        {
-          type: 'doc',
-          id: 'java/how-to/controls',
-          label: 'Stop, start & delete Java runtime service',
-        },
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Configuration & Environment',
-      collapsible: false,
-      customProps: {
-        sidebar_is_group_headline: true,
-      },
-      items: [
-        {
-          type: 'doc',
-          id: 'java/how-to/env-variables',
-          label: 'Manage environment variables',
-        },
-        {
-          type: 'doc',
-          id: 'java/how-to/customize-runtime',
-          label: 'Customize Java runtime',
-        },
-        {
-          type: 'doc',
-          id: 'java/how-to/scaling',
-          label: 'Scale Java runtime service',
-        },
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Build & Deployment',
-      collapsible: false,
-      customProps: {
-        sidebar_is_group_headline: true,
-      },
-      items: [
         {
           type: 'doc',
           id: 'java/how-to/build-pipeline',
-          label: 'Configure build & deploy pipeline',
+          label: 'Configure the pipeline',
         },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Deploy',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
         {
           type: 'doc',
           id: 'java/how-to/trigger-pipeline',
-          label: 'Trigger build pipeline',
+          label: 'Trigger the pipeline',
         },
         {
           type: 'doc',
@@ -2036,7 +2078,32 @@ module.exports = {
     },
     {
       type: 'category',
-      label: 'Maintenance & Monitoring',
+      label: 'Configure',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'java/how-to/env-variables',
+          label: 'Environment variables',
+        },
+        {
+          type: 'doc',
+          id: 'java/how-to/customize-runtime',
+          label: 'Customize the runtime',
+        },
+        {
+          type: 'doc',
+          id: 'java/how-to/scaling',
+          label: 'Scaling',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Run and maintain',
       collapsible: false,
       customProps: {
         sidebar_is_group_headline: true,
@@ -2045,21 +2112,31 @@ module.exports = {
         {
           type: 'doc',
           id: 'java/how-to/logs',
-          label: 'Setup & access logs',
+          label: 'Logs',
         },
         {
           type: 'doc',
           id: 'java/how-to/filebrowser',
           label: 'Browse container files',
         },
+        {
+          type: 'doc',
+          id: 'java/how-to/upgrade',
+          label: 'Upgrade Java',
+        },
+        {
+          type: 'doc',
+          id: 'java/how-to/controls',
+          label: 'Stop, start & delete',
+        },
       ],
     },
   ],
   nginx: [
     {
-      type: 'ref',
-      id: 'homepage',
-      label: 'Back to home',
+      type: 'link',
+      href: '/platform/overview',
+      label: 'Back to Platform',
       customProps: {
         sidebar_is_back_link: true,
         sidebar_icon: 'back-arrow',
@@ -2076,7 +2153,7 @@ module.exports = {
     },
     {
       type: 'category',
-      label: 'Management',
+      label: 'Start',
       collapsible: false,
       customProps: {
         sidebar_is_group_headline: true,
@@ -2085,67 +2162,27 @@ module.exports = {
         {
           type: 'doc',
           id: 'nginx/how-to/create',
-          label: 'Create Nginx static service',
+          label: 'Create a service',
         },
-        {
-          type: 'doc',
-          id: 'nginx/how-to/upgrade',
-          label: 'Upgrade Nginx service',
-        },
-        {
-          type: 'doc',
-          id: 'nginx/how-to/controls',
-          label: 'Stop, start & delete Nginx static service',
-        },
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Configuration & Environment',
-      collapsible: false,
-      customProps: {
-        sidebar_is_group_headline: true,
-      },
-      items: [
-        {
-          type: 'doc',
-          id: 'nginx/how-to/env-variables',
-          label: 'Manage environment variables',
-        },
-        {
-          type: 'doc',
-          id: 'nginx/how-to/customize-runtime',
-          label: 'Customize Nginx static runtime',
-        },
-        {
-          type: 'doc',
-          id: 'nginx/how-to/customize-web-server',
-          label: 'Customize web server',
-        },
-        {
-          type: 'doc',
-          id: 'nginx/how-to/scaling',
-          label: 'Scale Nginx static service',
-        },
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Build & Deployment',
-      collapsible: false,
-      customProps: {
-        sidebar_is_group_headline: true,
-      },
-      items: [
         {
           type: 'doc',
           id: 'nginx/how-to/build-pipeline',
-          label: 'Configure build & deploy pipeline',
+          label: 'Configure the pipeline',
         },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Deploy',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
         {
           type: 'doc',
           id: 'nginx/how-to/trigger-pipeline',
-          label: 'Trigger build pipeline',
+          label: 'Trigger the pipeline',
         },
         {
           type: 'doc',
@@ -2156,7 +2193,37 @@ module.exports = {
     },
     {
       type: 'category',
-      label: 'Maintenance & Monitoring',
+      label: 'Configure',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'nginx/how-to/env-variables',
+          label: 'Environment variables',
+        },
+        {
+          type: 'doc',
+          id: 'nginx/how-to/customize-runtime',
+          label: 'Customize the runtime',
+        },
+        {
+          type: 'doc',
+          id: 'nginx/how-to/customize-web-server',
+          label: 'Customize the web server',
+        },
+        {
+          type: 'doc',
+          id: 'nginx/how-to/scaling',
+          label: 'Scaling',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Run and maintain',
       collapsible: false,
       customProps: {
         sidebar_is_group_headline: true,
@@ -2165,12 +2232,22 @@ module.exports = {
         {
           type: 'doc',
           id: 'nginx/how-to/logs',
-          label: 'Setup & access logs',
+          label: 'Logs',
         },
         {
           type: 'doc',
           id: 'nginx/how-to/filebrowser',
           label: 'Browse container files',
+        },
+        {
+          type: 'doc',
+          id: 'nginx/how-to/upgrade',
+          label: 'Upgrade Nginx',
+        },
+        {
+          type: 'doc',
+          id: 'nginx/how-to/controls',
+          label: 'Stop, start & delete',
         },
       ],
     },
@@ -2186,9 +2263,9 @@ module.exports = {
   ],
   static: [
     {
-      type: 'ref',
-      id: 'homepage',
-      label: 'Back to home',
+      type: 'link',
+      href: '/platform/overview',
+      label: 'Back to Platform',
       customProps: {
         sidebar_is_back_link: true,
         sidebar_icon: 'back-arrow',
@@ -2206,9 +2283,9 @@ module.exports = {
   ],
   ubuntu: [
     {
-      type: 'ref',
-      id: 'homepage',
-      label: 'Back to home',
+      type: 'link',
+      href: '/platform/overview',
+      label: 'Back to Platform',
       customProps: {
         sidebar_is_back_link: true,
         sidebar_icon: 'back-arrow',
@@ -2225,7 +2302,7 @@ module.exports = {
     },
     {
       type: 'category',
-      label: 'Management',
+      label: 'Start',
       collapsible: false,
       customProps: {
         sidebar_is_group_headline: true,
@@ -2234,62 +2311,27 @@ module.exports = {
         {
           type: 'doc',
           id: 'ubuntu/how-to/create',
-          label: 'Create Ubuntu service',
+          label: 'Create a service',
         },
-        {
-          type: 'doc',
-          id: 'ubuntu/how-to/upgrade',
-          label: 'Upgrade Ubuntu service',
-        },
-        {
-          type: 'doc',
-          id: 'ubuntu/how-to/controls',
-          label: 'Stop, start & delete Ubuntu runtime service',
-        },
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Configuration & Environment',
-      collapsible: false,
-      customProps: {
-        sidebar_is_group_headline: true,
-      },
-      items: [
-        {
-          type: 'doc',
-          id: 'ubuntu/how-to/env-variables',
-          label: 'Manage environment variables',
-        },
-        {
-          type: 'doc',
-          id: 'ubuntu/how-to/customize-runtime',
-          label: 'Customize Ubuntu runtime',
-        },
-        {
-          type: 'doc',
-          id: 'ubuntu/how-to/scaling',
-          label: 'Scale Ubuntu runtime service',
-        },
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Build & Deployment',
-      collapsible: false,
-      customProps: {
-        sidebar_is_group_headline: true,
-      },
-      items: [
         {
           type: 'doc',
           id: 'ubuntu/how-to/build-pipeline',
-          label: 'Configure build & deploy pipeline',
+          label: 'Configure the pipeline',
         },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Deploy',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
         {
           type: 'doc',
           id: 'ubuntu/how-to/trigger-pipeline',
-          label: 'Trigger build pipeline',
+          label: 'Trigger the pipeline',
         },
         {
           type: 'doc',
@@ -2305,7 +2347,32 @@ module.exports = {
     },
     {
       type: 'category',
-      label: 'Maintenance & Monitoring',
+      label: 'Configure',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'ubuntu/how-to/env-variables',
+          label: 'Environment variables',
+        },
+        {
+          type: 'doc',
+          id: 'ubuntu/how-to/customize-runtime',
+          label: 'Customize the runtime',
+        },
+        {
+          type: 'doc',
+          id: 'ubuntu/how-to/scaling',
+          label: 'Scaling',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Run and maintain',
       collapsible: false,
       customProps: {
         sidebar_is_group_headline: true,
@@ -2314,21 +2381,31 @@ module.exports = {
         {
           type: 'doc',
           id: 'ubuntu/how-to/logs',
-          label: 'Setup & access logs',
+          label: 'Logs',
         },
         {
           type: 'doc',
           id: 'ubuntu/how-to/filebrowser',
           label: 'Browse container files',
         },
+        {
+          type: 'doc',
+          id: 'ubuntu/how-to/upgrade',
+          label: 'Upgrade Ubuntu',
+        },
+        {
+          type: 'doc',
+          id: 'ubuntu/how-to/controls',
+          label: 'Stop, start & delete',
+        },
       ],
     },
   ],
   alpine: [
     {
-      type: 'ref',
-      id: 'homepage',
-      label: 'Back to home',
+      type: 'link',
+      href: '/platform/overview',
+      label: 'Back to Platform',
       customProps: {
         sidebar_is_back_link: true,
         sidebar_icon: 'back-arrow',
@@ -2345,7 +2422,7 @@ module.exports = {
     },
     {
       type: 'category',
-      label: 'Management',
+      label: 'Start',
       collapsible: false,
       customProps: {
         sidebar_is_group_headline: true,
@@ -2354,62 +2431,27 @@ module.exports = {
         {
           type: 'doc',
           id: 'alpine/how-to/create',
-          label: 'Create Alpine service',
+          label: 'Create a service',
         },
-        {
-          type: 'doc',
-          id: 'alpine/how-to/upgrade',
-          label: 'Upgrade Alpine service',
-        },
-        {
-          type: 'doc',
-          id: 'alpine/how-to/controls',
-          label: 'Stop, start & delete Alpine runtime service',
-        },
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Configuration & Environment',
-      collapsible: false,
-      customProps: {
-        sidebar_is_group_headline: true,
-      },
-      items: [
-        {
-          type: 'doc',
-          id: 'alpine/how-to/env-variables',
-          label: 'Manage environment variables',
-        },
-        {
-          type: 'doc',
-          id: 'alpine/how-to/customize-runtime',
-          label: 'Customize Alpine runtime',
-        },
-        {
-          type: 'doc',
-          id: 'alpine/how-to/scaling',
-          label: 'Scale Alpine runtime service',
-        },
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Build & Deployment',
-      collapsible: false,
-      customProps: {
-        sidebar_is_group_headline: true,
-      },
-      items: [
         {
           type: 'doc',
           id: 'alpine/how-to/build-pipeline',
-          label: 'Configure build & deploy pipeline',
+          label: 'Configure the pipeline',
         },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Deploy',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
         {
           type: 'doc',
           id: 'alpine/how-to/trigger-pipeline',
-          label: 'Trigger build pipeline',
+          label: 'Trigger the pipeline',
         },
         {
           type: 'doc',
@@ -2425,7 +2467,32 @@ module.exports = {
     },
     {
       type: 'category',
-      label: 'Maintenance & Monitoring',
+      label: 'Configure',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'alpine/how-to/env-variables',
+          label: 'Environment variables',
+        },
+        {
+          type: 'doc',
+          id: 'alpine/how-to/customize-runtime',
+          label: 'Customize the runtime',
+        },
+        {
+          type: 'doc',
+          id: 'alpine/how-to/scaling',
+          label: 'Scaling',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Run and maintain',
       collapsible: false,
       customProps: {
         sidebar_is_group_headline: true,
@@ -2434,21 +2501,31 @@ module.exports = {
         {
           type: 'doc',
           id: 'alpine/how-to/logs',
-          label: 'Setup & access logs',
+          label: 'Logs',
         },
         {
           type: 'doc',
           id: 'alpine/how-to/filebrowser',
           label: 'Browse container files',
         },
+        {
+          type: 'doc',
+          id: 'alpine/how-to/upgrade',
+          label: 'Upgrade Alpine',
+        },
+        {
+          type: 'doc',
+          id: 'alpine/how-to/controls',
+          label: 'Stop, start & delete',
+        },
       ],
     },
   ],
   docker: [
     {
-      type: 'ref',
-      id: 'homepage',
-      label: 'Back to home',
+      type: 'link',
+      href: '/platform/overview',
+      label: 'Back to Platform',
       customProps: {
         sidebar_is_back_link: true,
         sidebar_icon: 'back-arrow',
@@ -2466,9 +2543,9 @@ module.exports = {
   ],
   swarm: [
     {
-      type: 'ref',
-      id: 'homepage',
-      label: 'Back to home',
+      type: 'link',
+      href: '/platform/overview',
+      label: 'Back to Platform',
       customProps: {
         sidebar_is_back_link: true,
         sidebar_icon: 'back-arrow',
@@ -2515,15 +2592,6 @@ module.exports = {
     },
   ],
   mate: [
-    {
-      type: 'ref',
-      id: 'homepage',
-      label: 'Back to home',
-      customProps: {
-        sidebar_is_back_link: true,
-        sidebar_icon: 'back-arrow',
-      },
-    },
     {
       type: 'doc',
       id: 'mate/overview',
@@ -2607,15 +2675,6 @@ module.exports = {
     },
   ],
   zbox: [
-    {
-      type: 'ref',
-      id: 'homepage',
-      label: 'Back to home',
-      customProps: {
-        sidebar_is_back_link: true,
-        sidebar_icon: 'back-arrow',
-      },
-    },
     {
       type: 'doc',
       id: 'zbox/overview',
@@ -2753,9 +2812,9 @@ module.exports = {
   ],
   mariadb: [
     {
-      type: 'ref',
-      id: 'homepage',
-      label: 'Back to home',
+      type: 'link',
+      href: '/platform/overview',
+      label: 'Back to Platform',
       customProps: {
         sidebar_is_back_link: true,
         sidebar_icon: 'back-arrow',
@@ -2847,9 +2906,9 @@ module.exports = {
   ],
   postgresql: [
     {
-      type: 'ref',
-      id: 'homepage',
-      label: 'Back to home',
+      type: 'link',
+      href: '/platform/overview',
+      label: 'Back to Platform',
       customProps: {
         sidebar_is_back_link: true,
         sidebar_icon: 'back-arrow',
@@ -2922,9 +2981,9 @@ module.exports = {
   ],
   elasticsearch: [
     {
-      type: 'ref',
-      id: 'homepage',
-      label: 'Back to home',
+      type: 'link',
+      href: '/platform/overview',
+      label: 'Back to Platform',
       customProps: {
         sidebar_is_back_link: true,
         sidebar_icon: 'back-arrow',
@@ -2942,9 +3001,9 @@ module.exports = {
   ],
   typesense: [
     {
-      type: 'ref',
-      id: 'homepage',
-      label: 'Back to home',
+      type: 'link',
+      href: '/platform/overview',
+      label: 'Back to Platform',
       customProps: {
         sidebar_is_back_link: true,
         sidebar_icon: 'back-arrow',
@@ -2962,9 +3021,9 @@ module.exports = {
   ],
   meilisearch: [
     {
-      type: 'ref',
-      id: 'homepage',
-      label: 'Back to home',
+      type: 'link',
+      href: '/platform/overview',
+      label: 'Back to Platform',
       customProps: {
         sidebar_is_back_link: true,
         sidebar_icon: 'back-arrow',
@@ -2982,9 +3041,9 @@ module.exports = {
   ],
   valkey: [
     {
-      type: 'ref',
-      id: 'homepage',
-      label: 'Back to home',
+      type: 'link',
+      href: '/platform/overview',
+      label: 'Back to Platform',
       customProps: {
         sidebar_is_back_link: true,
         sidebar_icon: 'back-arrow',
@@ -3002,9 +3061,9 @@ module.exports = {
   ],
   qdrant: [
     {
-      type: 'ref',
-      id: 'homepage',
-      label: 'Back to home',
+      type: 'link',
+      href: '/platform/overview',
+      label: 'Back to Platform',
       customProps: {
         sidebar_is_back_link: true,
         sidebar_icon: 'back-arrow',
@@ -3022,9 +3081,9 @@ module.exports = {
   ],
   nats: [
     {
-      type: 'ref',
-      id: 'homepage',
-      label: 'Back to home',
+      type: 'link',
+      href: '/platform/overview',
+      label: 'Back to Platform',
       customProps: {
         sidebar_is_back_link: true,
         sidebar_icon: 'back-arrow',
@@ -3042,9 +3101,9 @@ module.exports = {
   ],
   kafka: [
     {
-      type: 'ref',
-      id: 'homepage',
-      label: 'Back to home',
+      type: 'link',
+      href: '/platform/overview',
+      label: 'Back to Platform',
       customProps: {
         sidebar_is_back_link: true,
         sidebar_icon: 'back-arrow',
@@ -3062,9 +3121,9 @@ module.exports = {
   ],
   clickhouse: [
     {
-      type: 'ref',
-      id: 'homepage',
-      label: 'Back to home',
+      type: 'link',
+      href: '/platform/overview',
+      label: 'Back to Platform',
       customProps: {
         sidebar_is_back_link: true,
         sidebar_icon: 'back-arrow',
@@ -3082,9 +3141,9 @@ module.exports = {
   ],
   storage: [
     {
-      type: 'ref',
-      id: 'homepage',
-      label: 'Back to home',
+      type: 'link',
+      href: '/platform/overview',
+      label: 'Back to Platform',
       customProps: {
         sidebar_is_back_link: true,
         sidebar_icon: 'back-arrow',
@@ -3102,9 +3161,9 @@ module.exports = {
   ],
   localstorage: [
     {
-      type: 'ref',
-      id: 'homepage',
-      label: 'Back to home',
+      type: 'link',
+      href: '/platform/overview',
+      label: 'Back to Platform',
       customProps: {
         sidebar_is_back_link: true,
         sidebar_icon: 'back-arrow',
@@ -3162,9 +3221,9 @@ module.exports = {
   ],
   seaweedfs: [
     {
-      type: 'ref',
-      id: 'homepage',
-      label: 'Back to home',
+      type: 'link',
+      href: '/platform/overview',
+      label: 'Back to Platform',
       customProps: {
         sidebar_is_back_link: true,
         sidebar_icon: 'back-arrow',
@@ -3198,9 +3257,9 @@ module.exports = {
   ],
   sharedstorage: [
     {
-      type: 'ref',
-      id: 'homepage',
-      label: 'Back to home',
+      type: 'link',
+      href: '/platform/overview',
+      label: 'Back to Platform',
       customProps: {
         sidebar_is_back_link: true,
         sidebar_icon: 'back-arrow',
@@ -3218,9 +3277,9 @@ module.exports = {
   ],
   objectstorage: [
     {
-      type: 'ref',
-      id: 'homepage',
-      label: 'Back to home',
+      type: 'link',
+      href: '/platform/overview',
+      label: 'Back to Platform',
       customProps: {
         sidebar_is_back_link: true,
         sidebar_icon: 'back-arrow',
@@ -3274,9 +3333,9 @@ module.exports = {
   ],
   deno: [
     {
-      type: 'ref',
-      id: 'homepage',
-      label: 'Back to home',
+      type: 'link',
+      href: '/platform/overview',
+      label: 'Back to Platform',
       customProps: {
         sidebar_is_back_link: true,
         sidebar_icon: 'back-arrow',
@@ -3293,7 +3352,7 @@ module.exports = {
     },
     {
       type: 'category',
-      label: 'Management',
+      label: 'Start',
       collapsible: false,
       customProps: {
         sidebar_is_group_headline: true,
@@ -3302,62 +3361,27 @@ module.exports = {
         {
           type: 'doc',
           id: 'deno/how-to/create',
-          label: 'Create Deno service',
+          label: 'Create a service',
         },
-        {
-          type: 'doc',
-          id: 'deno/how-to/upgrade',
-          label: 'Upgrade Deno service',
-        },
-        {
-          type: 'doc',
-          id: 'deno/how-to/controls',
-          label: 'Stop, start & delete Deno runtime service',
-        },
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Configuration & Environment',
-      collapsible: false,
-      customProps: {
-        sidebar_is_group_headline: true,
-      },
-      items: [
-        {
-          type: 'doc',
-          id: 'deno/how-to/env-variables',
-          label: 'Manage environment variables',
-        },
-        {
-          type: 'doc',
-          id: 'deno/how-to/customize-runtime',
-          label: 'Customize Deno runtime',
-        },
-        {
-          type: 'doc',
-          id: 'deno/how-to/scaling',
-          label: 'Scale Deno runtime service',
-        },
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Build & Deployment',
-      collapsible: false,
-      customProps: {
-        sidebar_is_group_headline: true,
-      },
-      items: [
         {
           type: 'doc',
           id: 'deno/how-to/build-pipeline',
-          label: 'Configure build & deploy pipeline',
+          label: 'Configure the pipeline',
         },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Deploy',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
         {
           type: 'doc',
           id: 'deno/how-to/trigger-pipeline',
-          label: 'Trigger build pipeline',
+          label: 'Trigger the pipeline',
         },
         {
           type: 'doc',
@@ -3373,7 +3397,32 @@ module.exports = {
     },
     {
       type: 'category',
-      label: 'Maintenance & Monitoring',
+      label: 'Configure',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'deno/how-to/env-variables',
+          label: 'Environment variables',
+        },
+        {
+          type: 'doc',
+          id: 'deno/how-to/customize-runtime',
+          label: 'Customize the runtime',
+        },
+        {
+          type: 'doc',
+          id: 'deno/how-to/scaling',
+          label: 'Scaling',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Run and maintain',
       collapsible: false,
       customProps: {
         sidebar_is_group_headline: true,
@@ -3382,21 +3431,31 @@ module.exports = {
         {
           type: 'doc',
           id: 'deno/how-to/logs',
-          label: 'Setup & access logs',
+          label: 'Logs',
         },
         {
           type: 'doc',
           id: 'deno/how-to/filebrowser',
           label: 'Browse container files',
         },
+        {
+          type: 'doc',
+          id: 'deno/how-to/upgrade',
+          label: 'Upgrade Deno',
+        },
+        {
+          type: 'doc',
+          id: 'deno/how-to/controls',
+          label: 'Stop, start & delete',
+        },
       ],
     },
   ],
   bun: [
     {
-      type: 'ref',
-      id: 'homepage',
-      label: 'Back to home',
+      type: 'link',
+      href: '/platform/overview',
+      label: 'Back to Platform',
       customProps: {
         sidebar_is_back_link: true,
         sidebar_icon: 'back-arrow',
@@ -3413,7 +3472,7 @@ module.exports = {
     },
     {
       type: 'category',
-      label: 'Management',
+      label: 'Start',
       collapsible: false,
       customProps: {
         sidebar_is_group_headline: true,
@@ -3422,62 +3481,27 @@ module.exports = {
         {
           type: 'doc',
           id: 'bun/how-to/create',
-          label: 'Create Bun service',
+          label: 'Create a service',
         },
-        {
-          type: 'doc',
-          id: 'bun/how-to/upgrade',
-          label: 'Upgrade Bun service',
-        },
-        {
-          type: 'doc',
-          id: 'bun/how-to/controls',
-          label: 'Stop, start & delete Bun runtime service',
-        },
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Configuration & Environment',
-      collapsible: false,
-      customProps: {
-        sidebar_is_group_headline: true,
-      },
-      items: [
-        {
-          type: 'doc',
-          id: 'bun/how-to/env-variables',
-          label: 'Manage environment variables',
-        },
-        {
-          type: 'doc',
-          id: 'bun/how-to/customize-runtime',
-          label: 'Customize Bun runtime',
-        },
-        {
-          type: 'doc',
-          id: 'bun/how-to/scaling',
-          label: 'Scale Bun runtime service',
-        },
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Build & Deployment',
-      collapsible: false,
-      customProps: {
-        sidebar_is_group_headline: true,
-      },
-      items: [
         {
           type: 'doc',
           id: 'bun/how-to/build-pipeline',
-          label: 'Configure build & deploy pipeline',
+          label: 'Configure the pipeline',
         },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Deploy',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
         {
           type: 'doc',
           id: 'bun/how-to/trigger-pipeline',
-          label: 'Trigger build pipeline',
+          label: 'Trigger the pipeline',
         },
         {
           type: 'doc',
@@ -3493,7 +3517,32 @@ module.exports = {
     },
     {
       type: 'category',
-      label: 'Maintenance & Monitoring',
+      label: 'Configure',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'bun/how-to/env-variables',
+          label: 'Environment variables',
+        },
+        {
+          type: 'doc',
+          id: 'bun/how-to/customize-runtime',
+          label: 'Customize the runtime',
+        },
+        {
+          type: 'doc',
+          id: 'bun/how-to/scaling',
+          label: 'Scaling',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Run and maintain',
       collapsible: false,
       customProps: {
         sidebar_is_group_headline: true,
@@ -3502,21 +3551,31 @@ module.exports = {
         {
           type: 'doc',
           id: 'bun/how-to/logs',
-          label: 'Setup & access logs',
+          label: 'Logs',
         },
         {
           type: 'doc',
           id: 'bun/how-to/filebrowser',
           label: 'Browse container files',
         },
+        {
+          type: 'doc',
+          id: 'bun/how-to/upgrade',
+          label: 'Upgrade Bun',
+        },
+        {
+          type: 'doc',
+          id: 'bun/how-to/controls',
+          label: 'Stop, start & delete',
+        },
       ],
     },
   ],
   gleam: [
     {
-      type: 'ref',
-      id: 'homepage',
-      label: 'Back to home',
+      type: 'link',
+      href: '/platform/overview',
+      label: 'Back to Platform',
       customProps: {
         sidebar_is_back_link: true,
         sidebar_icon: 'back-arrow',
@@ -3533,7 +3592,7 @@ module.exports = {
     },
     {
       type: 'category',
-      label: 'Management',
+      label: 'Start',
       collapsible: false,
       customProps: {
         sidebar_is_group_headline: true,
@@ -3542,62 +3601,27 @@ module.exports = {
         {
           type: 'doc',
           id: 'gleam/how-to/create',
-          label: 'Create Gleam service',
+          label: 'Create a service',
         },
-        {
-          type: 'doc',
-          id: 'gleam/how-to/upgrade',
-          label: 'Upgrade Gleam service',
-        },
-        {
-          type: 'doc',
-          id: 'gleam/how-to/controls',
-          label: 'Stop, start & delete Gleam runtime service',
-        },
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Configuration & Environment',
-      collapsible: false,
-      customProps: {
-        sidebar_is_group_headline: true,
-      },
-      items: [
-        {
-          type: 'doc',
-          id: 'gleam/how-to/env-variables',
-          label: 'Manage environment variables',
-        },
-        {
-          type: 'doc',
-          id: 'gleam/how-to/customize-runtime',
-          label: 'Customize Gleam runtime',
-        },
-        {
-          type: 'doc',
-          id: 'gleam/how-to/scaling',
-          label: 'Scale Gleam runtime service',
-        },
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Build & Deployment',
-      collapsible: false,
-      customProps: {
-        sidebar_is_group_headline: true,
-      },
-      items: [
         {
           type: 'doc',
           id: 'gleam/how-to/build-pipeline',
-          label: 'Configure build & deploy pipeline',
+          label: 'Configure the pipeline',
         },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Deploy',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
         {
           type: 'doc',
           id: 'gleam/how-to/trigger-pipeline',
-          label: 'Trigger build pipeline',
+          label: 'Trigger the pipeline',
         },
         {
           type: 'doc',
@@ -3613,7 +3637,32 @@ module.exports = {
     },
     {
       type: 'category',
-      label: 'Maintenance & Monitoring',
+      label: 'Configure',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'gleam/how-to/env-variables',
+          label: 'Environment variables',
+        },
+        {
+          type: 'doc',
+          id: 'gleam/how-to/customize-runtime',
+          label: 'Customize the runtime',
+        },
+        {
+          type: 'doc',
+          id: 'gleam/how-to/scaling',
+          label: 'Scaling',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Run and maintain',
       collapsible: false,
       customProps: {
         sidebar_is_group_headline: true,
@@ -3622,21 +3671,31 @@ module.exports = {
         {
           type: 'doc',
           id: 'gleam/how-to/logs',
-          label: 'Setup & access logs',
+          label: 'Logs',
         },
         {
           type: 'doc',
           id: 'gleam/how-to/filebrowser',
           label: 'Browse container files',
         },
+        {
+          type: 'doc',
+          id: 'gleam/how-to/upgrade',
+          label: 'Upgrade Gleam',
+        },
+        {
+          type: 'doc',
+          id: 'gleam/how-to/controls',
+          label: 'Stop, start & delete',
+        },
       ],
     },
   ],
   ruby: [
     {
-      type: 'ref',
-      id: 'homepage',
-      label: 'Back to home',
+      type: 'link',
+      href: '/platform/overview',
+      label: 'Back to Platform',
       customProps: {
         sidebar_is_back_link: true,
         sidebar_icon: 'back-arrow',
@@ -3653,7 +3712,7 @@ module.exports = {
     },
     {
       type: 'category',
-      label: 'Management',
+      label: 'Start',
       collapsible: false,
       customProps: {
         sidebar_is_group_headline: true,
@@ -3662,62 +3721,27 @@ module.exports = {
         {
           type: 'doc',
           id: 'ruby/how-to/create',
-          label: 'Create Ruby service',
+          label: 'Create a service',
         },
-        {
-          type: 'doc',
-          id: 'ruby/how-to/upgrade',
-          label: 'Upgrade Ruby service',
-        },
-        {
-          type: 'doc',
-          id: 'ruby/how-to/controls',
-          label: 'Stop, start & delete Ruby runtime service',
-        },
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Configuration & Environment',
-      collapsible: false,
-      customProps: {
-        sidebar_is_group_headline: true,
-      },
-      items: [
-        {
-          type: 'doc',
-          id: 'ruby/how-to/env-variables',
-          label: 'Manage environment variables',
-        },
-        {
-          type: 'doc',
-          id: 'ruby/how-to/customize-runtime',
-          label: 'Customize Ruby runtime',
-        },
-        {
-          type: 'doc',
-          id: 'ruby/how-to/scaling',
-          label: 'Scale Ruby runtime service',
-        },
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Build & Deployment',
-      collapsible: false,
-      customProps: {
-        sidebar_is_group_headline: true,
-      },
-      items: [
         {
           type: 'doc',
           id: 'ruby/how-to/build-pipeline',
-          label: 'Configure build & deploy pipeline',
+          label: 'Configure the pipeline',
         },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Deploy',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
         {
           type: 'doc',
           id: 'ruby/how-to/trigger-pipeline',
-          label: 'Trigger build pipeline',
+          label: 'Trigger the pipeline',
         },
         {
           type: 'doc',
@@ -3733,7 +3757,32 @@ module.exports = {
     },
     {
       type: 'category',
-      label: 'Maintenance & Monitoring',
+      label: 'Configure',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'ruby/how-to/env-variables',
+          label: 'Environment variables',
+        },
+        {
+          type: 'doc',
+          id: 'ruby/how-to/customize-runtime',
+          label: 'Customize the runtime',
+        },
+        {
+          type: 'doc',
+          id: 'ruby/how-to/scaling',
+          label: 'Scaling',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Run and maintain',
       collapsible: false,
       customProps: {
         sidebar_is_group_headline: true,
@@ -3742,21 +3791,31 @@ module.exports = {
         {
           type: 'doc',
           id: 'ruby/how-to/logs',
-          label: 'Setup & access logs',
+          label: 'Logs',
         },
         {
           type: 'doc',
           id: 'ruby/how-to/filebrowser',
           label: 'Browse container files',
         },
+        {
+          type: 'doc',
+          id: 'ruby/how-to/upgrade',
+          label: 'Upgrade Ruby',
+        },
+        {
+          type: 'doc',
+          id: 'ruby/how-to/controls',
+          label: 'Stop, start & delete',
+        },
       ],
     },
   ],
   elixir: [
     {
-      type: 'ref',
-      id: 'homepage',
-      label: 'Back to home',
+      type: 'link',
+      href: '/platform/overview',
+      label: 'Back to Platform',
       customProps: {
         sidebar_is_back_link: true,
         sidebar_icon: 'back-arrow',
@@ -3773,7 +3832,7 @@ module.exports = {
     },
     {
       type: 'category',
-      label: 'Management',
+      label: 'Start',
       collapsible: false,
       customProps: {
         sidebar_is_group_headline: true,
@@ -3782,62 +3841,27 @@ module.exports = {
         {
           type: 'doc',
           id: 'elixir/how-to/create',
-          label: 'Create Elixir service',
+          label: 'Create a service',
         },
-        {
-          type: 'doc',
-          id: 'elixir/how-to/upgrade',
-          label: 'Upgrade Elixir service',
-        },
-        {
-          type: 'doc',
-          id: 'elixir/how-to/controls',
-          label: 'Stop, start & delete Elixir runtime service',
-        },
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Configuration & Environment',
-      collapsible: false,
-      customProps: {
-        sidebar_is_group_headline: true,
-      },
-      items: [
-        {
-          type: 'doc',
-          id: 'elixir/how-to/env-variables',
-          label: 'Manage environment variables',
-        },
-        {
-          type: 'doc',
-          id: 'elixir/how-to/customize-runtime',
-          label: 'Customize Elixir runtime',
-        },
-        {
-          type: 'doc',
-          id: 'elixir/how-to/scaling',
-          label: 'Scale Elixir runtime service',
-        },
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Build & Deployment',
-      collapsible: false,
-      customProps: {
-        sidebar_is_group_headline: true,
-      },
-      items: [
         {
           type: 'doc',
           id: 'elixir/how-to/build-pipeline',
-          label: 'Configure build & deploy pipeline',
+          label: 'Configure the pipeline',
         },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Deploy',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
         {
           type: 'doc',
           id: 'elixir/how-to/trigger-pipeline',
-          label: 'Trigger build pipeline',
+          label: 'Trigger the pipeline',
         },
         {
           type: 'doc',
@@ -3853,7 +3877,32 @@ module.exports = {
     },
     {
       type: 'category',
-      label: 'Maintenance & Monitoring',
+      label: 'Configure',
+      collapsible: false,
+      customProps: {
+        sidebar_is_group_headline: true,
+      },
+      items: [
+        {
+          type: 'doc',
+          id: 'elixir/how-to/env-variables',
+          label: 'Environment variables',
+        },
+        {
+          type: 'doc',
+          id: 'elixir/how-to/customize-runtime',
+          label: 'Customize the runtime',
+        },
+        {
+          type: 'doc',
+          id: 'elixir/how-to/scaling',
+          label: 'Scaling',
+        },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Run and maintain',
       collapsible: false,
       customProps: {
         sidebar_is_group_headline: true,
@@ -3862,12 +3911,22 @@ module.exports = {
         {
           type: 'doc',
           id: 'elixir/how-to/logs',
-          label: 'Setup & access logs',
+          label: 'Logs',
         },
         {
           type: 'doc',
           id: 'elixir/how-to/filebrowser',
           label: 'Browse container files',
+        },
+        {
+          type: 'doc',
+          id: 'elixir/how-to/upgrade',
+          label: 'Upgrade Elixir',
+        },
+        {
+          type: 'doc',
+          id: 'elixir/how-to/controls',
+          label: 'Stop, start & delete',
         },
       ],
     },
