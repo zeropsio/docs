@@ -1,0 +1,188 @@
+---
+title: Create a service
+description: Add a service to a Zerops project in the dashboard, with zCLI or with an import YAML, a runtime or a database, and choose its version, hostname and scaling.
+---
+
+A service is one part of your app, for example the API or the database: a runtime, such as Node.js, PHP or Go, or a managed service, such as a database, a cache, a search engine or a queue. See [Projects, services and containers](/features/infrastructure).
+For a runtime you make four choices: the version, the hostname, the secret variables and the scaling.
+Only the hostname can't be changed later.
+A managed service differs in a few points, see [A database, cache, search engine or queue](#managed-service).
+
+The steps are the same for every language, web server and managed service.
+The versions and the service type of each one are on its own page, listed in [All services](/features/services).
+
+## Create a service in the dashboard {#dashboard}
+
+1. Open your project. If you don't have one, create it first.
+2. In the left menu, under **Services**, choose **Add new service**.
+3. Pick the language, web server or managed service and make the choices below.
+4. Confirm. Zerops creates a runtime service with empty containers. Your code arrives with the [first deploy](/features/pipeline). A managed service is ready to use as soon as it runs.
+
+<Shot name="service-add" alt="The Add new service page with the services to choose from" />
+
+### Choose a version {#version}
+
+Pick one of the versions that Zerops offers for the language.
+You can [change the version](/features/upgrade-runtime) at any time later.
+
+### Set a hostname {#hostname}
+
+The hostname is the unique name of the service inside the project, such as `app`, `cache` or `gui`.
+Other services reach it under this name in the [private network](/features/access#internal-access).
+
+- Maximum 25 characters
+- Must contain only lowercase ASCII letters (a-z) or numbers (0-9)
+- Must start with a letter
+- Duplicate services with the same name within the same project are not allowed
+
+:::caution
+The hostname is fixed when the service is created. You can't change it later.
+:::
+
+### Set secret variables {#secrets}
+
+Secret variables hold sensitive data, such as passwords, tokens, salts and certificates.
+Zerops stores them encrypted and gives them to your containers when they start.
+
+This step is optional. You can add secrets later, see [Environment variables](/features/env-variables#2-secret-variables).
+
+### Set the scaling {#scaling}
+
+Zerops scales a runtime service on its own, both the size of each container and the number of containers.
+You set the limits it stays within:
+
+- **CPU mode**: shared, which costs less, or dedicated, which performs evenly.
+- **Resource limits**: the minimum and maximum of CPU, RAM and disk.
+- **Containers**: the minimum and maximum number, from 1 to 10.
+
+With a minimum of one container the service costs the least, but it is unavailable during [maintenance](/help/maintenance#who-is-affected) of its server.
+With a minimum of two or more it is [highly available](/features/scaling#high-availability), and the app must not depend on files or memory of a single container.
+
+Every setting and its default is explained in [Scaling and high availability](/features/scaling). The prices are in [Pricing](/billing/pricing#resource-pricing).
+
+### A database, cache, search engine or queue {#managed-service}
+
+You add a managed service in the same form. What differs from a runtime:
+
+- **Mode instead of a number of containers.** Where the service has both modes, you choose **HA** (highly available) or **Single**. Like the hostname, the mode is fixed when the service is created. What the two modes mean is in [Deployment modes](/features/scaling#deployment-modes-databases-and-seaweedfs).
+- **Scaling of CPU, RAM and disk only.** Zerops changes the size of the containers, not their number.
+- **No code to deploy.** Zerops runs the service for you and creates what your app needs to connect, such as a user and a password.
+
+What else you choose for one service, such as the scaling profile of PostgreSQL, and how your app connects to it, is on the page of that service.
+
+Two storage services have a form of their own:
+
+- **Object storage** has no mode and no scaling. You set a bucket quota and an access policy, see [Create an Object storage](/object-storage/overview#create).
+- **Local Storage** runs in Single mode only, so the form has no mode selector. Its disk maximum is the capacity of the volume, see [Create a Local Storage](/local-storage/overview#create).
+
+## Create a service with zCLI {#zcli}
+
+With zCLI, the Zerops command-line tool, you describe the services in a YAML file and import it.
+The file can create a whole project, or add services to a project you already have.
+
+1. [Install and set up zCLI](/references/cli).
+2. Write the file. This one describes a project with an app and a database:
+
+    ```yaml title="zerops-import.yaml"
+    project:
+      name: my-project
+      # optional, at most 255 characters
+      description: A project with an app and a PostgreSQL database
+      # optional
+      tags:
+        - DEMO
+    services:
+      - hostname: app
+        # the service type, see the page of your language
+        type: alpine/nodejs@latest
+        # optional: limits of each container
+        verticalAutoscaling:
+          cpuMode: DEDICATED
+          minCpu: 2
+          maxCpu: 5
+          minRam: 2
+          maxRam: 24
+          minDisk: 6
+          maxDisk: 50
+        # optional: number of containers, at most 10
+        minContainers: 2
+        maxContainers: 4
+        # optional: variables of the service
+        vault:
+          S3_ACCESS_KEY_ID:
+            value: P8cX1vVVb
+            sensitive: true
+      - hostname: db
+        type: postgresql:single@17
+    ```
+
+3. Create the project from the file:
+
+    ```sh
+    zcli project project-import zerops-import.yaml
+    ```
+
+Things to know about the file:
+
+- It can be at most 100 kB.
+- The project name comes from the file, not from the command. Two projects can have the same name.
+- At least one service is required. Settings that you leave out get their default values.
+- For a database, the `single` or `ha` part of the type sets its [mode](/features/scaling#deployment-modes-databases-and-seaweedfs), for example `mariadb:ha@10.6`. The same goes for a cache, a search engine and a queue, for example `valkey:single@8.1`. The separate `mode` parameter is deprecated. A type without the variant creates the HA variant, so always write the variant.
+- An entry in `vault` with `sensitive: true` becomes a secret variable. The older `envSecrets` key is deprecated but still accepted.
+- The port that the app listens on isn't set here. It is set in [`zerops.yaml`](/zerops-yaml/specification#ports-).
+
+Every key of the file is described in [Import YAML](/references/import), and the service types in [Service types](/references/import-yaml/type-list#runtime-services).
+
+If your account belongs to more than one organization, add `--org-id` with the ID of the organization.
+In the dashboard the ID is shown under the organization's name on the project dashboard page.
+`--working-dir` sets another working directory than the current one.
+
+### Add a service to an existing project {#existing-project}
+
+Write a file with only the `services:` section, because the project already exists:
+
+```yaml title="zerops-import.yaml"
+services:
+  - hostname: app
+    type: alpine/nodejs@latest
+    minContainers: 1
+    maxContainers: 6
+```
+
+Then import it:
+
+```sh
+zcli project service-import zerops-import.yaml
+```
+
+zCLI asks you to choose the project. To skip the question, pass the project with `-P` or `--project-id`.
+
+All flags of both commands are in [zCLI commands](/references/zcli/commands#project-project-import).
+
+## Add services to a project in the dashboard with YAML {#import-services}
+
+You can paste the same `services:` list into the dashboard. The services join the project that you have open. This is how you add a helper, such as a database tool, next to your services.
+
+1. Open the project.
+2. In the left menu, in the **Services** box, choose **Import services**.
+3. Paste the YAML into the editor. It holds only the `services:` section.
+4. Choose **Import service**.
+
+<Shot name="services-import" alt="The Import services dialog with a short example" />
+
+## Import a project in the dashboard {#import}
+
+You can also paste an import YAML with a `project:` section into the dashboard. It creates a new project. This is how you import a recipe, a ready-made project, such as the one on the page of each language.
+
+1. Log in to the [Zerops dashboard](https://app.zerops.io), or sign up.
+2. In the **Projects** box, choose **Import a project** and paste the YAML.
+3. Choose **Import project** and wait until all pipelines have finished.
+4. If the YAML turns on the subdomain of a service, open it. Where you find it is in [Zerops subdomain](/references/networking/public-access#zerops-subdomain-access).
+
+<Shot name="project-import" alt="The Import a project page with its YAML editor" />
+
+## Next steps
+
+- [Add `zerops.yaml` to your repository](/zerops-yaml/specification), using the example on the page of your language.
+- [Deploy your code](/features/pipeline#trigger-the-pipeline).
+- [Stop, start, restart or delete the service](/features/manage-service).

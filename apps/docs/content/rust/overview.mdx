@@ -1,32 +1,163 @@
 ---
-title: Rust on Zerops
-description: Learn about working with Rust with ease in Zerops.
+title: Rust
+description: Run Rust on Zerops. The supported versions, a complete zerops.yaml, the tools in the containers and what is special about Rust.
 ---
 
-import DocCardList from '@theme/DocCardList';
-import Icons from '@theme/Icon';
-import CustomCard from '@site/src/components/CustomCard';
-import DeployButton from '@site/src/components/DeployButton';
 import data from '@site/static/data.json';
 import UnorderedList from '@site/src/components/UnorderedList';
+import UnorderedCodeList from '@site/src/components/UnorderedCodeList';
+import DeployButton from '@site/src/components/DeployButton';
 
-[Rust ↗](https://www.rust-lang.org/) - a language empowering everyone to build reliable and efficient software.
+[Rust](https://www.rust-lang.org/) is a language empowering everyone to build reliable and efficient software.
 
-## Quick start
+## Versions {#versions}
 
-There is no need for coding yet, we have created a [Github repository ↗](https://github.com/zeropsio/recipe-rust-hello-world), a **_recipe_**, containing the most simple Rust web application. The repo will be used as a source from which the app will be built.
+Zerops runs:
 
-<CustomCard title="Feel free to deploy the recipe yourself" emoji="🚀">
-  This is the most bare-bones example of Rust running in Zerops — as few libraries as possible,
-  just a simple endpoint with connect, read and write to a Zerops PostgreSQL database.
+<UnorderedList data={data.rust.readable} />
 
-  <DeployButton link="rust" badgeWidth="200" />
-</CustomCard>
+You write the version with its operating system: as the `base` in `zerops.yaml`, and as the service `type` in an [import YAML](/references/import). Names on one line mean the same version:
 
-### Import it yourself
+<UnorderedCodeList data={data.rust.base} />
 
-1. Log in/sign up to [Zerops GUI ↗](https://app.zerops.io)
-2. In the **Projects** box click on **Import a project** and paste in the following YAML config ([source ↗](https://github.com/zeropsio/recipe-rust-hello-world/blob/main/import-project/description.yaml)):
+To run on Ubuntu instead of Alpine, start the base with `ubuntu/`. See [Choose a base](/agents/choose-runtime-base).
+
+To move a service to another version, see [Change the version of a runtime](/features/upgrade-runtime).
+
+## zerops.yaml {#zerops-yaml}
+
+`zerops.yaml` lies in the root of your repository and tells Zerops how to build and run your app. This is a complete example for Rust:
+
+```yaml
+zerops:
+  # define hostname of your service
+  - setup: app
+    # ==== how to build your application ====
+    build:
+      # REQUIRED. Set the base technology for the build environment:
+      base: alpine/rust@latest
+
+      # OPTIONAL. Customize the build environment by installing additional packages
+      # or tools to the base build environment.
+      # prepareCommands:
+      #   - sudo apk add something
+      #   - curl something else
+
+      # OPTIONAL. Build your application
+      buildCommands:
+        - cargo b --release
+
+      # REQUIRED. Select which files / folders to deploy after
+      # the build has successfully finished
+      deployFiles:
+        - target/release/~app
+
+      # OPTIONAL. Which files / folders you want to cache for the next build.
+      # Next builds will be faster when the cache is used.
+      # cache: file.txt
+
+    # ==== how to run your application ====
+    run:
+      # OPTIONAL. Sets the base technology for the runtime environment:
+      base: alpine/rust@latest
+
+      # OPTIONAL. Sets the internal port(s) your app listens on:
+      ports:
+        # port number
+        - port: 8080
+
+      # OPTIONAL. Customize the runtime Rust environment by installing additional
+      # dependencies to the base Rust runtime environment.
+      # prepareCommands:
+      #   - sudo apk add something
+      #   - curl something else
+
+      # OPTIONAL. Run one or more commands each time a new runtime container
+      # is started or restarted. These commands are triggered before
+      # your Rust application is started.
+      # initCommands:
+      #  - rm -rf ./cache
+
+      # REQUIRED. Your Rust application start command
+      start: ./app
+```
+
+Every key is explained in the [zerops.yaml reference](/zerops-yaml/specification).
+
+### When a build fails without a clear message {#verbose}
+
+Run the build commands with more output, for example with the `--verbose` option, so that the [build log](/references/logging#build-logs) says more:
+
+```yaml
+buildCommands:
+  - cargo build --release --verbose
+  - cargo test --verbose
+```
+
+### Port and start command {#start}
+
+The example app listens on port `8080`. Another service of the project reaches it at `app:8080`, see [Private network](/features/access#internal-access).
+
+`run.start` is required for Rust. The example starts the app with `./app`.
+
+## What the containers hold {#containers}
+
+| Container | Contents |
+| --- | --- |
+| Build | Alpine Linux, or Ubuntu when the base starts with `ubuntu/`; the Rust version of `build.base`; [zCLI](/references/cli), the Zerops command-line tool; Git and the Rust toolchain |
+| Runtime | Alpine Linux, or Ubuntu when the base starts with `ubuntu/`; the Rust version of the service; zCLI; Git |
+
+If your app needs more, [install it](#extra-packages).
+
+## Read an environment variable {#env-variables}
+
+Your app reads a variable of its own service like this:
+
+```rust
+env::var("YOUR_VARIABLE_KEY_HERE")
+```
+
+How to set variables and secrets, and how to read the variables of another service, is in [Environment variables](/features/env-variables).
+
+## Install extra packages {#extra-packages}
+
+You add something to the runtime container of a Rust app when, for example:
+
+- Your app processes images, videos, or files and needs packages such as `imagemagick`.
+- Your Cargo dependencies require system libraries that aren't in the default environment.
+- You need debugging tools, profilers, or other development utilities.
+
+Add the commands to `run.prepareCommands`. On a base that starts with `ubuntu/`:
+
+```yaml
+run:
+  prepareCommands:
+    - sudo apt-get update
+    - sudo apt-get install -y imagemagick
+    - cargo install some-tool
+```
+
+To use files of your repository in those commands, name them in `build.addToRunPrepare`. 
+
+```yaml
+build:
+  addToRunPrepare:
+    - Cargo.toml
+    - Cargo.lock
+run:
+  prepareCommands:
+    - cargo fetch
+```
+
+How this works, and what to keep in mind, is in [Customize the runtime and the web server](/features/customize-runtime).
+
+## Try it with a recipe {#recipe}
+
+A recipe is a ready-made project that you can import. The [Rust recipe](https://github.com/zeropsio/recipe-rust-hello-world) holds the most simple Rust web application, with as few libraries as possible.
+
+<DeployButton link="rust" />
+
+To import it by hand, paste this YAML into the dashboard ([source](https://github.com/zeropsio/recipe-rust-hello-world/blob/main/import-project/description.yml)). The steps are in [Import a project in the dashboard](/features/create-service#import).
 
 ```yaml
 project:
@@ -40,160 +171,20 @@ services:
     enableSubdomainAccess: true
 ```
 
-3. Click on **Import project** and wait until all pipelines have finished.
-
-### Check that it works
-
-**That's it, your application is now up and running! :star: Let's check it works:**
-
-1. A _subdomain_ should have been enabled and visible in the project's **IP addressed & Public Routing Overview** box. Its format should look similar to this `https://helloworld-24-8080.prg1.zerops.app`.
-2. Click or the `subdomain` URL to open it in a browser and you should see
+When all pipelines have finished, open the subdomain of the service. It looks like `https://helloworld-24-8080.prg1.zerops.app`. The app answers:
 
 ```
 Hello, World!
 ```
 
-## Use your own code
+## What works the same for every language {#everything-else}
 
-<DocCardList
-  colSize={4}
-  items={[
-    {
-      type: 'link',
-      href: '/rust/how-to/create',
-      label: 'Create Rust service',
-      customProps: {
-        icon: Icons['rust'],
-        description: 'Start with creating a Rust service using GUI or zCLI.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/rust/how-to/build-pipeline#add-zeropsyaml-to-your-repository',
-      label: 'zerops.yaml',
-      customProps: {
-        icon: Icons['puzzle'],
-        description:
-          'See a full example of zerops.yaml file to create your own app.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/rust/how-to/trigger-pipeline',
-      label: 'Trigger the pipeline',
-      customProps: {
-        icon: Icons['rocket-launch'],
-        description: 'Build and deploy your code from GitHub, GitLab or zCLI.',
-      },
-    },
-  ]}
-/>
-
-## Supported versions
-
-<UnorderedList data={data.rust.readable} />
-
-## Next steps
-
-<DocCardList
-  colSize={6}
-  items={[
-    {
-      type: 'link',
-      href: '/rust/how-to/create',
-      label: 'Care for details?',
-      customProps: {
-        icon: Icons['academic-cap-solid'],
-        description:
-          'Dive in all Zerops has to offer for your Rust application.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/rust/how-to/scaling',
-      label: 'Scaling configuration',
-      customProps: {
-        icon: Icons['adjustments'],
-        description:
-          'Set up scaling of your Rust application so that it runs smoothly while using only necessary resources.',
-      },
-    },
-  ]}
-/>
-
-<DocCardList
-  colSize={6}
-  items={[
-    {
-      type: 'link',
-      href: '/rust/how-to/build-process#customize-build-environment',
-      label: 'Customize build environment',
-      customProps: {
-        icon: Icons['sparkles'],
-      },
-    },
-    {
-      type: 'link',
-      href: '/rust/how-to/customize-runtime',
-      label: 'Customize runtime environment',
-      customProps: {
-        icon: Icons['sparkles-solid'],
-      },
-    },
-  ]}
-/>
-
-### Popular guides
-
-<DocCardList
-  colSize={6}
-  items={[
-    {
-      type: 'link',
-      href: '/references/cli',
-      label: 'zCLI',
-      customProps: {
-        icon: Icons['command-line'],
-        description:
-          'Get even more out of Zerops with the zCLI command line tool.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/references/networking/vpn',
-      label: 'Zerops VPN',
-      customProps: {
-        icon: Icons['globe-europe'],
-        description: 'Connect to your services easily with Zerops VPN.',
-      },
-    },
-  ]}
-/>
-
-## When in doubt, reach out
-
-:::tip
-Do you have any questions? Check the step-by-step tutorial, browse the documentation and join our **[Discord](https://discord.gg/zeropsio)** community to get help from our team and other members.
-:::
-
-Don't know how to start or got stuck during the process? You might not be the first one, visit the FAQ section to find out.
-
-In case you haven't found an answer (and also if you have), we and our community are looking forward to hearing from you on Discord.
-
-Have you build something that others might find useful? Don't hesitate to share your knowledge!
-
-<DocCardList
-  colSize={6}
-  items={[
-    {
-      type: 'link',
-      href: 'https://discord.gg/zeropsio',
-      label: 'Discord',
-      customProps: {
-        icon: Icons['discord'],
-        description:
-          'Join our core team and Zerops community on Discord. Ask questions and share your tips with other members.',
-      },
-    },
-  ]}
-/>
+- [Create a service](/features/create-service): add the service in the dashboard or with zCLI.
+- [zerops.yaml](/zerops-yaml/specification): every key of the file.
+- [How a deploy works](/features/pipeline): deploy from GitHub, GitLab or zCLI, and what a build and a deploy do.
+- [Environment variables](/features/env-variables): set variables and secrets.
+- [Scaling and high availability](/features/scaling): set CPU, RAM, disk and the number of containers.
+- [Logs](/references/logging): read the build and runtime logs.
+- [Public access](/references/networking/public-access): open the app to the internet.
+- [Stop, start, restart and delete a service](/features/manage-service).
+- [Browse the files of a container](/features/file-browser).

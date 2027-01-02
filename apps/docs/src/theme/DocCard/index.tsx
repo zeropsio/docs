@@ -1,4 +1,4 @@
-import React, { type ReactNode } from 'react';
+import React from 'react';
 import clsx from 'clsx';
 import Link from '@docusaurus/Link';
 import {
@@ -21,34 +21,6 @@ type ModifiedProps = {
   item: ModifiedDocCard;
 };
 
-function CardContainer({
-  href,
-  children,
-  className,
-}: {
-  href: string;
-  children: ReactNode;
-  className?: string;
-}): JSX.Element {
-  return (
-    <article className={`card-wrapper margin-bottom--lg`}>
-      <Link
-        href={href}
-        className={clsx(
-          'card',
-          'bg-medusa-bg-subtle dark:bg-medusa-bg-base',
-          'rounded shadow-card-rest dark:shadow-card-rest-dark',
-          'transition-all duration-200 ease-ease',
-          'flex p-1 !pb-1.5 h-full',
-          className
-        )}
-      >
-        {children}
-      </Link>
-    </article>
-  );
-}
-
 function CardLayout({
   href,
   icon,
@@ -59,67 +31,19 @@ function CardLayout({
   isSoon = false,
   badge,
 }: ModifiedDocCard): JSX.Element {
-  const isHighlighted = containerClassName?.includes('card-highlighted');
   return (
-    <CardContainer
-      href={href}
-      className={clsx(
-        containerClassName,
-        !isSoon &&
-          'bg-[#F2F5F7] hover:bg-medusa-bg-subtle-hover dark:hover:bg-medusa-bg-base-hover',
-        isSoon && 'pointer-events-none',
-        isHighlighted &&
-          "md:before:content-[''] md:before:absolute md:before:top-0 before:right-0 md:before:w-1/2 md:before:h-full md:before:bg-no-repeat md:before:bg-cover md:before:bg-card-highlighted dark:md:before:bg-card-highlighted-dark",
-        !isSoon && 'hover:shadow-card-hover dark:hover:shadow-card-hover-dark'
-      )}
-    >
-      {(icon || isSoon || badge) && (
-        <div className={clsx('mb-1 flex justify-between items-center')}>
-          {icon}
+    <article className="card-wrapper">
+      <Link href={href} className={clsx('card', containerClassName, isSoon && 'card--soon')}>
+        <span className="card__name">
+          {icon && <span className="card__sign">{icon}</span>}
+          {title}
           {isSoon && <Badge variant={'purple'}>Guide coming soon</Badge>}
           {badge && <Badge {...badge} />}
-        </div>
-      )}
-      <div className={clsx('w-[calc(100%-20px)] [&>*:last-child]:mb-0')}>
-        <span
-          className={clsx(
-            'text-compact-medium-plus text-medusa-fg-base',
-            'mb-0.25 block',
-            'transition-all duration-200 ease-ease',
-            isSoon && 'group-hover:text-medusa-fg-disabled'
-          )}
-          title={title}
-        >
-          {title}
         </span>
-        {description && (
-          <p
-            className={clsx(
-              'text-medium text-medusa-fg-subtle',
-              'transition-all duration-200 ease-ease',
-              isSoon && 'group-hover:text-medusa-fg-disabled',
-              isHighlighted && 'md:w-1/2'
-            )}
-            title={description}
-          >
-            {description}
-          </p>
-        )}
-        {html && (
-          <p
-            className={clsx(
-              'text-compact-medium text-medusa-fg-subtle',
-              'transition-all duration-200 ease-ease',
-              isSoon && 'group-hover:text-medusa-fg-disabled',
-              isHighlighted && 'md:w-1/2'
-            )}
-            dangerouslySetInnerHTML={{
-              __html: html,
-            }}
-          ></p>
-        )}
-      </div>
-    </CardContainer>
+        {description && <p>{description}</p>}
+        {html && <p dangerouslySetInnerHTML={{ __html: html }}></p>}
+      </Link>
+    </article>
   );
 }
 
@@ -131,8 +55,6 @@ function getCardIcon(item: ModifiedSidebarItem): JSX.Element {
           light: item.customProps.themedImage.light,
           dark: item.customProps.themedImage.dark,
         }}
-        iconWrapperClassName={clsx('p-[6px]')}
-        iconClassName={clsx('h-[20px] w-[20px]')}
       />
     );
   } else if (item.customProps?.image) {
@@ -141,16 +63,12 @@ function getCardIcon(item: ModifiedSidebarItem): JSX.Element {
         icon={{
           light: item.customProps.image,
         }}
-        iconWrapperClassName={clsx('p-[6px]')}
-        iconClassName={clsx('h-[20px] w-[20px]')}
       />
     );
   } else if (item.customProps?.icon) {
     return (
       <BorderedIcon
         IconComponent={item.customProps.icon}
-        iconWrapperClassName={clsx('p-[6px]')}
-        iconClassName={clsx('h-[20px] w-[20px]')}
       />
     );
   } else if (
@@ -160,24 +78,20 @@ function getCardIcon(item: ModifiedSidebarItem): JSX.Element {
     return (
       <BorderedIcon
         IconComponent={Icons[item.customProps?.iconName]}
-        iconWrapperClassName={clsx('p-[6px]')}
-        iconClassName={clsx('h-[20px] w-[20px]')}
       />
     );
   } else if (!item.customProps?.disableIcon) {
+    // A card that names no icon takes the docs' own: a page, or the way out for a link that leaves the docs
     return (
-      <div
-        className={clsx(
-          // "card-icon-wrapper",
-          'no-zoom-img'
-        )}
-      >
-        {isInternalUrl(
-          'href' in item ? item.href : 'value' in item ? item.value : '#'
-        )
-          ? '📄️'
-          : '🔗'}
-      </div>
+      <BorderedIcon
+        IconComponent={
+          isInternalUrl(
+            'href' in item ? item.href : 'value' in item ? item.value : '#'
+          )
+            ? Icons['document-text']
+            : Icons['external-link']
+        }
+      />
     );
   }
 }

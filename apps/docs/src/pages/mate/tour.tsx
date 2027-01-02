@@ -4,9 +4,9 @@ import ChangeTour from '../../components/mate/ChangeTour';
 
 /**
  * The Mate tour alone, for the Mate app to show in a frame. The app picks the
- * theme with `?docusaurus-theme=` and hears two messages: `ready`, because a
- * missing page also answers 200, and `close`, because keys pressed in a frame
- * never reach the page around it. They hold nothing private, so any origin may
+ * theme with `?docusaurus-theme=` and hears two messages: `ready`, because it
+ * can't see whether the page in the frame is the tour, and `close`, because
+ * keys pressed in a frame never reach the page around it. They hold nothing private, so any origin may
  * hear them.
  */
 export default function Tour() {

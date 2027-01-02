@@ -1,112 +1,134 @@
 ---
-title: Access & Networking
-description: Connect to your services internally and make them publicly accessible from the internet.
+title: Networking
+description: How services in a Zerops project reach each other, how you reach them from your computer, and how visitors reach them from the internet.
 ---
 
-import Image from '/src/components/Image';
+Traffic reaches a service in three ways: from another service in the same project, from your computer, and from the internet.
 
-Zerops provides multiple ways to access your services, whether you need internal communication between services, secure access from your development machine, or public access from the internet.
+<div className="z-where">
 
-:::note
-By default, your services are not publicly accessible until you configure external access. Internal communication between services within the same project works automatically.
-:::
+Using Mate or Box?
 
-## How Zerops Networking Works
+- [<Mark name="mate" size={18} /> Connect a domain](/mate/domains)
+- [<Mark name="box" size={18} /> Ports and network of a sandbox](/zbox/networking)
 
-Every Zerops project includes a **shared networking infrastructure** that handles all access methods:
+</div>
 
-**Private Project Network:**
-- All services within a project share a dedicated private network
-- Services communicate directly using hostnames and internal ports
-- Traffic stays isolated within your project
+## The three ways to reach a service
 
-**Public Access Infrastructure:**
-- **Core (L3) Balancer** manages IP addresses and direct port access
-- **L7 HTTP Balancer** handles domain routing and SSL termination
-  - Can be extensively configured for advanced routing, performance optimization, and custom behaviors
-  - See the [L7 Balancer Configuration Guide](/references/networking/l7-balancer-config) for detailed options
-- Both are shared across all services in your project
+- **From another service in the project.** Use its hostname and port on the [private network](#internal-access), for example `http://api:3000`. You set up nothing. It works as soon as both services run.
+- **From your computer.** Join the private network with the [VPN](/references/networking/vpn) and open a shell with [SSH](/references/networking/ssh) over it. Or use the web terminal in the dashboard, which needs nothing.
+- **From the internet.** Turn on a [Zerops subdomain, your own domain or a public port](#public-access) for the service. Until you do, no service is reachable from the internet.
 
-**Secure External Access:**
-- **Built-in VPN** provides secure tunnel access to your project's private network
-- Useful for development, debugging, and administration
+<Diagram name="request" />
 
-## Internal Access
+## What every project has {#how-zerops-networking-works}
 
-:::tip Complete Internal Access Setup
-See the [Internal access reference guide](/references/networking/internal-access).
-:::
+Each project comes with its own network parts. All services of the project share them.
 
-Services within the same project can communicate directly using hostnames and internal ports. No additional configuration required.
+- **A private network.** Services talk to each other over it, and the traffic stays inside the project.
+- **The core balancer.** It works on the network layer (L3), holds the project's IP addresses and routes [public ports](/references/networking/public-access#direct-port-access) to services.
+- **The HTTP balancer.** It works on the application layer (L7), routes your domains to services and [terminates SSL](/references/networking/l7-balancer-config#what-the-balancer-does). You can tune it and add redirects, access rules and rate limits, see [HTTP balancer](/references/networking/l7-balancer-config).
+- **A VPN server.** It lets your computer join the private network for development, debugging and administration.
 
-**Example:** Connect to your `api` service on port 3000:
+How these parts run in each kind of project core is on [Projects, services and containers](/features/infrastructure#project-core-options).
+
+## Between services: the private network {#internal-access}
+
+Every service in a project is connected to the project's private network. You don't configure anything.
+To reach a service, use its hostname and one of the ports it listens on:
+
 ```
 http://api:3000
 ```
 
-**Key points:**
-- Use service hostname as the address
-- Use HTTP (not HTTPS) for internal communication
-- Access internal ports defined in your service configuration
-- Communication is automatically isolated from other projects
+- **The hostname** is the name you gave the service.
+- **The port** is one the service declares under [`ports`](/zerops-yaml/specification#ports-) in its `zerops.yaml`. A service can declare several ports, for HTTP, for other TCP protocols such as database connections, and for UDP.
+- **Between runtime services, use `http://`, not `https://`.** The communication runs over the private network and is isolated from other projects.
 
-### Environment Variables
+A service in **another project** is on a different private network. Reach it through [public access](/references/networking/public-access).
 
-Zerops automatically creates environment variables to help with internal connections between services.
+### How a hostname finds the containers {#basic-service-communication}
 
-## VPN Access
-:::tip Complete VPN Setup
-See the [VPN reference guide](/references/networking/vpn).
-:::
+The hostname of a runtime service with several containers resolves to the addresses of the containers that are ready, so each new connection can reach a different one.
+A new container joins after it starts and passes its [readiness check](/zerops-yaml/specification#readinesscheck-), if you set one. On a deploy and a scale-down, a container leaves before Zerops stops it.
 
-Connect securely to your project's internal network from your local machine:
+The DNS records are valid for 5 seconds. If your client keeps the addresses longer, it can connect to a container that no longer exists.
 
-```bash
-# Connect to your project
-zcli vpn up <project-id>
+### Listen on all interfaces {#listen-on-all-interfaces}
 
-# Access services using internal hostnames
-curl http://api:3000/health
+Your application must listen on all network interfaces of its container, not only on `localhost` (`127.0.0.1` or `::1`).
+Requests from other services, from the [HTTP balancer](/references/networking/l7-balancer-config) and from the [VPN](/references/networking/vpn) arrive at the container's address in the private network.
+An application that listens only on `localhost` works inside its container, but nothing else can reach it. With public access, visitors then get a `502 Bad Gateway` error.
 
-# Disconnect when done
-zcli vpn down
+Listen on both IPv4 and IPv6:
+
+- Every hostname in the project resolves to an IPv4 and an IPv6 address, so another service can connect over either of them.
+- The HTTP balancer connects to your containers over IPv4.
+
+The address `0.0.0.0` stands for all IPv4 interfaces, and `::` for all IPv6 interfaces.
+On Linux, a server that listens on `::` accepts IPv4 connections too, unless it turns that off with the `IPV6_V6ONLY` option.
+If your server can listen on only one of them, use `0.0.0.0`. Most clients try the IPv4 address when the IPv6 address refuses the connection.
+
+How to listen on all interfaces, by server:
+
+- **Node.js (`http`, Express):** leave out the host, for example `app.listen(3000)`. Node.js then listens on `::`, which accepts IPv4 too.
+- **Fastify:** Fastify listens only on `localhost` by default. Use `fastify.listen({ port: 3000, host: '::' })`.
+- **Vite dev server:** `vite --host`
+- **Go (`net/http`):** leave out the host, for example `http.ListenAndServe(":8080", handler)`. Go then listens on IPv4 and IPv6.
+- **Python (Gunicorn, Uvicorn):** `gunicorn --bind 0.0.0.0:8000 app:app`, `uvicorn main:app --host 0.0.0.0 --port 8000`
+- **Django development server:** `python manage.py runserver 0.0.0.0:8000`
+- **Ruby on Rails (Puma):** `bundle exec puma -b tcp://0.0.0.0:3000`, or `bin/rails server -b 0.0.0.0 -p 3000`
+- **Java (Spring Boot):** Spring Boot listens on all interfaces by default. Don't set `server.address` to `localhost`.
+- **.NET (Kestrel):** `ASPNETCORE_URLS=http://+:8080`, where `+` stands for all interfaces
+- **Elixir (Phoenix):** `http: [ip: {0, 0, 0, 0, 0, 0, 0, 0}, port: 4000]` in `config/runtime.exs`
+- **PHP, Nginx and static services:** Zerops configures the web server, and it listens on IPv4 and IPv6.
+
+The [readiness check](/zerops-yaml/specification#readinesscheck-) and the [health check](/zerops-yaml/specification#healthcheck-) run inside the container and connect to `localhost`.
+They pass even when the application listens only on `localhost`, so a passing check doesn't prove that other services can reach the application.
+
+### Connection details of another service {#environment-variables}
+
+Zerops generates variables with the connection details of each service, such as its hostname, port and password, so you don't copy them by hand.
+By default, a service doesn't see the variables of another service. Reference the ones you need in the `zerops.yaml` of the service that connects:
+
+```yaml title="zerops.yaml"
+run:
+  envVariables:
+    DB_HOST: ${db_hostname}
+    DB_PASSWORD: ${db_password}
 ```
 
-## Public Access
+Here `db` is the hostname of the other service. [Environment variables](/features/env-variables#across-services) explains references and how to change which services see each other's variables.
 
-:::tip Complete Public Access Setup
-See the [Public access reference guide](/references/networking/public-access).
-:::
+## From your computer {#vpn-access}
 
-Make your services accessible from the internet using one of three methods:
+- **VPN.** `zcli vpn up` connects your computer to the project's private network. You then reach every service by its hostname, as another service would. See [VPN](/references/networking/vpn).
+- **SSH.** With the VPN up, `ssh <hostname>` opens a shell in a container of a runtime service. See [SSH](/references/networking/ssh).
+- **Web terminal.** The dashboard opens a shell in a container without the VPN. See [SSH](/references/networking/ssh#web-terminal-always-available).
 
-### Zerops Subdomain
-**Best for:** Development and testing
+## From the internet {#public-access}
 
-- Quick setup with automatic `.zerops.app` subdomains
-- Each service gets its own unique subdomain
-- Automatic SSL certificate management
-- Shared infrastructure (has limitations for production use)
+No service is reachable from the internet until you turn one of these on:
 
-### Custom Domain
-**Best for:** Production deployments
+<Diagram name="request" />
 
-- Use your own domain names
-- Better performance with dedicated balancer
-- Full control over SSL and routing
-- Requires DNS configuration
+- **[Zerops subdomain](/references/networking/public-access#zerops-subdomain-access)**, for development and testing. Each HTTP port of the service gets an address under `.zerops.app`, with HTTPS, in one click. It runs through a balancer shared by all Zerops projects, so it has limits.
+- **[Your own domain](/references/networking/public-access#custom-domain-access)**, for production. Your domain names are served by the project's own HTTP balancer, with free certificates. You set the DNS records at your DNS provider.
+- **[Public port](/references/networking/public-access#direct-port-access)**, for protocols other than HTTP. A port on the project's IP addresses leads straight to a port of a service, over TCP or UDP, with optional IP rules.
 
-### Direct Port Access
-**Best for:** Non-HTTP protocols and specialized use cases
+[Public access](/references/networking/public-access) has the steps and the details of all three.
 
-- Direct access to specific ports on your services
-- Supports any protocol (TCP/UDP)
-- Optional firewall configuration
-- Uses your project's IP addresses
+### Shared IPv4 address (free) {#shared-ipv4-address-free}
 
-## Next Steps
+Your own domain and a public port use the project's IP addresses. Every project has its own IPv6 address. For IPv4 it uses the shared IPv4 address at no cost, until you activate a paid dedicated one.
 
-- **Internal access setup:** [Internal Access Reference Guide](/references/networking/internal-access)
-- **Public access configuration:** [Public Access Reference Guide](/references/networking/public-access)
-- **VPN setup and troubleshooting:** [VPN Reference Guide](/references/networking/vpn)
-- **Advanced routing and SSL:** [L7 Balancer Configuration Guide](/references/networking/l7-balancer-config)
+The shared IPv4 address is shared by all Zerops users and their projects. It is meant for trying things out, not for production. What it can't do and what the dedicated IPv4 adds is under [IPv4](/references/networking/public-access#ipv4-configuration), and the DNS records for it are under [How the shared IPv4 works](/references/networking/dns#understand-shared-ipv4).
+
+## Related pages
+
+- [Public access](/references/networking/public-access): subdomains, domains, IP addresses and public ports
+- [DNS records](/references/networking/dns): what to set at your DNS provider
+- [HTTP balancer](/references/networking/l7-balancer-config): headers, redirects, access rules and limits
+- [Outbound ports](/references/networking/firewall): which ports a service can connect to
+- [Managed services reference for AI agents](/agents/managed-services): the ports and variables of every managed service on one page

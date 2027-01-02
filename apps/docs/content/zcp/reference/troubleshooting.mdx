@@ -1,11 +1,9 @@
 ---
-title: 'Troubleshooting'
-description: 'A recovery playbook for stuck ZCP MCP sessions: status first, evidence order, local setup checks, and stop conditions.'
+title: 'Troubleshooting and reference'
+description: 'What to do when a ZCP run is stuck: status first, which evidence to read, when to stop. With the labels, the MCP tools and the files ZCP writes.'
 ---
 
-Use troubleshooting when the agent is confused, a session was interrupted, deploy keeps failing, verification does not match the final answer, or you are taking over manually.
-
-Start from current state, not chat memory:
+When the agent is confused, a session was interrupted, deploy keeps failing, verification does not match the final answer, or you are taking over manually, start from current state, not chat memory:
 
 ```text
 Read current project status and tell me where things stand before changing anything.
@@ -13,16 +11,14 @@ Read current project status and tell me where things stand before changing anyth
 
 That should make the agent read live services, saved workflow state, recent deploys, logs, events, and verification output before it edits anything else.
 
-## Find where the run is stuck
+## Find where the run is stuck {#stuck}
 
-| Stuck point | Ask for | What you should get |
-| ----------- | ------- | ------------------- |
-| Agent lost context | Current project status and services in scope. | Runtime target, managed services, last deploy, last verify result, and any saved workflow state. |
-| Service setup is unclear | Runtime target and dependency plan. | Which existing services will be used, which missing services are needed, and what needs human approval. |
-| Deploy failed | Failure category plus build logs, runtime logs, and recent service events. | A cause or next diagnostic step, not another blind deploy. |
-| Runtime is reachable but app behavior fails | The failing behavior check and request-time runtime logs. | Endpoint/UI/job/data evidence tied to the product request. |
-| Local app cannot reach services | VPN state, generated `.env`, and selected runtime/setup. | Whether MCP auth works separately from private service access. |
-| Delivery is ambiguous | Delivery mode, git-push state, build integration, or handoff note. | What will happen after proof: direct deploy, git push, CI, package, or production handoff. |
+- **The agent lost context.** Ask for the current project status and the services in scope. You should get the runtime target, managed services, last deploy, last verify result, and any saved workflow state.
+- **Bootstrap is unclear.** Ask for the runtime target and the dependency plan. You should get which existing services will be used, which missing services are needed, and what needs your approval.
+- **A deploy failed.** Ask for the failure category plus build logs, runtime logs, and recent service events. You should get a cause or the next diagnostic step, not another blind deploy.
+- **The runtime is reachable but the app behavior fails.** Ask for the failing behavior check and the request-time runtime logs. You should get endpoint, UI, job or data evidence tied to the product request.
+- **The app on your computer cannot reach services.** Ask for the VPN state, the generated `.env`, and the selected runtime or setup. You should get whether MCP authentication works separately from private service access. See the [local setup checks](/zcp/setup/local-agent-bridge#local-setup-checks).
+- **Delivery is ambiguous.** Ask for the delivery mode, git-push state, build integration, or handoff note. You should get what will happen after proof: direct deploy, git push, CI, package, or production handoff.
 
 Useful prompt:
 
@@ -30,43 +26,23 @@ Useful prompt:
 Show me the runtime in scope, failure category, evidence read, fixes tried, and the next decision needed.
 ```
 
-## Evidence order
+## Evidence order {#evidence-order}
 
-The useful evidence depends on the failure category surfaced by deploy or verify tools.
+<a id="failure-category"></a>
 
-| Category | Read first | Avoid |
-| -------- | ---------- | ----- |
-| `build` | Build logs, build commands, dependency manifests, deploy file list. | Runtime logs; the runtime did not start yet. |
-| `start` | Prepare/runtime logs, start command, ports, env references. | Rebuilding without checking why the process exited. |
-| `verify` | Failing check detail, HTTP response, request-time runtime logs, stored state. | Calling a green deploy "done" before behavior passes. |
-| `network` | VPN, SSH, DNS, subdomain readiness, service status, transport error. | Editing app code before proving connectivity. |
-| `config` | Field-level rejection, `zerops.yaml`, setup name, env references, service settings. | Guessing from service names or dashboard memory. |
-| `credential` | The named credential surface: `ZCP_API_KEY`, git, SSH, managed-service, CI, or external API. | Rotating unrelated secrets. |
-| `other` | Raw events/logs and the exact phase that failed. | Repeating the same attempt after the same unknown reason. |
+The useful evidence depends on the failure category that the deploy or verify tools report.
 
-Failure categories come from the deploy/verify evidence surface. They are not a verdict; they tell the agent where the next useful signal is.
+- **`build`.** Read first: build logs, build commands, dependency manifests, deploy file list. Avoid: runtime logs, because the runtime did not start yet.
+- **`start`.** Read first: prepare and runtime logs, start command, ports, references to environment variables. Avoid: rebuilding without checking why the process exited.
+- **`verify`.** Read first: the failing check’s detail, HTTP response, request-time runtime logs, stored state. Avoid: calling a green deploy "done" before behavior passes.
+- **`network`.** Read first: VPN, SSH, DNS, subdomain readiness, service status, transport error. Avoid: editing app code before proving connectivity.
+- **`config`.** Read first: the field-level rejection, `zerops.yaml`, setup name, references to environment variables, service settings. Avoid: guessing from service names or dashboard memory.
+- **`credential`.** Read first: the credential that is named: `ZCP_API_KEY`, git, SSH, managed-service, CI, or external API. Avoid: rotating unrelated secrets.
+- **`other`.** Read first: raw events and logs, and the exact phase that failed. Avoid: repeating the same attempt after the same unknown reason.
 
-## Local setup checks
+Failure categories come from the output of the deploy and verify tools. They are not a verdict. They tell the agent where the next useful signal is. `start` means the build passed, but runtime start or prepare failed. `verify` means the runtime exists, but reachability or behavior failed. `other` means no known category matched.
 
-Local setup has two separate connections:
-
-- MCP uses `ZCP_API_KEY` to talk to the Zerops API.
-- Your local app and shell use `zcli vpn up` to reach private service hostnames such as `db` or `cache`.
-
-That means MCP can work while the app cannot reach the database.
-
-| Symptom | Check |
-| ------- | ----- |
-| Agent does not list the `zerops` MCP server. | Relaunch the agent from the directory containing `.mcp.json`. |
-| MCP startup says the token reaches multiple projects. | Replace `ZCP_API_KEY` with a single-project token. |
-| Re-running `zcp init` made MCP disappear. | Re-add the `ZCP_API_KEY` env block to `.mcp.json` and restart the agent. |
-| Local app cannot reach `db`, `cache`, or storage hostnames. | Run `zcli vpn up <project-id>` again. |
-| Local app reads stale credentials. | Regenerate `.env`; it is a snapshot, not a live sync. |
-| `zcp` is not found after install. | Add `~/.local/bin` or the install target to `PATH`, then restart the shell/agent. |
-
-For local setup details, use [Run locally](/zcp/setup/local-agent-bridge).
-
-## Manual takeover
+## Manual takeover {#manual-takeover}
 
 If you take over from the agent, read evidence in this order:
 
@@ -78,7 +54,7 @@ If you take over from the agent, read evidence in this order:
 
 Do not inspect every service first. Start with the runtime in scope and expand only when the evidence points to a dependency.
 
-## When to stop
+## When to stop {#when-to-stop}
 
 Stop the loop when:
 
@@ -91,4 +67,97 @@ Stop the loop when:
 
 A blocker is acceptable only when it names the runtime in scope, failure category, evidence read, fixes attempted, and the human decision or credential still needed.
 
-Before destructive recovery, read service-scoped events, logs, deploy/verify result, and git history when delivery uses git-push. Token scope and destructive confirmations are covered in [Tokens and credentials](/zcp/security/tokens-and-project-access).
+Before destructive recovery, read service-scoped events, logs, deploy/verify result, and git history when delivery uses git-push. See [what ZCP asks before it deletes](/zcp/security/tokens-and-project-access#what-zcp-enforces-for-destructive-actions).
+
+## Labels {#labels}
+
+<a id="runtime-layout"></a>
+
+The workflow status and an agent's handoff use exact labels. The [runtime layouts](/zcp/workflows/build-with-zcp#choose-the-runtime-layout) and [delivery modes](/zcp/workflows/build-with-zcp#choose-delivery-after-proof) are on the build page. The rest are here.
+
+**Bootstrap routes.** [Bootstrap](/zcp/overview#the-work-loop) starts before app code changes, when the workflow needs to understand or prepare the project. It ends when the app runtime and the managed services it depends on are known.
+
+- **`adopt`.** Used when runtime services already exist, including recipe-created projects. Wrong signal: recreating services that already fit, or targeting the hosted workspace as the app.
+- **`recipe`.** Used when the project is empty or only has the hosted workspace, and the request matches a known stack recipe. Wrong signal: treating an unchanged starter as the finished requested product.
+- **`classic`.** Used when the project is empty and needs a custom service plan. Wrong signal: writing app code before service ownership and runtime target are known.
+- **`resume`.** Used when a previous Bootstrap was interrupted. Wrong signal: starting from scratch without checking live services and saved state.
+
+The agent checks the routes in this order: `resume`, `adopt`, `recipe`, `classic`. It takes the first one that fits.
+
+**Other terms:**
+
+- **Env bridge:** local setup writes a `.env` file on your computer from Zerops environment variables and references, so app code there can reach managed services over VPN.
+- **Git-push capability:** whether the hosted workspace has enough remote URL and credential setup to push. It can exist even when the current delivery mode is `auto`.
+- **Build integration:** a repository-triggered build and deploy path that ZCP may configure or observe, such as a Zerops dashboard webhook or GitHub Actions. It is separate from git-push capability and delivery mode.
+- **zCLI and zsc:** [zCLI](/references/cli) is the Zerops command-line client for people, scripts, VPN, and CI. It is separate from ZCP. [zsc](/references/zsc) is the in-container Zerops Setup Control utility, used from `zerops.yaml`.
+- **Destructive import override:** an import that would replace an existing service stack. ZCP refuses first, names the affected services, and requires a matching acknowledgement before proceeding. See also [what ZCP asks before it deletes](/zcp/security/tokens-and-project-access#what-zcp-enforces-for-destructive-actions).
+
+## MCP tools {#mcp-tools}
+
+Most app work should be phrased as an outcome. Tool names matter when you configure agent-client policy, debug an MCP integration, build a custom client, or use ZCP as a plain set of Zerops tools. Any MCP-capable client can connect to the server and call them.
+
+| Tool | Purpose | Changes something |
+| --- | --- | --- |
+| `zerops_discover` | Read services, ports, keys of environment variables, project topology and current state. | No |
+| `zerops_export` | Read project and service export YAML and service metadata. | No |
+| `zerops_logs` | Read runtime and build logs filtered by service, severity, time, or search. | No |
+| `zerops_events` | Read service activity, deploys, builds, scaling, and failures. | No |
+| `zerops_verify` | Run service health, recent error log, and HTTP-readiness checks. | No |
+| `zerops_knowledge` | Fetch ZCP guidance or Zerops knowledge for the current state. | No |
+| `zerops_process` | Check a known async process. | Only its cancel action |
+| `zerops_deploy` | Ship code through the Zerops build and deploy pipeline and return the evidence. | Yes |
+| `zerops_env` | Read, set, delete, or generate environment variables and `.env` files for local setup. | Yes |
+| `zerops_manage` | Start, stop, restart, reload, or connect storage. | Yes |
+| `zerops_scale` | Change CPU, RAM, disk, CPU mode, or container autoscaling where supported. The `:ha` or `:single` variant is chosen when the service is created. | Yes |
+| `zerops_subdomain` | Enable or disable access through a Zerops subdomain. A subdomain is HTTP only: workers and non-HTTP services get no useful public URL from it. See [public access](/features/access#public-access). | Yes |
+| `zerops_delete` | Delete one named service. Explicit named approval is required. | Yes |
+| `zerops_import` | Import project and service definitions. Destructive override is gated. | Yes |
+| `zerops_mount` | Mount or unmount runtime filesystems in the hosted workspace. | Yes |
+| `zerops_preprocess` | Expand Zerops preprocessor expressions. | No |
+| `zerops_workflow` | Track, recover, or configure workflow sessions. It also carries the flow that packages a running service. | Yes |
+
+Recipe-authoring and ZCP-internal maintenance operations are intentionally left out of this list.
+
+### Use the tools without the workflow {#tool-only-use}
+
+The MCP server exposes operations. It does not, by itself, decide the whole app lifecycle. Claude Code with the generated workflow uses its instructions to decide the order: inspect state before changing things, choose the runtime target, use existing services or create missing ones, deploy, read failure evidence, verify requested behavior, and stop with proof or a blocker.
+
+Using only the tools is valid when you want a custom MCP client, script, dashboard, policy-gated agent, or narrow operational task. Your integration then owns the sequencing:
+
+- which project services are in scope,
+- when a deploy is allowed,
+- what counts as verification,
+- which logs or events should be read after failure,
+- when to ask a human,
+- when to stop.
+
+The gates of the tools still apply. Service deletion requires explicit named approval, and destructive import override requires an acknowledgement of the exact targets.
+
+If you use Claude Code but do not want the generated workflow guidance, keep the MCP connection and remove the ZCP-managed block from `CLAUDE.md`, or keep your own policy outside the ZCP markers. What you lose is the generated instruction layer that makes the agent plan around live state, deploy with bounded retries, verify behavior, and report proof or a concrete blocker.
+
+## Files and state {#generated-files-and-state}
+
+Most workflow mistakes come from mixing up three things:
+
+- **The workspace.** Where `zcp` and the agent run: the hosted workspace or your computer. What changes here: agent configuration, tools, workflow state. App code should not be deployed to the workspace itself.
+- **The target runtime service.** The app runtime in scope: `appdev`, `appstage`, `app`, or the deploy target linked in local setup. What changes here: app files, `zerops.yaml`, deploys, runtime logs, verification target.
+- **Managed services.** Databases, caches, queues, search, storage and similar dependencies. What changes here: schema and data operations and credentials, never app code deploys.
+
+The workflow is made of four pieces: the MCP tools, the generated instructions, the saved workflow state and the live Zerops project, which is the source of truth.
+
+The hosted workspace and `zcp init` create configuration around the MCP server and the workflow guidance.
+
+- **`CLAUDE.md`.** Created in the hosted workspace or in the app directory on your computer. It holds the instructions for Claude Code. ZCP writes a managed block between `<!-- ZCP:BEGIN -->` and `<!-- ZCP:END -->`. Your content outside that block is preserved.
+- **`.claude/settings.local.json`.** Created in the hosted workspace or in the app directory on your computer. Claude Code per-project settings and ZCP tool permissions for that directory.
+- **`.mcp.json`.** Created in the app directory on your computer. The MCP server configuration of that directory. It contains the `zcp` command and the project-scoped `ZCP_API_KEY`. Keep it out of git.
+- **`~/.config/zerops/aliases`.** Created on your computer. Helper aliases for launching the agent, with a line in your shell’s startup file that loads them.
+- **`~/.claude.json` and SSH config.** Created in the hosted workspace. Workspace-level Claude Code and SSH wiring.
+- **`.zcp/state/`.** Created in the working directory where the MCP server runs. Workflow state and service metadata for that directory.
+
+The managed `CLAUDE.md` block is refreshed by `zcp init` and by the MCP server when the block already exists. Put durable project instructions outside the ZCP markers. Edits inside the managed block are treated as generated content.
+
+`.zcp/state/` is not application source code and should not be committed. It stores metadata such as known runtime services, the pairing of the directory on your computer with a stage runtime, delivery preference, git-push setup, build integration, first-deploy stamps, workflow sessions, deploy attempts, verify attempts, and coordination locks.
+
+ZCP does not use `.zcp/state/` as a stale copy of the Zerops project. Service status, logs, events, runtime files, values of environment variables, and current platform configuration are read from Zerops or from the filesystem where ZCP runs when tools run. `.env` files are generated separately and may contain secrets.
+
+Do not edit `.zcp/state/` by hand during normal work. Use workflow operations to reset, resume, iterate, or reconfigure state. Deleting it intentionally discards what ZCP remembered of services and delivery setup for that directory. The tools can rediscover live Zerops state, but delivery preferences and workflow history may need to be set again.

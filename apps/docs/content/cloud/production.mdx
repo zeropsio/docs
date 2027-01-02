@@ -1,0 +1,217 @@
+---
+title: 'Take your app to production'
+description: 'Create a production project from one that works, connect it to your repository and release with a tag.'
+---
+
+You do two things once: create the production project and connect it to your repository. From then on, a release is one tag. Stage is the rehearsal for production: a second runtime service in the development project, or a staging project of its own.
+
+<div className="z-where">
+
+Using Mate?
+
+- [<Mark name="mate" size={18} /> Release your app](/mate/release)
+
+</div>
+
+Before you open production to visitors, go through the [production checklist](/agents/production-checklist).
+
+## The three jobs
+
+1. **[Create the production project](#create)**, once. Export the working project as YAML, edit it for production and import it as a new project.
+2. **[Connect the deploy trigger](#trigger)**, once for each production runtime service. In the production project, connect the repository and build from release tags.
+3. **[Release a change](#release)**, every release. Check the change in development or on stage, push the code, then push the release tag.
+
+The steps use the dashboard, because it is the clearest way today. A team that needs more can later replace the trigger with GitHub Actions or another CI system.
+
+## Keep production in its own project {#own-project}
+
+A project is the unit that access, variables and the private network belong to. The example has two projects:
+
+- **The development or staging project** holds the development runtime, an optional stage runtime and managed services without production data. You and your coding agent work in it. With hosted ZCP it also holds the agent's workspace, the `zcp` service. See [if a coding agent built the app](#agent).
+- **The production project** holds the production runtimes, the production managed services, the production variables, and production's backups and scaling. Your release process and you work in it.
+
+You can also keep staging in a project of its own, between the two. The steps below stay the same: export the project where the app was proven.
+
+The two projects use different access tokens. A development token can't reach production as long as it is limited to the development or staging project. A token with access to all projects reaches both. See [token access levels](/features/access-tokens#token-access-levels).
+
+<Diagram name="release" />
+
+Why a separate project:
+
+- **Access stops at the project.** Whoever, or whatever, works in development can't touch production by accident.
+- **Secrets stay apart.** Production variables, database credentials, object storage keys and third-party secrets exist only in the production project.
+- **The rules can differ.** Production often needs high availability, longer backup retention, stricter scaling, alerts and release approvals. Development can stay cheaper and more flexible.
+- **The history stays readable.** Experiments and retries don't mix with production deploys.
+
+This holds even when one repository deploys to both projects.
+
+## What stage proves {#what-stage-proves}
+
+Stage is where a change is proven before the release. Make it match production where it matters:
+
+- the same runtime and version,
+- the same types of managed services,
+- the same build and start commands,
+- the same way of deploying,
+- checks against a service that really runs.
+
+Stage isn't production. It uses data and secrets that aren't production's. A green stage means the change is ready for release. It doesn't mean that anything was released.
+
+## 1. Create the production project {#create}
+
+Do this once, when the app works.
+
+1. Open the development or staging project that holds the working runtime.
+2. Open the menu of the project and choose **Export project as yaml**. See [how to export](/references/import#how-to-export).
+3. Edit the YAML for production: [remove what belongs to development](#what-not-to-carry-over) and [set what production needs](#what-production-needs).
+4. Import the edited YAML as a new project. See [import YAML](/references/import).
+
+<Shot name="project-menu" alt="The open menu of a project with Export project as yaml" />
+
+:::warning Secrets come out as REDACTED
+The export replaces the value of every sensitive variable with the word `REDACTED`, and an import stores that word as the value. Before you import, replace each one, either with the production value or with a placeholder of your own that you fill in right after the import. See [sensitive values in exports](/references/import#sensitive-values-in-exports).
+:::
+
+Read the YAML as the description of production, not as a copy of development.
+
+### Remove what belongs to development {#what-not-to-carry-over}
+
+- Runtimes and tools that only development needs. Typical ones are Mailpit, which catches test email instead of sending it, and Adminer, a database admin page in the browser.
+- Development secrets.
+- Test data, unless you migrate it on purpose.
+- The Zerops subdomain, the `.zerops.app` address, as the address your visitors use.
+- `buildFromGit`, if a service has it and you release by tag. With this field, the import builds and deploys the repository once. Without it, the first production deploy comes from the trigger of step 2. See [`buildFromGit`](/references/import#service-basic-configuration).
+- What a coding agent needed. See [what the agent leaves behind](#agent-leftovers).
+
+### Set what production needs {#what-production-needs}
+
+- Keep the runtime and the managed services that production needs.
+- Choose the mode of each database before you create it. Write the `:ha` variant in the type where the database has to survive a failed container. The mode [can't be changed later](/features/scaling#high-availability).
+- Set production `minContainers`, [autoscaling](/features/scaling) and the [project core](/features/infrastructure#project-core-options).
+- Give production its own secrets, and keep them in the production project only.
+- Plan how the data of managed services gets there: a [restore](/features/backup#restore-into-another-service-or-project) or migrations.
+- Set up what production needs of domains, DNS, public access, SMTP, object storage, backups, queues, search and cache. For a domain of your own, follow [public access](/references/networking/public-access).
+
+Before visitors arrive, get to know [high availability](/features/scaling#high-availability), [scaling](/features/scaling), [how a deploy works](/features/pipeline), [health checks](/zerops-yaml/specification#healthcheck-), [backups](/features/backup) and [public access](/references/networking/public-access).
+
+The export and import create the services. Don't rely on them to deliver your code. Keep the code in git, and let production deploys come through the trigger.
+
+## 2. Connect the deploy trigger {#trigger}
+
+Do this once for each production runtime service that builds from git.
+
+1. Open the production runtime service.
+2. Connect the repository with **New tag** as the trigger. [Deploy from GitHub or GitLab](/references/github-integration#connect) has the steps and explains both triggers.
+3. Add a tag filter if your team uses one, for example `^v\d+` for tags such as `v1.4.0`. Write it as a regular expression: `v*` wouldn't mean "starts with v".
+
+Stage can keep a branch trigger, so that an ordinary push updates it. Production then changes only with a deliberate release tag.
+
+If your team needs approvals, its own tests, generated files or a stricter record, deploy from [GitHub Actions or GitLab CI/CD](/references/github-integration#ci) or another CI system instead. Store a `ZEROPS_TOKEN`, a Zerops access token that reaches only the production project, in the secret store of that CI, and run the production deploy from there.
+
+## 3. Release a change {#release}
+
+This is the step you repeat.
+
+1. Check the change in development or on stage.
+2. Push the code to git.
+3. Create a tag that matches the filter of step 2 and push it:
+
+   ```bash
+   git tag v1.4.0
+   git push origin v1.4.0
+   ```
+
+The trigger builds the tagged commit and deploys it to production.
+
+The exact release command is yours. Write it down in your repository's instructions, your CI guide or your team's release checklist. Other ways to release:
+
+- **CI.** Your pipeline deploys a merged commit or a release tag to the production project.
+- **`zcli push`.** A pipeline or a person runs [`zcli push`](/references/zcli/commands#service-push), a command of the Zerops command line, against the production project with a `ZEROPS_TOKEN` for production.
+- **A push, a pull request or a merge into a protected branch** that starts one of these.
+
+Which one you use is your team's choice, not a rule of Zerops.
+
+## When a release fails {#when-a-release-fails}
+
+A failed build leaves the previous version running. Look for the cause in the production project: its logs, its events, its backups and the output of your CI.
+
+To go back to an earlier version, [restore an archived version](/features/pipeline#restore-an-archived-version). Read there what it does to the environment variables before you press **Activate** in production.
+
+## If a coding agent built the app {#agent}
+
+If your team's coding agent works in the development project through [ZCP](/zcp/overview), which connects an agent in your own editor or terminal to one Zerops project, three terms come up:
+
+- **The `zcp` service** is the agent's workspace with hosted ZCP, a service that ZCP adds to a project. A local setup has no such service.
+- **`ZCP_API_KEY`** is the Zerops access token the agent acts with.
+- **`.mcp.json`** is the file where a local setup, an agent on your computer, keeps that token.
+
+[Access and tokens](/zcp/security/tokens-and-project-access) explains what the agent can reach with them.
+
+The agent stops at the pull request. A person reviews it, and the release runs into the production project:
+
+<Diagram name="review" />
+
+### Keep the agent out of production
+
+Zerops doesn't stop you from adding a `zcp` service to production. Don't: ZCP gives a coding agent the power to operate a project, and for everyday development that is too much power over production. ZCP is tied to one project when it starts, so an agent in development can't touch a production it has no token for.
+
+What the agent builds isn't thrown away. It builds on development and stage services shaped like production, shows that the change works, and then a controlled release takes the change to production. A green stage doesn't mean that the agent should release.
+
+When a production deploy fails, don't connect the development agent to production as a shortcut.
+
+### What the agent leaves behind {#agent-leftovers}
+
+Don't carry these into the production project:
+
+- the `zcp` service, if you use hosted ZCP,
+- the development `ZCP_API_KEY`,
+- a local `.mcp.json`.
+
+### Who pushes the release tag {#who-pushes-the-tag}
+
+A person or your release pipeline pushes it, not the coding agent that built the change. With a tag trigger, whoever can push a matching tag can release to production, so limit who can push tags in your repository.
+
+The agent's work ends one step earlier. Ask it for the commit and the tag to create:
+
+```text
+Push the change and tell me the exact command that creates the release tag.
+```
+
+If you keep the release command in the instructions you give your agent, such as an agent skill, write this rule there too.
+
+### What the agent can do
+
+Before the release, the agent can:
+
+- change the code in development,
+- deploy and check the development and stage runtimes,
+- show the address, the endpoint result or the screen that proves the change,
+- push or prepare the branch your team reviews,
+- write release notes and name what still blocks the release.
+
+Its part ends with the handover. The release itself runs with production credentials, which the agent doesn't have.
+
+### What it should hand you {#what-the-agent-should-hand-you}
+
+A useful handover names:
+
+- the runtime and the project where the change was checked,
+- the address, endpoint, screen, job result or stored data that proves the change,
+- the commit, branch, pull request or suggested release tag. If production releases from a tag, the tag name or the exact tag command,
+- what it pushed, and whether that push starts a deploy to stage, to production, to both or to neither,
+- the services to keep, remove or change before you import the production project,
+- the variables, managed services, migrations and delivery settings it touched,
+- the outside secrets still missing,
+- the data of managed services that has to be restored or migrated,
+- what blocks production and needs your decision.
+
+If the answer only says that files changed, the handover isn't complete. Ask for the proof and for the exact thing to release.
+
+### Which credential may go where {#credential-rules}
+
+| Credential | Rule for production |
+| --- | --- |
+| The development `ZCP_API_KEY` | It never reaches production. Keep it limited to the development or staging project. |
+| The production `ZEROPS_TOKEN` | Store it only in the secret store of your CI or release process. Never in the development `zcp` service, and never in a local `.mcp.json` that an agent uses. |
+| The agent's subscription or model API key | The agent may use it. It gives no access to Zerops production. |
+| Git credentials | They may push code. The right to release to production stays with your release process. |

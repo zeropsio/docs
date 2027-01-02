@@ -5,7 +5,7 @@ export default function UnorderedList({ data }: Props): JSX.Element {
   return (
     <ul>
       {data.map((token, i) => {
-        return <li>{token}</li>;
+        return <li key={i}>{token}</li>;
       })}
     </ul>
   );

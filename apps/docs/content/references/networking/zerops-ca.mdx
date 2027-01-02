@@ -1,41 +1,57 @@
 ---
-title: Zerops Certificate Authority
-description: Trust the Zerops CA to verify TLS connections to managed databases and other Zerops-signed TLS endpoints.
+title: Zerops CA
+description: Trust the certificate authority of Zerops, so that your client can verify encrypted connections to managed databases and other services.
 ---
 
-Zerops issues TLS certificates for its managed services (for example PostgreSQL via pgBouncer, or Valkey TLS ports) from its own internal Certificate Authority. When you connect to one of these endpoints over TLS from outside Zerops &mdash; your laptop, CI runner, or another piece of infrastructure &mdash; the client needs to trust the Zerops CA in order to verify the certificate and complete the handshake.
+A client that connects to a managed service, such as PostgreSQL or Valkey, over TLS from outside Zerops has to trust the certificates that Zerops issues: on your laptop, a CI runner or other infrastructure. Inside a Zerops container, the certificate authority is [already trusted](#inside-zerops).
 
-## Download the CA
+A certificate authority (CA) is the party that signs certificates. Zerops runs its own CA for the TLS ports of its managed services. When your client opens a TLS connection, the two sides first exchange certificates and keys, which is called the handshake. The client can verify the certificate and complete the handshake only if it trusts the Zerops CA.
 
-The Zerops root CA is published as a single PEM file at:
+## When you need it {#when-to-use-it}
+
+Use the Zerops CA whenever your client has to verify a TLS certificate issued by Zerops. The most common cases are:
+
+- A [managed PostgreSQL](/postgresql/overview#connect-via-public-ip) on its public TLS port, `6432`. This port leads through pgBouncer, the connection pooler in front of PostgreSQL.
+- A [managed Valkey](/valkey/overview) on its TLS ports, `6380`, or `7001` in HA setups.
+- Any other Zerops-signed TLS endpoint that you reach from outside the project's private network.
+
+The same CA also signs internal TLS endpoints, so it can be useful when you verify certificates from inside a Zerops project too.
+
+:::note
+You do **not** need the CA for HTTPS on `.zerops.app` subdomains or on your own domains. Those use publicly trusted certificates, Let's Encrypt by default, which every operating system already trusts.
+:::
+
+## Download the CA {#download-the-ca}
+
+The Zerops root CA is published as a single file at:
 
 ```
 https://app.zerops.io/ca
 ```
 
-Fetch it directly:
+Download it:
 
 ```bash
 curl -L -o zerops-ca.pem https://app.zerops.io/ca
 ```
 
-The downloaded file is a standard PEM-encoded certificate. You can inspect it with `openssl`:
+The file is a standard certificate in PEM encoding, the text format that starts with `-----BEGIN CERTIFICATE-----`. You can inspect it with `openssl`:
 
 ```bash
 openssl x509 -in zerops-ca.pem -noout -subject -issuer -dates
 ```
 
-## Inside Zerops
+## Inside Zerops {#inside-zerops}
 
-If your application or client runs **inside** a Zerops container, you do not need to download anything &mdash; the CA is already available on the local filesystem at:
+If your application or client runs **inside** a Zerops container, you don't need to download anything. The CA is already on the local filesystem at:
 
 ```
 /etc/zerops-zembed/ca.crt
 ```
 
-Point your TLS client at that path the same way you would point it at a downloaded copy (`sslrootcert=/etc/zerops-zembed/ca.crt`, `--cacert /etc/zerops-zembed/ca.crt`, etc.). It is the same certificate that `https://app.zerops.io/ca` serves.
+It is the same certificate that `https://app.zerops.io/ca` serves. Give your TLS client this path where you would give it the downloaded file, for example `sslrootcert=/etc/zerops-zembed/ca.crt` or `--cacert /etc/zerops-zembed/ca.crt`.
 
-The Zerops CA is also pre-installed into the system trust store of **every Zerops container**, so most TLS libraries will verify Zerops-signed certificates without any explicit `--cacert` / `sslrootcert` configuration. You can confirm this in your own container with any of the following:
+The Zerops CA is also pre-installed in the system trust store of **every Zerops container**, so most TLS libraries verify Zerops-signed certificates without any `--cacert` or `sslrootcert` setting. You can confirm this in your own container with any of the following:
 
 ```bash
 # 1) Subject hash → matching symlink in the system trust dir (Debian/Ubuntu)
@@ -51,25 +67,11 @@ openssl s_client -connect <service-hostname>:6380 -verify_return_error </dev/nul
 # look for: Verify return code: 0 (ok)
 ```
 
-## When to use it
+## Examples {#usage-examples}
 
-Use the Zerops CA whenever your client needs to verify a TLS certificate issued by Zerops. The most common cases are:
+### psql (PostgreSQL) {#psql-postgresql}
 
-- Connecting to a [managed PostgreSQL](/postgresql/how-to/connect#connect-via-public-ip) over the public TLS port (`6432`, via pgBouncer)
-- Connecting to [managed Valkey](/valkey/overview) on its TLS ports (`6380`, or `7001` in HA setups)
-- Any other Zerops-signed TLS endpoint reached from outside the project's private network
-
-The same CA also signs internal TLS endpoints, so it can be useful when verifying certificates from inside a Zerops project too.
-
-:::note
-You do **not** need the CA for HTTPS traffic on `.zerops.app` subdomains or on custom domains &mdash; those use publicly-trusted certificates (Let's Encrypt by default), which every operating system already trusts.
-:::
-
-## Usage examples
-
-### psql (PostgreSQL)
-
-Pass the CA via `sslrootcert` and require certificate verification with `sslmode=verify-full`:
+Pass the CA with `sslrootcert`, and require certificate verification with `sslmode=verify-full`:
 
 ```bash
 psql "host=<public-ip> port=6432 user=<user> dbname=db \
@@ -82,30 +84,30 @@ Or as a connection string:
 postgresql://<user>:<password>@<public-ip>:6432/db?sslmode=verify-full&sslrootcert=./zerops-ca.pem
 ```
 
-### redis-cli (Valkey)
+### redis-cli (Valkey) {#redis-cli-valkey}
 
 ```bash
 redis-cli --tls --cacert ./zerops-ca.pem \
   -h <public-ip> -p 6380 -a <password>
 ```
 
-### openssl s_client (debugging)
+### openssl s_client, for debugging {#openssl-s_client-debugging}
 
-To confirm the TLS handshake and inspect the served certificate chain:
+To confirm the TLS handshake and inspect the certificate chain that the server sends:
 
 ```bash
 openssl s_client -connect <public-ip>:6432 \
   -CAfile ./zerops-ca.pem -servername <public-ip>
 ```
 
-### System-wide trust
+### Trust the CA on the whole system {#system-wide-trust}
 
-To trust the Zerops CA system-wide (so clients pick it up automatically without an explicit flag):
+If the system trusts the Zerops CA, clients use it without a flag of their own:
 
-- **Debian/Ubuntu:** copy to `/usr/local/share/ca-certificates/zerops-ca.crt` and run `sudo update-ca-certificates`
+- **Debian/Ubuntu:** copy the file to `/usr/local/share/ca-certificates/zerops-ca.crt` and run `sudo update-ca-certificates`
 - **macOS:** `sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain zerops-ca.pem`
-- **Alpine:** copy to `/usr/local/share/ca-certificates/zerops-ca.crt` and run `update-ca-certificates`
+- **Alpine:** copy the file to `/usr/local/share/ca-certificates/zerops-ca.crt` and run `update-ca-certificates`
 
 :::tip
-For application code, most TLS libraries accept a custom CA bundle without modifying system trust &mdash; for example `PGSSLROOTCERT` for libpq, `tls.RootCAs` in Go, or the `ca` option in Node's `tls` module.
+For application code, most TLS libraries accept a custom CA bundle without a change to the system trust, for example `PGSSLROOTCERT` for libpq, `tls.RootCAs` in Go, or the `ca` option in Node's `tls` module.
 :::

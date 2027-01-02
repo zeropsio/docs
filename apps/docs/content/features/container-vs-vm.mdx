@@ -1,66 +1,110 @@
 ---
-title: Virtual Machines vs Containers - What Actually Matters
-desc:
+title: Containers, VMs and sandboxes
+description: Where your code can run in Zerops, how containers differ from virtual machines, and what a runtime container doesn't allow.
 ---
 
-import DevelopmentEnvironmentComparison from '/src/components/ComparisonBlock';
+Your own code usually runs in containers. Zerops also has virtual machines (VMs) for Docker, pools of containers or VMs that your app asks for, and sandboxes for code that you don’t trust.
 
-Ever wondered why container technologies like Docker took over the development world so quickly? Let's break down the real differences between traditional VMs and containers - and why you might want to use one over the other.
+<Diagram name="compute" />
 
-## Key Distinctions
+- **Containers**: every [language, web server and Linux base](/features/services). Start here.
+- **Virtual machines**: the [Docker](/docker/overview) service, for software that ships as a Docker image.
+- **Pools**: [Swarm](/swarm/overview), containers or VMs that your code creates and removes through an API.
+- **Sandboxes**: [Zerops Box](/zbox/overview). To compare it with a pool, see [Swarm or Zerops Box](/swarm/overview#swarm-or-zerops-box).
 
-**Containers** are like lightweight packages that contain just your app and what it needs to run, sharing resources with your main system.
+## The difference {#key-distinctions}
 
-**Virtual Machines** are like having a whole computer inside your computer. Complete with its own operating system, memory, and everything else.
+**Containers** are like lightweight packages that contain just your app and what it needs to run. They share the kernel and the resources of the system they run on.
 
-### Why Developers Love Containers
+**Virtual machines** are like having a whole computer inside your computer, complete with its own operating system, memory, and everything else.
 
-#### They're Fast
-- Start up in seconds (not minutes)
-- Take up way less space
-- You can run many more of them on the same hardware
+Think of it like this: containers are apartments in a well-managed building, with shared infrastructure, efficient, but with some limitations. VMs are houses of their own, with complete control but more overhead.
 
-#### They're Consistent
-- Works on your machine? Will work on everyone's machine
-- No more "but it works locally" problems
-- Same environment from development to production
+### What containers give you {#why-developers-love-containers}
 
-#### They're Simple
-- Easy to share with your team
-- Quick to update and modify
-- Less configuration headaches
+- **They're fast.** They start in seconds, not minutes, and take up far less space, so many more of them run on the same hardware.
+- **They're consistent.** What works on your machine works on everyone's machine, with the same environment from development to production.
+- **They're simple.** They are easy to share with your team and quick to update and modify, with less configuration.
 
-### When VMs Still Make Sense
+Advantages:
 
-Sometimes you actually want a full computer-within-a-computer:
+- Start coding in minutes
+- Easy to switch between projects
+- Share exact setup with teammates
+- Low resource usage on your machine
+
+Limitations:
+
+- Some things (like debugging) might need extra setup
+- Can't run different operating systems
+
+### What VMs give you {#when-vms-still-make-sense}
+
+Sometimes you want a full computer within a computer:
 
 - You need to run a completely different operating system. In Zerops, VMs run [Linux only](#operating-systems).
-- You're dealing with legacy applications that need specific system configurations
-- You require maximum isolation for security reasons
+- You're dealing with legacy applications that need specific system configurations.
+- You require maximum isolation for security reasons.
 
-### Real-World Comparison
+Advantages:
 
-<DevelopmentEnvironmentComparison/>
+- Complete isolation with own kernel
+- Can run any OS you need. In Zerops, VMs run [Linux only](#operating-systems).
+- More like a "real" server
+- Run almost anything with standard install instructions
 
-Think of it like this:
-- **Containers** are like apartments in a well-managed building (shared infrastructure, efficient, but with some limitations)
-- **VMs** are like having your own house (complete control, but with more overhead)
+Limitations:
 
-## Containers and VMs in Zerops
+- Slower startup (full kernel boot required)
+- Higher resource overhead
+- Need restart for vertical scaling
+- Can't decrease disk size once allocated
 
-### Why Zerops Uses Both
+## Containers and VMs in Zerops {#containers-and-vms-in-zerops}
 
-At Zerops, we use **containers** as our primary runtime environment - they're fast, efficient, and perfect for most modern development workflows. We've optimized our container infrastructure to handle nearly every type of application you might need to run.
+### Why Zerops uses both {#why-zerops-uses-both}
 
-However, we also provide **VMs** when you need them, particularly for Docker-based workloads where the additional isolation is essential. Docker containers are a special case - in Zerops, they actually need to run inside VMs for proper security and isolation. While it's technically possible to run Docker in containers using privileged mode, this creates security vulnerabilities.
+Zerops uses **containers** as its primary runtime environment. They are fast and efficient, and the container infrastructure handles nearly every type of application you might need to run.
 
-### Operating Systems
+Zerops also provides **VMs** when you need them, particularly for Docker-based workloads where the additional isolation is essential. Docker containers are a special case: in Zerops, they run inside VMs for proper security and isolation. While it's technically possible to run Docker in containers using privileged mode, this creates security vulnerabilities.
+
+### When to use what {#when-to-use-what}
+
+Go with containers when you are:
+
+- Building modern web applications
+- Working with microservices
+- In need of quick deployment and vertical scaling
+- After efficient resource usage
+
+Consider VMs when you:
+
+- Run legacy applications
+- Need complete OS isolation
+- Require specific hardware access
+- Need to run Docker containers
+
+:::tip
+Not sure which to choose? Start with containers. For most modern development work they are faster, more efficient, and easier to work with. You can always switch to VMs if you discover you need them for specific use cases.
+:::
+
+### Resources {#resource-allocation}
+
+Both containers and VMs in Zerops can have guaranteed resources:
+
+- Specific CPU cores
+- Dedicated memory
+- Controlled disk space
+
+The difference isn't in what can be guaranteed, but in how these resources are managed and isolated. How the resources of a VM behave is in [Docker: resources and scaling](/docker/overview#resources-and-scaling).
+
+### Operating systems {#operating-systems}
 
 Zerops runs Linux only. Runtime containers run Alpine or Ubuntu, and the VMs of Docker services run Linux too.
 
 Zerops doesn't run Windows, and there are no plans for it. Zerops also doesn't offer a VPS where you install your own operating system.
 
-### Limits Inside Runtime Containers {#limits-inside-runtime-containers}
+## Limits inside runtime containers {#limits-inside-runtime-containers}
 
 Runtime services run in unprivileged containers. Most software runs there unchanged, but a few things differ from a VM or your own machine:
 
@@ -71,73 +115,3 @@ Runtime services run in unprivileged containers. Most software runs there unchan
   - nsjail: add `--disable_proc`, or run it as root with `--disable_clone_newuser`. Its cgroup limits aren't available.
 - **System calls.** `sync` and `syncfs` return "Operation not permitted". Loading kernel modules, `kexec`, changing the system time and `AF_VSOCK` sockets aren't available.
 - **Docker.** Docker Engine can't run in a runtime container. Use the [Docker service](/docker/overview), which runs in a VM.
-
-### When to Use What
-
-<div className="grid grid-cols-1 md:grid-cols-2 gap-1 mt-1">
-  <div className="flex-1">
-  <h4 className="flex items-center gap-1 mb-0">
-    Go with Containers when:
-  </h4>
-  <ul className="list-none p-0 m-0 flex flex-col gap-0.5">
-      <li className="flex items-center gap-0.5">
-        <div className="w-0.5 min-w-0.5 shrink-0 aspect-square rounded-full bg-gray-400 flex items-center justify-center scale-75" />
-        <span>Building modern web applications</span>
-      </li>
-      <li className="flex items-center gap-0.5">
-        <div className="w-0.5 min-w-0.5 shrink-0 aspect-square rounded-full bg-gray-400 flex items-center justify-center scale-75" />
-        <span>Working with microservices</span>
-      </li>
-      <li className="flex items-center gap-0.5">
-        <div className="w-0.5 min-w-0.5 shrink-0 aspect-square rounded-full bg-gray-400 flex items-center justify-center scale-75" />
-        <span>Need quick deployment and vertical scaling</span>
-      </li>
-      <li className="flex items-center gap-0.5">
-        <div className="w-0.5 min-w-0.5 shrink-0 aspect-square rounded-full bg-gray-400 flex items-center justify-center scale-75" />
-        <span>Want efficient resource usage</span>
-      </li>
-  </ul>
-  </div>
-  <div className="flex-1">
-  <h4 className="flex items-center gap-1 mb-0">
-    Consider VMs when:
-  </h4>
-  <ul className="list-none p-0 m-0 flex flex-col gap-0.5">
-      <li className="flex items-center gap-0.5">
-        <div className="w-0.5 min-w-0.5 shrink-0 aspect-square rounded-full bg-gray-400 flex items-center justify-center scale-75" />
-        <span>Running legacy applications</span>
-      </li>
-      <li className="flex items-center gap-0.5">
-        <div className="w-0.5 min-w-0.5 shrink-0 aspect-square rounded-full bg-gray-400 flex items-center justify-center scale-75" />
-        <span>Need complete OS isolation</span>
-      </li>
-      <li className="flex items-center gap-0.5">
-        <div className="w-0.5 min-w-0.5 shrink-0 aspect-square rounded-full bg-gray-400 flex items-center justify-center scale-75" />
-        <span>Require specific hardware access</span>
-      </li>
-      <li className="flex items-center gap-0.5">
-        <div className="w-0.5 min-w-0.5 shrink-0 aspect-square rounded-full bg-gray-400 flex items-center justify-center scale-75" />
-        <span>Need to run Docker containers</span>
-      </li>
-  </ul>
-  </div>
-</div>
-
-### Resource Allocation
-
-Both containers and VMs in Zerops can have guaranteed resources:
-- Specific CPU cores
-- Dedicated memory
-- Controlled disk space
-
-The difference isn't in resource guarantee capabilities, but rather in how these resources are managed and isolated.
-
-## The Bottom Line
-
-For most modern development work, containers are the way to go. They're faster, more efficient, and easier to work with. VMs still have their place, but unless you have a specific reason to use them, containers will usually make your life easier.
-
-*Remember: The goal is to spend less time managing infrastructure and more time building great applications. Choose the tool that lets you do that most effectively.*
-
-:::tip Pro Tip
-Not sure which to choose? Start with containers. You can always switch to VMs if you discover you need them for specific use cases.
-:::

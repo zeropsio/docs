@@ -1,9 +1,9 @@
 ---
-title: Workspace settings and capacity
-description: How a Zerops Box workspace admits sandboxes against its CPU, RAM and disk, how the workspace policy sets ceilings for every sandbox, and how domains give sandbox ports their public URLs.
+title: Capacity and policy
+description: How a Zerops Box workspace admits sandboxes against its CPU, RAM and disk, and how the workspace policy sets ceilings for every sandbox.
 ---
 
-A workspace runs every sandbox inside one VM, so the VM's size sets how many sandboxes can run at once. This page explains how the workspace counts its capacity, the **workspace policy** that caps what a sandbox may ask for, and the **domains** sandbox ports are published under.
+A workspace runs every sandbox inside one VM, so the VM's size sets how many sandboxes can run at once.
 
 ```bash
 # capacity, usage, domains and the policy of the current workspace
@@ -13,6 +13,8 @@ zbox workspace
 The console shows the same on its **Settings** page, where you can also edit the policy and the domains.
 
 ## Capacity
+
+Watch the disk first: [a full workspace disk breaks every running sandbox](#what-uses-the-disk).
 
 `zbox workspace` prints the capacity and what is in use, for example on a workspace with 2 CPU cores and 4 GiB of RAM:
 
@@ -103,7 +105,7 @@ zbox workspace policy -f policy.json
 echo '{}' | zbox workspace policy -f -
 ```
 
-The console's **Settings** page has the same form. The API is `PUT /api/rest/workspace/policy` ([HTTP API](/zbox/access#http-api)).
+The console's **Settings** page has the same form. The API is `PUT /api/rest/workspace/policy` ([HTTP API](/zbox/api#http-api)).
 
 Changes apply at once to new requests. `coreReserveBytes` and `cpuOvercommit` change the capacity immediately. Existing sandboxes keep their size and network mode when you tighten the policy, even if they are now over a ceiling or the running ones reserve more than the new capacity; nothing new is admitted until they fit.
 
@@ -121,50 +123,8 @@ A sandbox created without these options gets:
 
 A sandbox created from a template takes the template's size, ports and egress rules instead ([templates](/zbox/images#templates)). Apart from `defaultDiskBytes`, the policy has no fields for these defaults: set them per sandbox ([create a sandbox](/zbox/lifecycle#create-a-sandbox)) or through a template.
 
-## Domains
+## Domains {#domains}
 
-Sandbox ports get their public URLs from the workspace's **domains**. Each HTTP port of a sandbox gets one URL per domain, in the order the domains are listed, so `hosts` of a sandbox lists every port once per domain. `zbox open` and the console open the URL on the first domain. With no domain, sandbox ports have no public URL. Who may open a URL is up to the port's [access mode](/zbox/networking#access-modes).
+<a id="zerops-subdomain"></a><a id="your-own-domain"></a>
 
-A domain has one of two forms:
-
-| Form | URL of port 3000 of sandbox `l8mvceq5` | Use for |
-|---|---|---|
-| dash | `https://3000-l8mvceq5-zbox-6da-8081.prg1.zerops.app/` | The Zerops subdomain of the workspace's port 8081 |
-| dot | `https://3000-l8mvceq5.box.example.com/` | Your own wildcard domain `*.box.example.com` |
-
-The domains are set only through the CLI, the console or the API (`PUT /api/rest/workspace/domains`). Zerops never adds one on its own.
-
-```bash
-# list the domains
-zbox workspace domain list
-# add your own wildcard domain (dot form is the default)
-zbox workspace domain add box.example.com
-# add the Zerops subdomain of port 8081
-zbox workspace domain add zbox-6da-8081.prg1.zerops.app --form dash
-# remove a domain
-zbox workspace domain remove box.example.com
-```
-
-A domain is a bare lowercase hostname, without `*.`, a scheme or a path. A new domain goes to the end of the list. Removing a domain takes effect at once: every URL on it stops working, including links you have already shared.
-
-### Zerops subdomain
-
-`zbox setup` and the Zerops Box app's **New workspace** turn on [subdomain access](/zbox/workspace-service#subdomain-access) and add the subdomain of port 8081 as the first domain, in the dash form. A workspace created in the Zerops GUI or with import YAML starts without a domain. Turn on subdomain access for the service, then add the second URL Zerops shows for it (the one with `8081`) without `https://`:
-
-```bash
-zbox workspace domain add zbox-6da-8081.prg1.zerops.app --form dash
-```
-
-### Your own domain
-
-To publish sandbox ports under your own domain, for example `box.example.com`:
-
-1. In the Zerops GUI, add the domain access for the workspace service with the wildcard domain `*.box.example.com` and route it to port **8081** of the workspace ([public access through your domain](/references/networking/public-access#custom-domain-access)).
-2. Point `*.box.example.com` to the project's IP addresses and add the `_acme-challenge` CNAME record, so Zerops can issue the wildcard certificate ([wildcard domains](/references/networking/dns#wildcard-domain-configuration)).
-3. Add the domain to the workspace: `zbox workspace domain add box.example.com`.
-
-Each sandbox port is then reachable at `https://<port>-<sandbox-id>.box.example.com/`.
-
-:::caution
-Without a [dedicated IPv4 address](/references/networking/public-access#ipv4-configuration), the project's own domains go through the shared IPv4, which closes every connection after about two minutes. WebSockets and long downloads to sandbox ports break for IPv4 clients. Add a dedicated IPv4 to the project if you need them.
-:::
+The domains that give sandbox ports their public URLs are described with the ports: see [domains](/zbox/networking#domains).

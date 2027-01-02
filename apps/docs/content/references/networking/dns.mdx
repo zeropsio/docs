@@ -1,51 +1,86 @@
 ---
-title: DNS and Proxy Configuration Guide
-desc: A comprehensive guide for configuring DNS records and proxy settings with Zerops applications, including shared and dedicated IPv4 setups, wildcard domains, certificate validation, and troubleshooting tips.
+title: DNS records
+description: Which DNS records point a domain to a Zerops project, with or without a proxy, for one name or a wildcard, and how to check them.
 ---
 
-This guide will show you how to configure DNS records and proxy settings to work with your Zerops applications.
+After you [add a domain](/references/networking/public-access#http-routing-setup) in Zerops, you set the DNS records that point it to your project at your DNS provider. Which records you need depends on the IP address and the proxy.
 
-:::important Cloudflare
-If you're using Cloudflare, check out our dedicated [Cloudflare DNS Configuration Guide](/references/networking/cloudflare) for step-by-step instructions specific to Cloudflare's interface and features.
-:::
+<div className="z-where">
 
-## DNS Configuration
+Using Mate or Cloudflare?
 
-DNS records for Zerops services can be configured in two main ways:
-* **With Proxy**: Routes traffic through proxy services, providing additional security and performance features (recommended for DDoS protection)
-* **Without Proxy (DNS Only)**: Direct connection to your Zerops service's IP address
+- [<Mark name="mate" size={18} /> Mate shows the exact records](/mate/domains#dns)
+- [Cloudflare settings](/references/networking/cloudflare)
 
-DNS allows you to set two records based on IP address type:
-* **A** record for **IPv4** - Zerops offers either a free **shared** IPv4 or a paid **dedicated** IPv4. The shared IPv4 of each region is listed in [Outbound Traffic](/references/networking/public-access#outbound-traffic)
-* **AAAA** record for **IPv6** - Zerops provides a free **dedicated** IPv6
+</div>
 
-### Using CNAME Records
+## Which records you need {#dns-configuration}
 
-CNAME can be used for non-apex domains (subdomains) or with DNS providers that support CNAME flattening at the apex. When you set up a CNAME in Zerops, it internally creates A and AAAA records pointing to your project.
+A domain points to a project with these record types:
 
-To find your CNAME target value, [add a domain access](/references/networking/public-access#http-routing-setup) in the Zerops GUI.
-The dialog shows the card **Prepare records at your DNS provider**, where the **CNAME** tab is open by default.
-The same card also appears on the project's and the service's access pages while the [DNS check](/references/networking/public-access#domain-dns-check) of a domain is pending or has failed.
+- An **A** record holds an IPv4 address. Zerops offers a free **shared** IPv4 or a paid **dedicated** IPv4, see [IP addresses](/references/networking/public-access#ipv4-configuration). The shared IPv4 of each region is listed under [Outbound traffic](/references/networking/public-access#outbound-traffic).
+- An **AAAA** record holds an IPv6 address. Every project has its own free IPv6 address.
+- A **CNAME** record points to another name instead of an address. Zerops gives your project a name that you can use as the target, see [CNAME records](#using-cname-records).
+
+You can set each record in one of two ways:
+
+- **DNS only**: visitors connect straight to the IP address of your project.
+- **Proxied**: visitors connect to a proxy or CDN, such as Cloudflare, and the proxy connects to your project. A proxy adds security and performance features and is recommended for DDoS protection.
+
+<Diagram name="dns" />
+
+Find the IPv4 address your project uses, then create the records for the way you want.
+
+**Dedicated IPv4**
+
+- DNS only: an `A` record with the dedicated IPv4. An `AAAA` record with the project's IPv6 is optional. It lets visitors with IPv6 connect directly over IPv6.
+- Proxied: a proxied `A` record with the dedicated IPv4. A proxied `AAAA` record with the project's IPv6 is optional.
+
+**Shared IPv4**
+
+- DNS only: an `A` record with the shared IPv4 **and** an `AAAA` record with the project's IPv6. The `AAAA` record is required, see [How the shared IPv4 works](#understand-shared-ipv4).
+- Proxied: not recommended. Use the IPv6 only setup or a dedicated IPv4 instead. If you must, proxy the `A` record with the shared IPv4 and keep the `AAAA` record **DNS only**, for the [same reason](#understand-shared-ipv4).
+
+**IPv6 only**
+
+- DNS only: an `AAAA` record with the project's IPv6. Only visitors with IPv6 can reach the domain.
+- Proxied: a proxied `AAAA` record with the project's IPv6. Your proxy must translate IPv4 to IPv6, so that visitors on both can reach the domain. Don't add a proxied `A` record with the shared IPv4. It would break the routing of IPv4 traffic.
+
+Written out for a DNS provider, the records look like this:
+
+```
+Type    Name              Content                 Proxy status       TTL
+A       <your-domain>     <ipv4-address>          DNS only/Proxied   Auto
+AAAA    <your-domain>     <your-project-ipv6>     DNS only/Proxied   Auto
+```
+
+### CNAME records {#using-cname-records}
+
+Instead of A and AAAA records, you can create one CNAME record that points to your project's name:
 
 ```
 Type    Name              Content                         Proxy status       TTL
 CNAME   <your-domain>     <your-project-cname-target>     DNS only/Proxied   Auto
 ```
 
-The CNAME target always resolves to your project's IPv6 address.
+A CNAME works for subdomains, such as `app.example.com`. For the domain itself (the apex, `example.com`), it works only with DNS providers that support CNAME flattening, which answers with the addresses behind the CNAME.
+Zerops keeps A and AAAA records behind the CNAME target that point to your project, so the target follows your project if an address changes.
+
+**Where to find the target.** [Add a domain access](/references/networking/public-access#http-routing-setup) in the dashboard.
+The dialog shows the card **Prepare records at your DNS provider**, where the **CNAME** tab is open by default.
+The same card also appears on the project's and the service's access pages while the [DNS check](/references/networking/public-access#domain-dns-check) of a domain is pending or has failed.
+
+**What the target resolves to.** It always resolves to your project's IPv6 address.
 It also resolves to an IPv4 address if the project has a dedicated IPv4, or if **Shared IPv4 included in the CNAME** is on.
-The toggle is on the **CNAME** tab, and it's shown only for projects without a dedicated IPv4.
+The toggle is on the **CNAME** tab, and it's shown only for projects without a dedicated IPv4. It affects all domains in your project.
 
-:::warning Using Proxy with Shared IPv4
-When using any CDN or proxy service with CNAME records, you should **exclude the shared IPv4**. Turn off **Shared IPv4 included in the CNAME** in the Zerops GUI.
-
-Zerops does a reverse lookup of the AAAA record of the domain for requests to our shared IPv4 address. If you use a shared IPv4 and also enable a proxy for the AAAA record, Zerops will not be able to correctly route the request because it sees the proxy's IP instead of your project's IPv6.
-
-This setting affects all domains in your project.
+:::warning A proxied CNAME and the shared IPv4
+When you use a CDN or a proxy with a CNAME record, turn off **Shared IPv4 included in the CNAME**.
+The shared IPv4 doesn't work behind a proxy, see [How the shared IPv4 works](#understand-shared-ipv4).
 :::
 
-:::caution DNS-only CNAME without an IPv4
-If the shared IPv4 is turned off and the project has no dedicated IPv4, a DNS-only CNAME resolves to the IPv6 address only.
+:::caution A DNS only CNAME without an IPv4
+If the shared IPv4 is turned off and the project has no dedicated IPv4, a DNS only CNAME resolves to the IPv6 address only.
 Visitors without IPv6 then can't reach the domain. Browsers show `DNS_PROBE_POSSIBLE`, and `curl -4` fails with `Could not resolve host`.
 To make the domain reachable over IPv4, do one of these:
 - Proxy the CNAME through Cloudflare or another proxy that connects to your project over IPv6.
@@ -53,211 +88,139 @@ To make the domain reachable over IPv4, do one of these:
 - Turn **Shared IPv4 included in the CNAME** back on. The shared IPv4 isn't recommended for production.
 :::
 
-### With Proxy
+## Wildcard domains {#wildcard-domain-configuration}
 
-#### IPv6 only
-```bash
-Type    Name              Content                Proxy status   TTL
-AAAA    <your-domain>     <your-project-ipv6>    Proxied        Auto
+A wildcard domain, `*.<your-domain>`, routes all subdomains to your project. It needs the address records and one more record for the certificate.
+
+### Address records
+
+Use either method.
+
+**Method A: A and AAAA records.** Follow [Which records you need](#dns-configuration), with `*.<your-domain>` as the name:
+
 ```
-
-:::note
-Make sure your proxy service supports IPv4 to IPv6 translation for this configuration to work for **both IPv4 and IPv6** users.
-
-Do not add a proxied A record with shared IPv4 - doing so would prevent the proxy from properly routing IPv4 traffic to your service.
-:::
-
-#### Dedicated IPv4
-```bash
-Type    Name              Content                Proxy status   TTL
-A       <your-domain>     <your-dedicated-ipv4>  Proxied        Auto
-# Optional
-AAAA    <your-domain>     <your-project-ipv6>    Proxied        Auto
-```
-
-:::tip
-Adding also AAAA record can be beneficial as visitors with IPv6 support will connect directly via IPv6.
-:::
-
-#### Shared IPv4 *(not recommended)*
-```bash
-Type    Name              Content                Proxy status  TTL
-AAAA    <your-domain>     <your-project-ipv6>    DNS only      Auto
-A       <your-domain>     <zerops-shared-ipv4>   Proxied       Auto
-```
-
-:::tip Why Not?
-Zerops does a reverse lookup of the AAAA record of the domain for requests to our shared IPv4 address. If you use a shared IPv4 and also enable a proxy for the AAAA record, Zerops will not be able to correctly route the request.
-
-Use [IPv6 only](#ipv6-only) or dedicated IPv4 configurations instead.
-:::
-
-### Without Proxy
-
-#### Shared IPv4
-```bash
-Type    Name              Content                Proxy status   TTL
-AAAA    <your-domain>     <your-project-ipv6>    DNS only       Auto
-A       <your-domain>     <zerops-shared-ipv4>   DNS only       Auto
-```
-
-:::note Both A + AAAA Required
-Adding AAAA record is essential for shared IPv4 configuration as it serves as a [security measure](#understand-shared-ipv4) to prevent unauthorized domain claims.
-:::
-
-#### Dedicated IPv4
-```bash
-Type    Name              Content                Proxy status   TTL
-A       <your-domain>     <your-dedicated-ipv4>  DNS only       Auto
-# Optional
-AAAA    <your-domain>     <your-project-ipv6>    DNS only       Auto
-```
-
-:::tip
-Adding also AAAA record can be beneficial as visitors with IPv6 support will connect directly via IPv6.
-:::
-
-#### IPv6 only
-```bash
-Type    Name              Content                Proxy status   TTL
-AAAA    <your-domain>     <your-project-ipv6>    DNS only       Auto
-```
-
-:::note
-This configuration will only work for users with IPv6 connectivity, which may limit your service accessibility.
-:::
-
-## Wildcard Domain Configuration
-
-Zerops supports wildcard domains (`*.<your-domain>`) that allow routing all subdomains to your project.
-
-### DNS Configuration
-#### Method A: Direct configuration of A and AAAA records
-Configure wildcard DNS records following the same patterns described in the [DNS Configuration](#dns-configuration) section, using `*.<your-domain>` in the Name field:
-
-```bash
 Type   Name              Content               Proxy status       TTL
 A      *.<your-domain>   <your-ipv4-address>   DNS only/Proxied   Auto
 AAAA   *.<your-domain>   <your-ipv6-address>   DNS only/Proxied   Auto
 ```
 
-#### Method B: Using a CNAME record
-First configure A and AAAA records for your main domain (`<your-domain>`), then set up a CNAME record:
+**Method B: a CNAME record.** First set the A and AAAA records of the main domain, `<your-domain>`. Then point the wildcard to it:
 
-```bash
+```
 Type    Name              Content         Proxy status       TTL
 CNAME   *.<your-domain>   <your-domain>   DNS only/Proxied   Auto
 ```
 
-### Certificate Validation
+### Certificate record {#certificate-validation}
 
-For proper HTTPS certificate functionality with wildcard domains, configure:
-```bash
+For HTTPS on a wildcard domain, add this record. It lets Zerops issue and renew the wildcard certificate, see [How certificates are verified](#certificate-verification-methods):
+
+```
 Type    Name                            Content                     Proxy status   TTL
 CNAME   _acme-challenge.<your-domain>   <your-domain>.zerops.zone   DNS only       Auto
 ```
 
-This record enables Zerops to issue and verify a wildcard certificate for your domain.
+### Wildcards on a subdomain {#higher-level-wildcard-subdomains}
 
-### Higher-Level Wildcard Subdomains
+A wildcard can also sit one level deeper, as `*.<subdomain>.<your-domain>`.
 
-You can also set up higher-level wildcard subdomains like `*.<subdomain>.<your-domain>`:
+**Method A: A and AAAA records**
 
-#### Method A: Direct configuration
-```bash
+```
 Type   Name                          Content               Proxy status       TTL
 A      *.<subdomain>.<your-domain>   <your-ipv4-address>   DNS only/Proxied   Auto
 AAAA   *.<subdomain>.<your-domain>   <your-ipv6-address>   DNS only/Proxied   Auto
 ```
 
-#### Method B: Using a CNAME record
-```bash
+**Method B: a CNAME record**, to the subdomain or to the main domain:
+
+```
 Type    Name                          Content                     Proxy status       TTL
 CNAME   *.<subdomain>.<your-domain>   <subdomain>.<your-domain>   DNS only/Proxied   Auto
 ```
-or
-```bash
+
+```
 Type    Name                          Content         Proxy status       TTL
 CNAME   *.<subdomain>.<your-domain>   <your-domain>   DNS only/Proxied   Auto
 ```
 
-For certificate validation:
-```bash
+The certificate record:
+
+```
 Type    Name                                        Content                                 Proxy status   TTL
 CNAME   _acme-challenge.<subdomain>.<your-domain>   <subdomain>.<your-domain>.zerops.zone   DNS only       Auto
 ```
 
-### Combining Main Domain and Wildcard Domain
+### The main domain together with its wildcard {#combining-main-domain-and-wildcard-domain}
 
-To use both `<your-domain>` and `*.<your-domain>`, specify both variants in your [Zerops configuration](/references/networking/public-access#http-routing-setup). Zerops automatically issues a single shared certificate for both the main domain and all its subdomains.
+To use both `<your-domain>` and `*.<your-domain>`, enter both in the [domain access](/references/networking/public-access#http-routing-setup). Zerops issues one certificate for the main domain and all its subdomains.
 
-## Validation Steps
+## Check your records {#validation-steps}
 
-Test your configuration:
 ```bash
-# Check DNS resolution
+# What the AAAA record resolves to
 dig AAAA <your-domain>
 
-# Verify connectivity
+# Whether HTTPS answers
 curl -vI https://<your-domain>
 
-# Test IPv4 access
+# Over IPv4 only
 curl -4 -v https://<your-domain>
 
-# Test IPv6 access
+# Over IPv6 only
 curl -6 -v https://<your-domain>
 ```
 
-## Troubleshooting Guide
+## When it doesn't work {#troubleshooting-guide}
 
-1. **DNS Resolution Issues**
-   - Confirm correct record configuration
-   - Verify proxy status settings
-   - Check IPv6 address accuracy
-   - Allow time for DNS propagation (typically 5-10 minutes)
-   - If `curl -4` fails with `Could not resolve host` for a CNAME, see [DNS-only CNAME without an IPv4](#using-cname-records)
+**The domain doesn't resolve**
 
-2. **Connection Problems**
-   - Test both IPv4 and IPv6 connectivity
-   - Check proxy server status if applicable
-   - Confirm port configurations
+- Compare the records with the lists under [Which records you need](#dns-configuration), including the proxy status.
+- Check the IPv6 address for typos.
+- Give the change time to spread. It typically takes 5 to 10 minutes.
+- If `curl -4` fails with `Could not resolve host` for a CNAME, see [A DNS only CNAME without an IPv4](#using-cname-records).
 
-3. **Domain Check Pending or Failed in Zerops**
-   - See [Domain DNS Check](/references/networking/public-access#domain-dns-check) for what each state means and the usual causes
+**The domain resolves, but the connection fails**
 
-4. **Certificate Issues**
-   - Verify proper _acme-challenge CNAME configuration for wildcard domains
-   - Check that DNS records match the domains configured in Zerops
-   - **Provider-specific certificate problems**: Consult your DNS provider's documentation for SSL/TLS configuration requirements
+- Test IPv4 and IPv6 separately.
+- If you use a proxy, check its status.
+- Check that the [domain access](/references/networking/public-access#http-routing-setup) sends the domain to the right service and port.
 
-## Technical Background
+**The domain check in Zerops is pending or failed**
 
-### Understanding Shared IPv4 Addresses {#understand-shared-ipv4}
+- [The DNS check](/references/networking/public-access#domain-dns-check) explains what each state means and the usual causes.
 
-Shared IPv4 allows multiple Zerops projects to use the same IPv4 address while maintaining separate routing for each project. Here's how it works:
+**The certificate isn't issued**
 
-1. When a visitor makes a request, it first arrives at the shared IPv4 address
-2. The system looks at the domain name in the request (using SNI - Server Name Indication)
-3. For security, it checks if this domain properly resolves to your project's IPv6 address
-4. Only if IPv6 address matches your project will the traffic be routed correctly
+- For a wildcard domain, check the `_acme-challenge` CNAME record.
+- Check that the DNS records are for the same domains that you entered in Zerops.
+- For problems on the side of your DNS provider, see its documentation on SSL/TLS.
 
-This is why configuring both A (IPv4) and AAAA (IPv6) records is crucial when using shared IPv4 addresses - the IPv6 record acts as a security key that helps prevent unauthorized use of the shared IPv4 address.
+## How it works {#technical-background}
 
-### Certificate Verification Methods
+### How the shared IPv4 works {#understand-shared-ipv4}
 
-When issuing SSL/TLS certificates, different verification methods are used depending on the certificate type:
+Many Zerops projects use the same shared IPv4 address. Zerops still has to send each request to the right project:
 
-#### HTTP-01 vs DNS-01 Verification
+1. A visitor's request arrives at the shared IPv4 address.
+2. Zerops reads the domain name from the request, using SNI (Server Name Indication, the name a browser sends when it opens an HTTPS connection).
+3. Zerops looks up the AAAA record of that domain.
+4. If the record holds the IPv6 address of a project, the request goes to that project. Otherwise it isn't routed.
 
-- **Regular certificates** (for a single domain like `<your-domain>`) are typically issued using the **HTTP-01** challenge method. This verification checks that you control the domain by placing a specific file at a specific URL.
+So the AAAA record works as a key. Only someone who controls the DNS of a domain can point it at a project, which prevents others from claiming your domain on the shared address. That's why both the A and the AAAA record are needed.
 
-- **Wildcard certificates** (for domains like `*.<your-domain>`) must be issued using the **DNS-01** challenge method. This method requires creating specific TXT records in your DNS configuration.
+It's also why the shared IPv4 doesn't work with a proxied AAAA record: the lookup returns the proxy's address instead of your project's IPv6, and Zerops can't route the request.
 
-### How Zerops Handles Wildcard Certificate Verification
+### How certificates are verified {#certificate-verification-methods}
 
-Zerops simplifies the DNS-01 challenge process:
+Before a certificate authority issues a certificate, it checks that you control the domain. There are two methods:
 
-1. You create a CNAME record (e.g., `_acme-challenge.<your-domain> CNAME <your-domain>.zerops.zone`)
-2. When a certificate needs to be issued or renewed, Zerops automatically creates the required TXT records on its `zerops.zone` domain
-3. The certificate authority verifies these TXT records through the CNAME redirection
-4. Once verified, the wildcard certificate is issued without requiring manual intervention
+- **HTTP-01**, for a certificate of a single domain such as `<your-domain>`. The authority requests a file at a specific URL of the domain. Zerops serves it under `/.well-known/acme-challenge/`.
+- **DNS-01**, for a wildcard certificate such as `*.<your-domain>`. The authority looks for specific TXT records in the DNS of the domain. Wildcard certificates can be issued only this way.
+
+Zerops handles the DNS-01 method for you through the `_acme-challenge` CNAME record:
+
+1. You create the record once, for example `_acme-challenge.<your-domain> CNAME <your-domain>.zerops.zone`.
+2. When a certificate is issued or renewed, Zerops creates the required TXT records on its `zerops.zone` domain.
+3. The certificate authority follows the CNAME and finds the TXT records there.
+4. The wildcard certificate is issued, with nothing for you to do.

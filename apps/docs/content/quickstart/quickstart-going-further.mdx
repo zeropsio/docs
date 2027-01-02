@@ -1,7 +1,7 @@
 ---
-title: Deploy Your First App
-description: Swap the recipe for your own code, deploy the feedback app, and connect GitHub for auto-deploy.
-sidebar_label: Deploy Your First App
+title: Deploy your first app
+description: Swap the recipe of the quickstart for your own code and connect GitHub, so that every push builds and deploys the app.
+sidebar_label: Deploy your first app
 slug: /quickstart/deploy-your-first-app
 
 custom_edit_url: null
@@ -10,11 +10,11 @@ custom_edit_url: null
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
 
-You've got a live app running on Zerops. Now let's make it actually yours.
+You replace the recipe from the [quickstart](/quickstart) with code in your own repository and deploy it on every push. You need a finished quickstart and a GitHub account.
 
-This page walks you through deploying the feedback app we showed you at the top of the quickstart - a Node.js app with a PostgreSQL database, auto-deploy on every git push, and a wall of everyone who's made it through. If you'd rather skip straight to your own code, there's a note at the bottom for that.
+You deploy the feedback app shown at the top of the quickstart: a Node.js app with a PostgreSQL database that counts the clicks on its button. To use your own code instead, see [build something else instead](#something-else).
 
-### Deploy the feedback app
+## 1. Put the feedback app in your repository {#deploy-the-feedback-app}
 
 Start from the recipe template. Click the link below, pick a name for your repo, and hit **Create repository**:
 
@@ -28,7 +28,7 @@ cd your-repo
 npm install
 ```
 
-The repo uses TypeScript. You only need to touch two files: `src/app.ts` and `src/db.ts`. Leave `src/index.ts` and `src/config.ts` exactly as they are.
+The repo uses TypeScript. In `src`, you only need to touch two files: `src/app.ts` and `src/db.ts`. Leave `src/index.ts` and `src/config.ts` exactly as they are.
 
 **Replace `src/db.ts`** with this:
 
@@ -101,7 +101,7 @@ export default app;
 
 **Create a `public/` folder** at the repo root and add `public/index.html`:
 
-<div style={{maxHeight: '400px', overflowY: 'auto', borderRadius: '8px'}}>
+<div className="z-window">
 
 ```html
 <!doctype html>
@@ -316,7 +316,7 @@ export default app;
         const res = await fetch('/count');
         const { count, seeds } = await res.json();
         countEl.textContent = count;
-        countLabel.textContent = `developer${count === 1 ? '' : 's'} deployed this`;
+        countLabel.textContent = `click${count === 1 ? '' : 's'} so far`;
         (seeds || []).forEach((seed) => addAvatar(seed, false));
       }
 
@@ -325,7 +325,7 @@ export default app;
         const res = await fetch('/click', { method: 'POST' });
         const { count, seed } = await res.json();
         countEl.textContent = count;
-        countLabel.textContent = `developer${count === 1 ? '' : 's'} deployed this`;
+        countLabel.textContent = `click${count === 1 ? '' : 's'} so far`;
         btn.textContent = "🎉 You're in!";
         addAvatar(seed, true);
       });
@@ -338,7 +338,7 @@ export default app;
 
 </div>
 
-The `zerops.yml` already exists in the repo. Update `deployFiles` to include the `public` folder:
+**Replace `zerops.yml`** with the file below. It tells Zerops how to build and run the app. It now deploys the `public` folder too, and its `setup` is called `app`, like the service you deploy to. These docs call the same file `zerops.yaml`. Zerops reads it under either name.
 
 ```yaml
 zerops:
@@ -365,7 +365,7 @@ zerops:
         DB_NAME: db
         DB_HOST: ${db_hostname}
         DB_USER: ${db_user}
-        DB_PASSWORD: ${db_password}
+        DB_PASS: ${db_password}
         # or use the full connection string:
         # DB_CONNECTION_STRING: ${db_connectionString}
       start: npm run start:prod
@@ -375,11 +375,11 @@ zerops:
           path: /status
 ```
 
-:::tip How Zerops env variables work
-Zerops automatically generates credentials for every managed service. The variable names are derived from the service hostname — so if your database service is named `db`, the variables are `${db_hostname}`, `${db_user}`, `${db_password}`, and `${db_connectionString}`. If you named it `postgres` instead, they'd be `${postgres_hostname}`, `${postgres_password}`, and so on.
+:::tip Where the database credentials come from
+Zerops generates credentials for every managed service. The names start with the hostname of the service. A database named `db` gives `${db_hostname}`, `${db_user}`, `${db_password}` and `${db_connectionString}`. Named `postgres`, it would give `${postgres_hostname}`, `${postgres_password}` and so on. See [referencing variables](/features/env-variables#referencing-variables).
 :::
 
-Push to your repo and connect GitHub in the next section.
+Push to your repository:
 
 ```bash
 git add .
@@ -387,54 +387,63 @@ git commit -m "add feedback app"
 git push
 ```
 
-:::note Want to build something else instead?
-Skip the feedback app. Pick the recipe matching your stack from [app.zerops.io/recipes](https://app.zerops.io/recipes), add a `zerops.yaml` to your repo root copying the structure from the recipe, and adjust `buildCommands`, `deployFiles`, and `start` for your stack. The database env variables (`${db_hostname}`, `${db_user}`, `${db_password}`) stay the same regardless of what you're building.
-:::
+### Build something else instead {#something-else}
 
-### Connect GitHub and auto-deploy
+Skip the feedback app and bring your own code:
 
-1. Click into your **app** service
-2. Scroll down to **Pipelines & CI / CD settings**
-3. Click **GitHub** to connect your repo
-4. Select your repo and set **Trigger on** to **Push to Branch**, pick `main`
-5. In the **"Which `setup` from zerops.yml to use"** field, type `app`
-6. Click **Activate pipeline trigger**
+1. Pick the recipe that matches your stack from [app.zerops.io/recipes](https://app.zerops.io/recipes) and deploy it, as in the [quickstart](/quickstart). You get a project with a service of your language and a database.
+2. Add a `zerops.yaml` to the root of your repository. Copy the structure from the recipe, and adjust `buildCommands`, `deployFiles` and `start` for your app. The page of your language, listed under [all services](/features/services), and the [`zerops.yaml` reference](/zerops-yaml/specification) say what each field takes.
+3. Keep the database variables. `${db_hostname}`, `${db_user}` and `${db_password}` are the same whatever you build.
+4. Push, and go on with [step 2](#connect-github).
 
-That's it. Every push to main now builds and deploys automatically. The deploy has zero downtime: Zerops runs the new version alongside the old one, waits for a health check, then switches traffic over.
+For a Next.js app, there is a better way than deploying `node_modules`: set `output: standalone` in `next.config.mjs`. It bundles everything the app needs.
 
-You can also trigger deploys manually with the Zerops CLI: `zcli push`.
+## 2. Connect GitHub {#connect-github}
 
-### Add yourself to the list
+1. Open your **app** service.
+2. Choose **Pipelines & CI / CD settings** from the left menu.
+3. Click **Connect with a GitHub repository**.
+4. Select your repository, set **Trigger on** to **Push to Branch** and pick `main`.
+5. Tick **Trigger once after the activation?**. It starts one build right after you connect, from the code you just pushed. Without it, the app of the recipe keeps running until your next push.
+6. In the field **"Which `setup` from zerops.yml to use"**, type `app`.
+7. Click **Activate pipeline trigger**.
 
-Deployed the feedback app? Open your live app URL and click **"I followed the Zerops quickstart"**. You'll show up alongside everyone else who's made it through.
+<Shot name="connect-repository" alt="The section for connecting a repository, with a button for GitHub and one for GitLab" />
 
-Check out everyone who's already made it: [app-25be-3000.prg1.zerops.app](https://app-25be-3000.prg1.zerops.app/)
+Zerops now builds and deploys your code, and does so again on every push to `main`. Your app [stays up during a deploy](/features/pipeline#subsequent-deploys). To keep visitors on the old version until the new one answers, add a [readiness check](/features/pipeline#readiness-checks).
 
-### If something breaks
+GitLab works the same way, and so does a deploy from your own CI. See [Deploy from GitHub or GitLab](/references/github-integration). You can also deploy by hand with the Zerops command line: [`zcli push`](/references/zcli/commands#service-push).
 
-Got a 502 or an app crash on startup? Start here.
+## 3. Click the button in your own app {#add-yourself}
 
-**Check the runtime logs first.** Dashboard, click your app service, click the three-dot menu, then **Runtime log**. The error will be there, usually in the last few lines.
+Wait until the pipeline of the **app** service finishes successfully. Then open the address of your app and click **"I followed the Zerops quickstart"**.
+
+Your app saves the click in the `clicks` table of your own database. The page counts all clicks. When it loads, it shows an avatar for each of the first 20, and every click you make adds one more.
+
+Your project has its own database, so the page shows only the clicks made in your app. The public demo at [app-25be-3000.prg1.zerops.app](https://app-25be-3000.prg1.zerops.app/) is a separate app with its own clicks.
+
+## If something breaks
+
+A 502 error or an app that crashes when it starts usually leaves its reason in the runtime log.
+
+**Read the runtime log first.** In the dashboard, open your app service, open the three-dot menu and choose **Runtime log**. The error is usually in the last few lines. See [logs](/references/logging).
 
 Two things come up most often on a first deploy:
 
 <Tabs>
 <TabItem value="module" label='"Cannot find module"' default>
 
-Your `node_modules` aren't being deployed. Either:
-
-- Add `node_modules` to `deployFiles` in `zerops.yaml` (quick fix)
-- Or use `output: standalone` in `next.config.mjs` (better for Next.js, bundles everything you need)
+Your `node_modules` aren't being deployed. Add `./node_modules` to `deployFiles` in `zerops.yml`, as in the file above, and push again.
 
 </TabItem>
 <TabItem value="db" label='"Database connection refused"'>
 
-Your environment variables aren't set correctly in `zerops.yaml`. Copy this exactly:
+Your environment variables aren't set correctly in `zerops.yml`. Copy them exactly, because `src/config.ts` reads them under these names:
 
 ```yaml
 DB_HOST: ${db_hostname}
 DB_USER: ${db_user}
-DB_PASSWORD: ${db_password}
+DB_PASS: ${db_password}
 DB_NAME: db
 ```
 
@@ -443,20 +452,18 @@ Variable names are derived from your database service hostname. If your db servi
 </TabItem>
 </Tabs>
 
-:::tip Debug locally with VPN
-Install zcli first (see [CLI reference](/references/cli)), then run `zcli vpn up [your-project-id]` and your machine joins the project's private network. You can connect to `db:5432` directly from your local machine using TablePlus, psql, or any database client. You can disable SSL when connecting over VPN - the tunnel itself handles security either way. If `db` doesn't resolve, try `db.zerops` instead.
+:::tip Look into the database from your computer
+Install [zCLI](/references/cli), then run `zcli vpn up [your-project-id]`. Then connect to `db:5432` with TablePlus, psql or any other database client, with SSL turned off. [VPN](/references/networking/vpn) explains the connection and says what to do [when `db` doesn't resolve](/references/networking/vpn#2-hostname-resolution).
 :::
 
-### What's next
+## What's next
 
-- **[SSH into your container](/references/networking/ssh)**: `zcli service shell [service-name]` for full Linux access
-- **[Custom domain](/references/networking/public-access)**: add your domain, SSL is automatic
-- **[Autoscaling](/features/scaling)**: set min and max CPU and RAM, Zerops scales within that range automatically
-- **[High availability](/help/maintenance#high-availability)**: what keeps your app available while Zerops maintains its servers
-- **[Add more services](/features/infrastructure)**: queues, search engines, object storage, just add them to your project
-- **[Explore Zerops Mate](/mate/overview)** to build, review and release applications with AI in a browser
-- **[Try ZCP](/zcp/quickstart)**: the MCP server that lets your own coding agent deploy, debug and operate your project
+- [Take your app to production](/cloud/production): a production project of its own, released with a tag.
+- [Your own domain](/references/networking/public-access): add your domain, and Zerops gets the SSL certificate.
+- [Develop against your project](/features/local-remote-development): your editor with the project's own database and network, over the VPN or SSH.
+- [All services](/features/services): add a queue, a search engine or object storage to your project.
+- [Zerops Mate](/mate/overview): build, review and release apps with AI in a browser.
 
 :::note Stuck?
-Jump into the [Zerops Discord](https://docs.zerops.io/discord). The community is active and the team is there.
+Jump into the [Zerops Discord](https://discord.gg/zeropsio). The community is active and the team is there.
 :::

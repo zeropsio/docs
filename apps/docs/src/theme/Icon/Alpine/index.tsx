@@ -8,6 +8,7 @@ const IconAlpine = (props: IconProps) => {
         xmlns="http://www.w3.org/2000/svg"
         width={props.width || 20}
         height={props.height || 20}
+        viewBox="0 0 64 64"
         fill="#0d597f"
         {...props}
         className={clsx('text-ui-fg-subtle', props.className)}>

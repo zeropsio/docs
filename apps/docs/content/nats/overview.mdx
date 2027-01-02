@@ -1,110 +1,60 @@
 ---
 title: NATS
-desc: Production-ready NATS messaging system in Zerops platform with automated scaling and enterprise reliability. Deploy, manage, and scale with zero infrastructure hassle.
+description: What is true only for NATS on Zerops, the message broker for messaging and background jobs, its versions, modes, settings, JetStream, connection details and backups.
 ---
 
 import UnorderedList from '@site/src/components/UnorderedList';
 import UnorderedCodeList from '@site/src/components/UnorderedCodeList';
 import data from '@site/static/data.json';
 
-Zerops provides a fully managed [NATS](https://nats.io/) messaging system with automated scaling and zero infrastructure overhead, letting developers focus entirely on development.
+Zerops provides a fully managed [NATS](https://nats.io/) messaging system. Not sure whether you need NATS or Kafka? See [Choose a message queue](/agents/choose-queue).
 
-## Supported Versions
+To add one to your project, see [Create a NATS service](#create).
 
-Currently supported NATS version:
+## Versions {#versions}
+
+Zerops runs:
+
 <UnorderedList data={data.nats.readable}/>
 
-Import configuration version:
+In an import YAML, write the type as:
+
 <UnorderedCodeList data={data.nats.import}/>
 
-## Service Configuration
+## Modes {#deployment-modes}
 
-Our NATS implementation features optimized default settings designed for common use cases.
-
-**Key configuration aspects** include:
-- Standard protocol port `4222` for client connections
-- HTTP monitoring interface `8222` for management
-- Secure authentication with automatically generated credentials
-- Optimized settings for performance and reliability
-
-You can fine-tune your NATS service by adjusting **environment variables**:
-
-### Available Configuration Options
-
-:::note
-If certain variables are not visible in your configuration, they may have been introduced after your service was created. Simply add them as [service variables](/features/env-variables#2-secret-variables) to access the functionality.
-:::
-
-<table className="w-full my-1.5">
-  <thead>
-    <tr>
-      <th className="w-fit">Variable</th>
-      <th className="w-fit">Description</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td className="w-fit whitespace-nowrap"><code>MAX_PAYLOAD</code></td>
-      <td className="w-fit">Defines the maximum allowed message size for all NATS traffic. Default: <code>8MB</code>, Maximum: <code>64MB</code>. See <a href="https://docs.nats.io/running-a-nats-service/configuration#limits">NATS limits documentation</a> for details.</td>
-    </tr>
-    <tr>
-      <td className="w-fit whitespace-nowrap"><code>JET_STREAM_ENABLED</code></td>
-      <td className="w-fit">Controls whether JetStream functionality is enabled. Default: <code>1</code> (enabled), Set to <code>0</code> to disable. See <a href="#jetstream-configuration">JetStream Configuration</a> section below for more details.</td>
-    </tr>
-  </tbody>
-</table>
-
-:::important
-Configuration changes require a service **restart** to take effect. While NATS itself supports configuration hot-reload, this feature will be implemented in a future Zerops update.
-:::
-
-After restarting, check your service logs to confirm the changes were applied successfully.
-
-### JetStream Configuration
-
-The service includes [JetStream](https://docs.nats.io/nats-concepts/jetstream) functionality **enabled by default**, providing persistent storage capabilities for your messaging workloads:
-- **Memory store**: Up to 40GB for high-performance message caching
-- **File store**: Up to 250GB for persistent storage
-- **Regular sync intervals**: Ensures data durability and consistency
-
-:::note
-In HA deployments, data persistence is further enhanced with 1-minute sync intervals across all nodes, ensuring robust data durability and high availability.
-:::
-
-This configuration provides a robust foundation for message persistence while balancing performance and reliability.
-
-:::tip
-Disabling JetStream can reduce resource utilization for applications that don't require message persistence.
-:::
-
-### Deployment Modes
+<Diagram name="modes" />
 
 :::warning
 Deployment mode is selected during service creation and cannot be changed later.
 :::
 
-#### Non-HA Mode
+### Single (non-HA) {#non-ha-mode}
+- The type `nats:single@N`
 - Suitable for development and testing
 - Data persistence not guaranteed during node failures
 - Unavailable during [maintenance](/help/maintenance#who-is-affected) of its server
 - Lower resource requirements
 
-#### HA Mode
+### Highly available (HA) {#ha-mode}
+- The type `nats:ha@N`
 - Creates a NATS cluster of 3 nodes
 - Configures routes between cluster nodes automatically
 - Implements [NATS clustering](https://docs.nats.io/running-a-nats-service/configuration/clustering) for high availability
 - Provides improved reliability compared to non-HA deployments
 
-### Authentication Management
+## Connect {#connect-to-nats}
 
-Authentication credentials are automatically generated and managed by the platform. The system creates a default user (`zerops`) with a secure 16-character password. You can access these credentials through:
-- The service access details in the Zerops GUI
-- Environment variables in your service configuration:
+<a id="authentication-management"></a>
+
+Zerops generates and manages the credentials. It creates a default user (`zerops`) with a secure 16-character password. You find them in:
+- The service access details in the dashboard
+- The variables of the service:
   - `user` - Username for authentication (default: "zerops")
   - `password` - Generated secure password
   - `connectionString` - Complete connection string in the format `nats://${user}:${password}@${hostname}:${port}`
 
-### Connect to NATS
+Besides these, the service has the variables `port` and `portManagement`.
 
 Reference the connection string of the service, here with the hostname `queue`. It's one variable that contains everything the client needs, so prefer it whenever the client accepts credentials in the URL:
 
@@ -134,9 +84,63 @@ const nc = await connect({
 });
 ```
 
-## Rotating secrets
+## Settings {#service-configuration}
 
-[Rotating secrets](/features/env-variables#rotating-secrets) describes when and how to rotate, and what to do when it goes wrong. This section covers what is specific to NATS.
+NATS on Zerops runs with default settings optimized for common use cases:
+
+- Standard protocol port `4222` for client connections
+- HTTP monitoring interface `8222` for management
+- Authentication with automatically generated credentials
+
+You change the settings below with **environment variables** of the service.
+
+### Variables you can set {#available-configuration-options}
+
+:::note
+If certain variables are not visible in your configuration, they may have been introduced after your service was created. Add them as [service variables](/features/env-variables#2-secret-variables) to use them.
+:::
+
+- **`MAX_PAYLOAD`**: the maximum allowed message size for all NATS traffic. Default: `8MB`, maximum: `64MB`. See the [NATS limits documentation](https://docs.nats.io/running-a-nats-service/configuration#limits) for details.
+- **`JET_STREAM_ENABLED`**: whether JetStream is enabled. Default: `1` (enabled), set to `0` to disable. See [JetStream](#jetstream-configuration) below.
+
+:::important
+Configuration changes require a service **restart** to take effect. While NATS itself supports configuration hot-reload, this feature will be implemented in a future Zerops update.
+:::
+
+After restarting, check your service logs to confirm the changes were applied successfully.
+
+## JetStream {#jetstream-configuration}
+
+The service includes [JetStream](https://docs.nats.io/nats-concepts/jetstream) functionality **enabled by default**, which stores messages, so consumers can acknowledge them and get them again after a failure:
+- **Memory store**: Up to 40GB for high-performance message caching
+- **File store**: Up to 250GB for persistent storage
+- **Regular sync intervals**: Ensures data durability and consistency
+
+:::note
+In HA mode, data is also synced across all nodes at 1-minute intervals.
+:::
+
+:::tip
+Disabling JetStream can reduce resource utilization for applications that don't require message persistence.
+:::
+
+## Health monitoring {#health-monitoring}
+
+Zerops continuously monitors your NATS service health using built-in health checks:
+
+- **HTTP Health Check**: The system checks the `/healthz` endpoint at port 8222
+- **Self-Healing**: The platform automatically recovers unhealthy nodes when issues are detected
+
+### Health status {#health-status}
+
+Check the health of the service in two ways:
+
+1. In the dashboard
+2. By accessing the management interface at port `8222`
+
+## Rotating secrets {#rotating-secrets}
+
+[Rotating secrets](/features/env-variables#rotating-secrets) describes when and how to rotate, and what to do when it goes wrong.
 
 ### What is rotated
 
@@ -144,11 +148,17 @@ const nc = await connect({
 
 ### During the rotation
 
-| | Single-node | HA |
-|---|---|---|
-| NATS | normally reloads its configuration and is not restarted (see below), streams and messages in JetStream are kept | the nodes change one after another, the cluster and JetStream replication keep running |
-| Open client connections | are all closed at the moment of the change | are closed on each node when it changes |
-| New connections | work at once, with the new password only | until the last node is done, the old password still works on the nodes that have not changed yet, and the new one only on the changed nodes |
+**Single node**
+
+- NATS: normally reloads its configuration and is not restarted (see below), streams and messages in JetStream are kept.
+- Open client connections: are all closed at the moment of the change.
+- New connections: work at once, with the new password only.
+
+**HA**
+
+- NATS: the nodes change one after another, the cluster and JetStream replication keep running.
+- Open client connections: are closed on each node when it changes.
+- New connections: until the last node is done, the old password still works on the nodes that have not changed yet, and the new one only on the changed nodes.
 
 ### Good to know
 
@@ -159,21 +169,7 @@ const nc = await connect({
 - **Some client libraries stop reconnecting after repeated authorization errors.** Restart the application if it doesn't come back.
 - **A backup that starts during the rotation can fail.** Run it again.
 
-## Health Monitoring
-
-Zerops continuously monitors your NATS service health using built-in health checks:
-
-- **HTTP Health Check**: The system checks the `/healthz` endpoint at port 8222
-- **Self-Healing**: The platform automatically recovers unhealthy nodes when issues are detected
-
-### Health Status
-
-You can check the health status of your NATS service:
-
-1. Through the Zerops GUI dashboard
-2. By accessing the management interface at port `8222`
-
-## Backup and Recovery
+## Backups {#backup-and-recovery}
 
 NATS backups are created using filesystem archival:
 
@@ -183,19 +179,23 @@ NATS backups are created using filesystem archival:
 
 For backup configuration, scheduling, retention policies, and management options, see the [Zerops Backups](/features/backup) documentation.
 
-### Restoring Backups
+### Restore a backup {#restoring-backups}
 
-To restore a NATS backup:
-
-1. **Download** the backup file (`.tar.gz`) from the Zerops UI
+1. **Download** the backup file (`.tar.gz`): in the service detail, open **Backups List & Configuration**, click the three dots of the backup and choose **Download backup**
 2. **Extract** the archive to access the queue state data
 3. **Prepare** your target environment (clear existing data if needed)
 4. **Restore** using NATS CLI commands via Zerops VPN or during deployment. Follow the [official NATS documentation](https://docs.nats.io/running-a-nats-service/nats_admin/jetstream_admin/disaster_recovery) for detailed restore procedures.
 
-For assistance with the restoration process, contact Zerops support.
+For assistance with the restoration process, contact [Zerops support](/help/contacts).
 
-## Support
+## Create a NATS service {#create}
 
-For advanced configurations or custom requirements:
-- Join our [Discord community](https://discord.gg/zeropsio)
-- Contact support via [email](mailto:support@zerops.io)
+Create it [in the dashboard](/features/create-service#managed-service) or [with zCLI](/features/create-service#zcli), as any other managed service. In an import YAML it looks like this:
+
+```yaml
+services:
+  - hostname: queue
+    type: nats:ha@2.12
+```
+
+To stop, start or delete the service, see [Stop, start, restart and delete a service](/features/manage-service).

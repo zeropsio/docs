@@ -1,5 +1,6 @@
 ---
 title: Elasticsearch
+description: What is true only for Elasticsearch on Zerops, its versions, modes, connection details, plugins, heap size and secret rotation.
 ---
 
 import UnorderedList from '@site/src/components/UnorderedList';
@@ -7,16 +8,59 @@ import UnorderedCodeList from '@site/src/components/UnorderedCodeList';
 import data from '@site/static/data.json';
 import ResourceTable from '/src/components/ResourceTable';
 
-Deploy [Elasticsearch](https://www.elastic.co/elasticsearch/) instances in Zerops with flexible scaling options, from standalone nodes to highly available clusters.
+[Elasticsearch](https://www.elastic.co/elasticsearch/) runs on Zerops as a standalone node or as a highly available cluster.
 
-## Supported Versions
+To add one to your project, see [Create an Elasticsearch service](#create).
 
-Currently supported Elasticsearch versions:
+## Versions {#versions}
+
+Zerops runs:
+
 <UnorderedList data={data.elasticsearch.readable}/>
 
-Import configuration version:
+In an import YAML, write the type as:
+
 <UnorderedCodeList data={data.elasticsearch.import}/>
 
+## Modes {#deployment-modes}
+
+<Diagram name="modes" />
+
+:::warning
+Deployment mode is selected during service creation and cannot be changed later.
+:::
+
+### Single node {#single-node}
+
+- One Elasticsearch node (`elasticsearch:single@N`)
+- Suitable for development and testing
+- Unavailable during [maintenance](/help/maintenance#who-is-affected) of its server
+
+### Highly available (HA) {#ha-mode}
+
+- An Elasticsearch cluster of 3 nodes (`elasticsearch:ha@N`)
+- Zerops places the nodes on different physical machines when capacity allows
+- Recommended for production
+
+## Connect {#connection-details}
+
+- **Port**: 9200
+- **Protocol**: HTTP only
+- **Internal Access**: `http://{hostname}:9200`
+- **Basic auth security**
+    - **User**: `elastic`
+    - **Password**: randomly generated during service creation, find under **Access details** in the service detail
+- **Variables**: `connectionString`, `user`, `password` and `port`. The connection string doesn't contain the credentials. Pass them with HTTP basic authentication. How to read the variables from another service is in [Environment variables](/features/env-variables#referencing-variables).
+
+For example:
+
+```sh
+curl -u elastic:generatedpassword http://elasticsearch:9200
+```
+
+## Resources {#resources}
+
+Elasticsearch scales vertically, see [Scaling](/features/scaling). Its limits:
 
 <ResourceTable resources={{
   ram: {
@@ -24,41 +68,45 @@ Import configuration version:
   }
 }} />
 
-## Deployment Modes
+## Settings {#configuration-options}
 
-:::warning
-Deployment mode is selected during service creation and cannot be changed later.
-:::
+Elasticsearch has two settings, `PLUGINS` and `HEAP_PERCENT`. Both are environment variables of the service. You set them when you create the service, in `vault`, a block of the service in the import YAML that sets such values at creation. The snippets below show that block, and the [full example](#create) shows where it goes. On a running service, they are among the service's [environment variables](/features/env-variables).
 
-### Single Node
+### Plugins {#plugin-management}
 
-- One Elasticsearch node (`elasticsearch:single@N`)
-- Suitable for development and testing
-- Unavailable during [maintenance](/help/maintenance#who-is-affected) of its server
+Set the plugins of Elasticsearch as a comma-separated list in the `PLUGINS` variable of the service:
 
-### HA Mode
-
-- An Elasticsearch cluster of 3 nodes (`elasticsearch:ha@N`)
-- Zerops places the nodes on different physical machines when capacity allows
-- Recommended for production
-
-## Connection Details
-
-- **Port**: 9200
-- **Protocol**: HTTP only
-- **Internal Access**: `http://{hostname}:9200`
-- **Basic auth security**
-    - **User**: `elastic`
-    - **Password**: randomly generated during service creation, find under **Access Details** in service detail
-
-#### Example
-```sh
-curl -u elastic:generatedpassword http://elasticsearch:9200
+```yaml
+vault:
+  PLUGINS: "analysis-icu,ingest-attachment"
 ```
 
-## Rotating secrets
+- Defines plugins to install at service startup
+- **Format**: `plugin1,plugin2,...`
+- Service automatically installs specified plugins during initialization
+- Removing a plugin from this list triggers uninstallation on service restart
 
-[Rotating secrets](/features/env-variables#rotating-secrets) describes when and how to rotate, and what to do when it goes wrong. This section covers what is specific to Elasticsearch.
+### JVM heap size {#jvm-heap-allocation}
+
+The `HEAP_PERCENT` variable sets the JVM heap size as a percentage of container memory:
+
+```yaml
+vault:
+  HEAP_PERCENT: "75"
+```
+
+- Value represents the percentage of container memory allocated to JVM heap
+- **Default**: 50% of available container memory
+- **Valid range**: 1-100
+- To increase available memory, adjust the service's RAM allocation in scaling configuration
+
+:::note Requires restart
+Changes to HEAP_PERCENT require a service restart to take effect.
+:::
+
+## Rotating secrets {#rotating-secrets}
+
+[Rotating secrets](/features/env-variables#rotating-secrets) describes when and how to rotate, and what to do when it goes wrong.
 
 ### What is rotated
 
@@ -71,10 +119,15 @@ Users that you created yourself keep their passwords. API keys and tokens are no
 
 ### During the rotation
 
-| | Single-node | HA |
-|---|---|---|
-| Elasticsearch | keeps running | keeps running, the cluster stays formed |
-| Requests with the old password | are refused with `401` | are refused with `401`, on all nodes at once |
+**Single node**
+
+- Elasticsearch: keeps running.
+- Requests with the old password: are refused with `401`.
+
+**HA**
+
+- Elasticsearch: keeps running, the cluster stays formed.
+- Requests with the old password: are refused with `401`, on all nodes at once.
 
 ### Good to know
 
@@ -85,43 +138,9 @@ Users that you created yourself keep their passwords. API keys and tokens are no
 - **The rotation also works after you changed the `elastic` password by hand.** The password doesn't have to match the `password` variable.
 - **The health status of the service can show as failing for a short time.** It recovers when the containers receive the new variable.
 
-## Configuration Options
+## Create an Elasticsearch service {#create}
 
-### Plugin Management
-
-You can configure Elasticsearch plugins using a comma-separated list in the service's environment variables:
-
-```yaml
-vault:
-  PLUGINS: "analysis-icu,ingest-attachment"
-```
-
-**Plugin Configuration Details:**
-- Defines plugins to install at service startup
-- **Format**: `plugin1,plugin2,...`
-- Service automatically installs specified plugins during initialization
-- Removing a plugin from this list triggers uninstallation on service restart
-
-### JVM Heap Allocation
-
-Control the JVM heap size as a percentage of container memory:
-
-```yaml
-vault:
-  HEAP_PERCENT: "75"
-```
-
-**Heap Configuration Details:**
-- Value represents the percentage of container memory allocated to JVM heap
-- **Default**: 50% of available container memory
-- **Valid range**: 1-100
-- To increase available memory, adjust the service's RAM allocation in scaling configuration
-
-:::note Requires Restart
-Changes to HEAP_PERCENT require a service restart to take effect.
-:::
-
-## Example Configuration
+Create it [in the dashboard](/features/create-service#managed-service) or [with zCLI](/features/create-service#zcli), as any other managed service. In an import YAML, with both settings, it looks like this:
 
 ```yaml
 services:
@@ -132,7 +151,6 @@ services:
       HEAP_PERCENT: "75"
 ```
 
-## Related Resources
+To stop, start or delete the service, see [Stop, start, restart and delete a service](/features/manage-service).
 
-- [Elasticsearch Official Documentation](https://www.elastic.co/guide/index.html)
-- [Available Elasticsearch Plugins](https://www.elastic.co/guide/en/elasticsearch/plugins/current/index.html)
+Elasticsearch itself is described in its [official documentation](https://www.elastic.co/guide/index.html), and the plugins in the [list of available plugins](https://www.elastic.co/guide/en/elasticsearch/plugins/current/index.html).

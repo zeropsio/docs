@@ -1,42 +1,48 @@
 ---
 title: Valkey
-desc: Production-ready Valkey in Zerops platform with managed infrastructure and automatic security configuration. Deploy and run your in-memory data store with zero operational overhead.
+description: What is true only for Valkey on Zerops, the cache and session store that works with Redis clients, its versions, modes, ports, variables, persistence and settings.
 ---
 
 import UnorderedList from '@site/src/components/UnorderedList';
 import UnorderedCodeList from '@site/src/components/UnorderedCodeList';
 import data from '@site/static/data.json';
 
-Valkey is a powerful, open-source alternative to Redis, offering full compatibility with Redis clients while providing an independent development path focused on community-driven innovation. Deploy and manage Valkey in Zerops' fully managed infrastructure to get instant access to high-performance in-memory data storage.
+Valkey is an open-source alternative to Redis. It works with Redis clients and libraries, so an app keeps its Redis client. Zerops no longer offers KeyDB. Valkey replaces it.
 
-## Supported Versions
+Use Valkey for caching and sessions, [not as a job queue](#not-a-queue). To add one to your project, see [Create a Valkey service](#create).
 
-Currently supported Valkey versions:
+## Versions {#versions}
+
+Zerops runs:
+
 <UnorderedList data={data.valkey.readable}/>
 
-Import configuration version:
+In an import YAML, write the type as:
+
 <UnorderedCodeList data={data.valkey.import}/>
+
+Write the version exactly as listed, for example `valkey:single@8.1`, not `valkey:single@8`.
 
 A Valkey service can't be upgraded to another major version in place.
 To use a newer version, [move your data to a new service](/features/backup#move-data-to-a-new-service).
 
-## Service Configuration
+## Modes {#modes}
 
-Zerops offers Valkey in two deployment configurations to meet different availability requirements.
+Zerops offers Valkey in two modes, `valkey:single` and `valkey:ha`.
 
 The deployment mode is chosen when you create the service and can't be changed later.
 To move from Single to HA, create a new HA service and copy your data into it with your own application or script.
 Zerops has no one-click restore of a backup into another service yet.
 See [Move data to a new service](/features/backup#move-data-to-a-new-service).
 
-### Single Setup
+### Single {#single-setup}
 - Single node deployment on port `6379` (non-TLS) and `6380` (TLS)
 - Suitable for development or non-critical workloads
 - Unavailable during [maintenance](/help/maintenance#who-is-affected) of its server
 
 See [Persistence](#persistence) for how data is stored and recovered.
 
-### HA (High Availability) Setup
+### Highly available (HA) {#ha-high-availability-setup}
 
 The HA deployment is a 3-node cluster with automatic failover, fronted by an HAProxy load balancer on every node.
 
@@ -50,6 +56,8 @@ The HA deployment is a 3-node cluster with automatic failover, fronted by an HAP
 - TLS is terminated at HAProxy.
 - Connect your application to the standard ports &mdash; the address never changes when the primary moves.
 
+<Diagram name="valkey" />
+
 :::note
 Replica reads (ports `7000`/`7001`) can lag slightly behind the primary due to asynchronous replication.
 :::
@@ -62,39 +70,35 @@ Replica reads (ports `7000`/`7001`) can lag slightly behind the primary due to a
 The certificates served on the TLS ports (`6380` and `7001`) are signed by the Zerops Certificate Authority. To verify them from outside Zerops, download and trust the [Zerops CA](/references/networking/zerops-ca) &mdash; e.g. `redis-cli --tls --cacert ./zerops-ca.pem -h <ip> -p 6380 -a <password>`.
 :::
 
-## Connecting
+## Connect {#connecting}
 
-Zerops generates the connection details as environment variables on the Valkey service. Reference them from another service in the same project as `${<hostname>_<variable>}` &mdash; for a service named `db`, the connection string is `${db_connectionString}`. The examples below assume the hostname `db`.
+Zerops generates the connection details as environment variables on the Valkey service. Reference them from another service in the same project as `${<hostname>_<variable>}` &mdash; for a service named `cache`, the connection string is `${cache_connectionString}`. The examples assume the hostname `cache`.
 
-| Variable | Example value | Notes |
-|---|---|---|
-| `hostname` | `db` | Service hostname; reachable as `db.zerops` inside the project |
-| `port` | `6379` | Plain (non-TLS) port |
-| `portTls` | `6380` | TLS port |
-| `password` | *(generated)* | Password for the `default` user (sensitive) |
-| `connectionString` | `redis://default:<password>@db.zerops:6379` | Ready-to-use non-TLS URL |
-| `connectionTlsString` | `rediss://default:<password>@db.zerops:6380` | Ready-to-use TLS URL |
+- **`hostname`**: service hostname; reachable as `cache.zerops` inside the project. Example: `cache`.
+- **`port`**: plain (non-TLS) port. Example: `6379`.
+- **`portTls`**: TLS port. Example: `6380`.
+- **`password`**: password for the `default` user (sensitive). It is generated.
+- **`connectionString`**: ready-to-use non-TLS URL. Example: `redis://default:<password>@cache.zerops:6379`.
+- **`connectionTlsString`**: ready-to-use TLS URL. Example: `rediss://default:<password>@cache.zerops:6380`.
 
 In **HA mode** four additional variables expose the read-only replica endpoints (load-balanced across replicas):
 
-| Variable | Example value | Notes |
-|---|---|---|
-| `portReplicas` | `7000` | Read-only plain port |
-| `portTlsReplicas` | `7001` | Read-only TLS port |
-| `connectionStringReplicas` | `redis://default:<password>@db.zerops:7000` | Read-only non-TLS URL |
-| `connectionTlsStringReplicas` | `rediss://default:<password>@db.zerops:7001` | Read-only TLS URL |
+- **`portReplicas`**: read-only plain port. Example: `7000`.
+- **`portTlsReplicas`**: read-only TLS port. Example: `7001`.
+- **`connectionStringReplicas`**: read-only non-TLS URL. Example: `redis://default:<password>@cache.zerops:7000`.
+- **`connectionTlsStringReplicas`**: read-only TLS URL. Example: `rediss://default:<password>@cache.zerops:7001`.
 
 The connection string format is `redis://default:<password>@<hostname>.zerops:<port>` (or `rediss://` for TLS). The username is always `default`.
 
 :::note Authentication
-Valkey requires a password. It is generated automatically, exposed as the sensitive `${db_password}` variable, and already embedded in the `connectionString` variables above. Connect with it directly &mdash; e.g. `redis-cli -h db.zerops -p 6379 -a "$db_password"`.
+Valkey requires a password. It is generated automatically, exposed as the sensitive `${cache_password}` variable, and already embedded in the `connectionString` variables above. Connect with it directly &mdash; e.g. `redis-cli -h cache.zerops -p 6379 -a "$cache_password"`.
 
-Services created **without** a `password` variable (older deployments) keep working without authentication and are unaffected. **All deployments created since this release require the password.**
+Services created **without** a `password` variable (older deployments) keep working without authentication and are unaffected. **All services created since June 2026 require the password.**
 :::
 
-### Idle connection timeout
+### Idle connection timeout {#idle-connection-timeout}
 
-Connections that stay **idle for 5 minutes** are closed. This is intentional on the managed instances &mdash; we avoid keeping infinite idle connections open. Older Valkey services ran with no timeout (`timeout 0`); if you connected before this change, your connections used to stay open indefinitely.
+Connections that stay **idle for 5 minutes** are closed. This is intentional on the managed instances &mdash; we avoid keeping infinite idle connections open. Older Valkey services ran with no timeout (`timeout 0`), so their connections used to stay open indefinitely.
 
 What counts as idle depends on the deployment mode:
 
@@ -129,31 +133,7 @@ const heartbeat = setInterval(() => {
 
 For ordinary request/response traffic, a [connection pool](https://valkey.io/topics/clients/) that recycles connections handles this transparently.
 
-## Rotating secrets
-
-[Rotating secrets](/features/env-variables#rotating-secrets) describes when and how to rotate, and what to do when it goes wrong. This section covers what is specific to Valkey.
-
-### What is rotated
-
-- The password of the `default` user: the `password` variable. The connection string variables follow.
-
-Nothing else in the service is changed.
-
-### During the rotation
-
-| | Single-node | HA |
-|---|---|---|
-| Valkey | keeps running | keeps running |
-| Open connections | stay open | stay open, unless the service freezes under memory pressure (see below) |
-| New connections | fail until the variables hold the new values | fail until the variables hold the new values |
-
-### Good to know
-
-- **The rotation needs some extra memory for a moment.** Zerops tries to add RAM to the service before the rotation, and the extra RAM is released again afterwards. This only works if the [maximum RAM](/features/scaling#minimum-and-maximum-ram) of the service leaves room for it.
-- **Check the maximum RAM before you rotate.** Make sure it is above the current usage of the service, and raise it if it is not. A service that has no memory left can freeze for a few seconds during the rotation, and in HA mode such a freeze can cause a failover.
-- **An older service without a password cannot be rotated.** Valkey services created before June 2026 have no `password` variable and run without a password, so there is nothing to rotate. Zerops refuses the rotation with the message that secrets rotation is not supported, and changes nothing.
-
-## Persistence
+## Persistence {#persistence}
 
 Valkey persists data to disk with **AOF (append-only file)**, so the dataset survives restarts and is rebuilt automatically on startup.
 
@@ -165,10 +145,10 @@ Valkey persists data to disk with **AOF (append-only file)**, so the dataset sur
 - **HA:** writes are additionally replicated to two replicas, so the dataset survives the loss of any single node via automatic failover.
 
 :::note Backups
-Platform-managed encrypted backups are available for both Single and HA setups. They are **disabled by default** &mdash; enable them on the service if you need restore points beyond AOF and replication.
+Platform-managed encrypted backups are available for both Single and HA setups. They are **disabled by default** &mdash; enable them on the service, see [Backups](/features/backup), if you need restore points beyond AOF and replication.
 :::
 
-## Memory and Autoscaling
+## Memory and autoscaling {#memory-and-autoscaling}
 
 You don't set `maxmemory` directly. Zerops sizes it at **80% of the container's available RAM** &mdash; precisely 80% of the *smaller* of your configured maximum RAM and the cgroup-allocated RAM. It is re-evaluated and adjusted automatically about every 10 seconds, so `maxmemory` tracks the container as it scales vertically. The remaining 20% covers Valkey's internal overhead (fork on AOF rewrite / replica sync, fragmentation) and the OS.
 
@@ -180,15 +160,17 @@ If you edit the autoscaling configuration, keep the **minimum free RAM above 20%
 Watch the service's runtime logs for out-of-memory events &mdash; typically the kernel OOM-killer terminating and restarting Valkey when a fork during an AOF rewrite or replica sync briefly inflates memory. Recurring OOMs mean the reserved headroom isn't enough for your workload's peaks. Raise the **minimum free RAM** (more headroom) or the **minimum RAM** (a higher floor) until they stop.
 :::
 
-## Tunable Parameters
+## Settings you can change {#tunable-parameters}
 
-The `maxmemory-policy` Valkey setting is exposed as an **autoscaling profile override**. In the GUI, open the service's **Automatic scaling configuration**, click **Adjust scaling** and set them under **Overrides**. Zerops applies the change live &mdash; **no service restart**, no client reconnect. In HA mode the change is rolled out to every node.
+The `maxmemory-policy` Valkey setting is exposed as an **autoscaling profile override**. In the dashboard, open the service's **Automatic scaling configuration**, click **Adjust scaling**, open **Overrides** under the profiles and set it there. Zerops applies the change live &mdash; **no service restart**, no client reconnect. In HA mode the change is rolled out to every node.
 
-To set the parameters at creation time, use `profileOverrides` in your import YAML (a `profile` must be selected to use overrides &mdash; available profiles are `hobby`, `staging` and `production`):
+<Shot name="valkey-overrides" alt="The Overrides of the scaling profile with the maxmemory-policy field, on a Valkey service that is named redis" />
+
+To set the parameters at creation time, use `profileOverrides` in your import YAML (a `profile` must be selected to use overrides, see [Create a Valkey service](#create)):
 
 ```yaml
 services:
-  - hostname: redis
+  - hostname: cache
     type: valkey:ha@7.2
     profile: staging
     profileOverrides:
@@ -203,31 +185,76 @@ Services created before profile overrides existed configure this setting via the
 
 Default: `allkeys-lru`. Controls what Valkey does when the dataset reaches `maxmemory`.
 
-| Value | Behavior | When to use |
-|---|---|---|
-| `noeviction` | Reject writes with an OOM error | Datasets where every key must be preserved (session storage without TTL, job queues). Requires careful capacity planning. |
-| `allkeys-lru` | Evict least-recently-used keys | General-purpose caching &mdash; the safe default |
-| `allkeys-lfu` | Evict least-frequently-used keys | Hot/cold workloads where access frequency matters more than recency |
-| `allkeys-random` | Evict random keys | Uniform access patterns (rare) |
-| `volatile-lru` | Evict LRU keys *with a TTL set* | Mixed workloads: persistent keys without TTL are protected, cache keys with TTL are evictable |
-| `volatile-lfu` | Evict LFU keys with a TTL | Same as `volatile-lru`, frequency-based |
-| `volatile-random` | Evict random keys with a TTL | Rarely appropriate |
-| `volatile-ttl` | Evict keys with the shortest remaining TTL | When TTL reflects priority |
+- **`noeviction`**: reject writes with an OOM error. When to use: datasets where every key must be preserved (session storage without TTL, job queues). Requires careful capacity planning.
+- **`allkeys-lru`**: evict least-recently-used keys. When to use: general-purpose caching &mdash; the safe default.
+- **`allkeys-lfu`**: evict least-frequently-used keys. When to use: hot/cold workloads where access frequency matters more than recency.
+- **`allkeys-random`**: evict random keys. When to use: uniform access patterns (rare).
+- **`volatile-lru`**: evict LRU keys *with a TTL set*. When to use: mixed workloads: persistent keys without TTL are protected, cache keys with TTL are evictable.
+- **`volatile-lfu`**: evict LFU keys with a TTL. When to use: same as `volatile-lru`, frequency-based.
+- **`volatile-random`**: evict random keys with a TTL. When to use: rarely appropriate.
+- **`volatile-ttl`**: evict keys with the shortest remaining TTL. When to use: when TTL reflects priority.
 
 :::warning `noeviction` and memory pressure
 With `noeviction`, Valkey cannot free memory on its own &mdash; once the dataset reaches `maxmemory`, writes fail with OOM errors until the service scales up or keys are deleted. Make sure your autoscaling limits (maximum RAM) leave enough room for the dataset's growth.
 :::
 
-## Metrics
+### Don't use Valkey as a job queue {#not-a-queue}
 
-Prometheus-compatible metrics are exported by default for scraping, on the port given by the `ZEROPS_PROMETHEUS_PORT` variable (`db:9121`).
+By default, Valkey removes the least recently used keys when its memory is full (`maxmemory-policy: allkeys-lru`), so jobs in a queue can disappear.
+For jobs and messages, use a [message queue](/agents/choose-queue).
+If you must keep queue data in Valkey, set `maxmemory-policy` to `noeviction` and leave room for growth.
 
-## Learn More
+## Metrics {#metrics}
 
-- [Official Valkey Documentation](https://valkey.io/docs) - Comprehensive guide to Valkey features
+Prometheus-compatible metrics are exported by default for scraping, on the port given by the `ZEROPS_PROMETHEUS_PORT` variable (`cache:9121`).
 
-## Support
+## Rotating secrets {#rotating-secrets}
 
-For advanced configurations or custom requirements:
-- Join our [Discord community](https://discord.gg/zeropsio)
-- Contact support via [email](mailto:support@zerops.io)
+[Rotating secrets](/features/env-variables#rotating-secrets) describes when and how to rotate, and what to do when it goes wrong.
+
+### What is rotated
+
+- The password of the `default` user: the `password` variable. The connection string variables follow.
+
+Nothing else in the service is changed.
+
+### During the rotation
+
+**Single node**
+
+- Valkey: keeps running.
+- Open connections: stay open.
+- New connections: fail until the variables hold the new values.
+
+**HA**
+
+- Valkey: keeps running.
+- Open connections: stay open, unless the service freezes under memory pressure (see below).
+- New connections: fail until the variables hold the new values.
+
+### Good to know
+
+- **The rotation needs some extra memory for a moment.** Zerops tries to add RAM to the service before the rotation, and the extra RAM is released again afterwards. This only works if the [maximum RAM](/features/scaling#minimum-and-maximum-ram) of the service leaves room for it.
+- **Check the maximum RAM before you rotate.** Make sure it is above the current usage of the service, and raise it if it is not. A service that has no memory left can freeze for a few seconds during the rotation, and in HA mode such a freeze can cause a failover.
+- **An older service without a password cannot be rotated.** Valkey services created before June 2026 have no `password` variable and run without a password, so there is nothing to rotate. Zerops refuses the rotation with the message that secrets rotation is not supported, and changes nothing.
+
+## Create a Valkey service {#create}
+
+Create it [in the dashboard](/features/create-service#managed-service) or [with zCLI](/features/create-service#zcli), as any other managed service. Always write `single` or `ha` in the type: [a type without it creates the HA variant](/features/create-service#zcli). In an import YAML, a Valkey service looks like this:
+
+```yaml
+services:
+  - hostname: cache
+    type: valkey:single@8.1
+    profile: hobby
+```
+
+The `profile` field sets the scaling profile. It is `hobby`, `staging` or `production`:
+
+- Use `hobby` for development, because it's the cheapest.
+- Use `staging` for production, and move to `production` when the load needs it.
+- If you leave `profile` out, the service gets `staging`.
+
+The [import schema](/agents/overview#check-types-versions-and-profiles) lists the profiles that Valkey accepts today. To stop, start or delete the service, see [Stop, start, restart and delete a service](/features/manage-service).
+
+The [official Valkey documentation](https://valkey.io/docs) describes Valkey itself.

@@ -1,172 +1,152 @@
 ---
-title: Backup data
-description: Learn how you can work with backups in Zerops.
+title: Backups
+description: How Zerops backs up databases and storages, how to set the schedule and retention, and how to restore a backup.
 ---
 
-Zerops provides an automated, secure backup system for supported services. This guide covers how to configure, manage, and restore your backups.
+By default, Zerops backs up your data automatically **every day** between 00:00:00 UTC and 01:00:00 UTC, unless you change the settings. The page of a service says where its default differs. Backups are encrypted, and you can download them at any time.
 
-## Supported Services
+<Diagram name="backup" />
 
-Zerops provides automated backup functionality for the following services. For specific backup format details and restore instructions, visit each service's documentation: [MariaDB](/mariadb/how-to/backup), [PostgreSQL](/postgresql/how-to/manage#backups), [Qdrant](/qdrant/overview), [NATS](/nats/overview), [Meilisearch](/meilisearch/overview), [Local Storage](/local-storage/how-to/manage#backups), and [SeaweedFS](/seaweedfs/overview#backup-and-recovery).
+## Supported services {#supported-services}
 
-## Managing Backups in the UI
+Zerops backs up the following services automatically. For specific backup format details and restore instructions, visit each service's documentation: [ClickHouse](/clickhouse/overview#backup-and-recovery), [MariaDB](/mariadb/overview#backups), [PostgreSQL](/postgresql/overview#backups), [Qdrant](/qdrant/overview), [NATS](/nats/overview), [Meilisearch](/meilisearch/overview), [Local Storage](/local-storage/overview#backups), [SeaweedFS](/seaweedfs/overview#backup-and-recovery), and [Valkey](/valkey/overview).
 
-By default, your data is backed up automatically **every day** between 00:00:00 UTC and 01:00:00 UTC, unless you update your settings.
+Zerops doesn't back up a [Box Workspace](/zbox/faq). Export the sandboxes you need to keep, see [export and import](/zbox/export).
 
-To manage backups, go to the service detail and choose **Backups List & Configuration** in the left menu.
+## Manage backups in the dashboard {#managing-backups-in-the-ui}
 
-From this section, you can:
-- Create a one-time backup
-- Change the frequency/disable of automatic backups
-- Configure retention policies and limits
+Open the service and choose **Backups List & Configuration** in the left menu. There you can:
 
-<figure style={{ textAlign: 'center', margin: '1rem 0' }}>
-  <img
-    src="/img/screenshots/backup_frequency.png"
-    alt="Backup frequency configuration"
-    width="90%"
-    height="auto"
-  />
-</figure>
+- create a one-time backup,
+- change the frequency of automatic backups, or disable them,
+- configure the retention policy and limits.
 
-### Backup Frequency Options
+<Shot name="backup-schedule" alt="The choice of a backup schedule" />
 
-Available schedules:
-- **No backups**: Disable automatic backups (not recommended)
-- **Once a day**: Daily backups at a specified time
-- **Once a week**: Weekly backups on a specific day and time
-- **Once a month**: Monthly backups on a specific day and time
-- **Custom CRON**: Define a custom schedule using CRON syntax
+### Set the schedule {#backup-frequency-options}
 
-For the Custom CRON option, you can use the following syntax:
+In the **Backup frequency** section, choose one of the presets or set your own schedule. Times are in UTC.
 
-<table className="w-full">
-  <thead>
-    <tr>
-      <th className="whitespace-nowrap w-fit">Field name</th>
-      <th className="w-full">Allowed values</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr className="text-left">
-      <td className="w-fit">Minute</td>
-      <td className="w-fit">0-59</td>
-    </tr>
-    <tr className="text-left">
-      <td className="w-fit">Hour</td>
-      <td className="w-fit">0-23</td>
-    </tr>
-    <tr className="text-left">
-      <td className="w-fit">Day</td>
-      <td className="w-fit">1-31</td>
-    </tr>
-    <tr className="text-left">
-      <td className="w-fit">Month</td>
-      <td className="w-fit">1-12</td>
-    </tr>
-    <tr className="text-left">
-      <td className="w-fit">Week Day</td>
-      <td className="w-fit">0–7; both 0 and 7 represent Sunday</td>
-    </tr>
-  </tbody>
-</table>
+- **Every monday at midnight**
+- **Every day at midnight**
+- **Every hour**
+- **Custom CRON**: your own schedule in CRON syntax
+- **Disable**: no automatic backups (not recommended)
+
+For a backup at a time or on a day of your choice, or once a month, use **Custom CRON**.
+
+CRON syntax is five fields separated by spaces: minute, hour, day, month and week day.
+
+| Field name | Allowed values |
+|---|---|
+| Minute | 0-59 |
+| Hour | 0-23 |
+| Day | 1-31 |
+| Month | 1-12 |
+| Week day | 0-7; both 0 and 7 represent Sunday |
 
 Examples:
-- `0 2 * * *` - Every day at 2:00 AM
-- `0 4 * * 0` - Every Sunday at 4:00 AM
-- `0 0 1 * *` - First day of every month at midnight
-- `0 */6 * * *` - Every 6 hours
+
+- `0 2 * * *`: every day at 2:00 AM
+- `0 4 * * 0`: every Sunday at 4:00 AM
+- `0 0 1 * *`: the first day of every month at midnight
+- `0 */6 * * *`: every 6 hours
 
 Every backup is a full backup, and a backup of a large database can take a long time.
 If you need frequent backups of a large database, run it in [HA mode](/features/scaling#highly-available-ha-mode) and back it up every few hours, for example every 6 hours.
 
-### Backup Tagging
+### Tags {#backup-tagging}
 
 Zerops uses tags to categorize and manage backups:
 
-**Time-Based Tags** (assigned automatically):
-- `daily`: Every automatic backup
-- `weekly`: First backup of each week (Monday UTC)
-- `monthly`: First backup of each month (1st UTC)
+**Time-based tags** are assigned automatically:
 
-**User Tags** (custom labels you create):
-- Used for organization and identification (e.g., `v2.1-release`, `before-migration`, `monthly-snapshot`)
-- Add when creating manual backups - up to 24 characters (letters, numbers, `:-_`)
+- `daily`: every automatic backup
+- `weekly`: the first backup of each week (Monday UTC)
+- `monthly`: the first backup of each month (1st UTC)
 
-**Protected Tags** (configured in retention policy):
-- Backups with these tag names are exempt from automatic deletion, regardless of storage limits
-- Define in the backup retention configuration section of the UI and add when creating manual backups
+**User tags** are labels that you create:
+
+- Use them to organize and identify backups, for example `v2.1-release`, `before-migration` or `monthly-snapshot`.
+- Add them when you create a manual backup. A tag has up to 24 characters (letters, numbers, `:-_`).
+
+**Protected tags** are set in the retention policy:
+
+- Backups with these tag names are exempt from automatic deletion, regardless of storage limits.
+- Define them in the [retention section](#retention-policy-and-configuration) of the page, and add them when you create a manual backup.
 
 :::important
 Manual backups don't get automatic time-based tags. Always add a protected tag to preserve critical manual backups.
 :::
 
-### View and Manage Backup Files
+### The list of backups {#view-and-manage-backup-files}
 
-In this section, you can:
-- Create manual backups
-- View all backups with their timestamps and sizes
-- Download backups
-- Delete backups
+In the **List of backups** section you can:
 
-<figure style={{ textAlign: 'center', margin: '1rem 0' }}>
-  <img
-    src="/img/screenshots/list_of_backups.png"
-    alt="List of backups"
-    width="90%"
-    height="auto"
-  />
-</figure>
+- create a manual backup with **Create backup manually**,
+- view all backups with their timestamps and sizes,
+- download a backup: open the three dots menu of the backup and click **Download backup**, or **Copy download link**,
+- delete a backup with **Delete backup** in the same menu.
+
+<Shot name="backup-list" alt="Three backups of a database, one with a tag of its own" />
 
 :::note
-When creating manual backups via the UI, you'll see immediate feedback. If the backup takes longer than 10 seconds, the process continues in the background. You can verify completion by refreshing the backup list or checking service logs.
+When you create a manual backup in the dashboard, you see immediate feedback. If the backup takes longer than 10 seconds, the process continues in the background. To verify that it finished, refresh the backup list or check the service logs.
 :::
 
-## Storage and Limits
+## Storage and limits {#storage-and-limits}
 
-### Project Storage Quotas
+### Storage quota of a project {#project-storage-quotas}
 
 Each Zerops project has a **technical maximum backup storage limit of 1 TiB**:
-- Only full backups are stored
-- If a backup would exceed the storage limit, it will not be stored
-- This quota is shared across all service backups within the project
 
-### Billing
+- Only full backups are stored.
+- If a backup would exceed the storage limit, it is not stored.
+- All service backups of the project share this quota.
+
+### Billing {#billing}
+
 Each [project core plan](/billing/pricing#project-core-plans) includes some backup storage and egress. When you exceed your plan's free limits, **additional charges apply** according to our [pricing](/billing/pricing#overage-costs).
 
-### Retention Policy and Configuration
+### Retention {#retention-policy-and-configuration}
 
-Zerops manages which backups are kept using a retention policy that you can customize through the UI:
+A retention policy decides which backups Zerops keeps. You can customize it in the dashboard.
 
-**Default Time-Based Retention** (minimums):
+**Default time-based retention** (minimums):
+
 - At least 7 daily backups
 - At least 4 weekly backups
 - At least 3 monthly backups
 
-**Default Resource Limits** (maximums):
-- Max 50 total backups per service
-- Storage limited to your project's 1 TiB technical maximum (with billing for usage beyond free tier)
+**Default resource limits** (maximums):
 
-**Customization Options:**
-You can modify these defaults in the backup retention configuration interface:
-- **Set Protected Tags**: Define tag names that prevent automatic deletion of backups
-- **Configure Maximum Limits**: Adjust total number of backups and storage size limits per service
-- **Customize Minimum Retention**: Change how many daily, weekly, and monthly backups to keep
-- **Set Type-Specific Limits**: Control maximum backups for each type (0 means unlimited, subject to total limits)
+- Max 50 total backups per service
+- Storage limited to your project's 1 TiB technical maximum (with billing for usage beyond the free tier)
+
+These defaults are not the ceiling. The dashboard states the most a service can hold: 100 backup files or 25 GB. The 1 TiB limit applies to the whole project.
+
+You can change these defaults in the retention section of the page:
+
+<Shot name="backup-retention" alt="The retention settings: protected tags, maximum limits and the minimum of daily, weekly and monthly backups" />
+
+- **Set protected tags:** define tag names that prevent automatic deletion of backups.
+- **Configure maximum limits:** adjust the total number of backups and the storage size limit per service.
+- **Customize minimum retention:** change how many daily, weekly and monthly backups to keep.
+- **Set type-specific limits:** control the maximum number of backups of each type (0 means unlimited, subject to the total limits).
 
 :::important
-Backups with [protected tags](#backup-tagging) and the minimum required time-based backups will always be kept, even if they exceed the limits above. This ensures your critical recovery points are preserved.
+Backups with [protected tags](#backup-tagging) and the minimum required time-based backups are always kept, even if they exceed the limits above. This ensures your critical recovery points are preserved.
 :::
 
 If you need more storage space, contact our support team.
 
-### When Deleting Services or Projects
+### When you delete a service or a project {#when-deleting-services-or-projects}
 
-Deleted services/projects have their backups kept for a 7-day grace period before final removal.
+The backups of a deleted service or project are kept for a 7-day grace period before final removal.
 
-## Command Line Interface
+## From the command line {#command-line-interface}
 
-You can also manage backups using the Zerops Setup Control (ZSC) from within a runtime container:
+You can also create backups with [zsc](/references/zsc#backup-create), the Zerops Setup Control tool, from within a runtime container:
 
 ```bash
 # Create a backup
@@ -179,22 +159,22 @@ zsc backup-create myServiceName --tags pre-deploy,protected
 Check `zsc --help` for current commands.
 
 :::note
-zsc currently focuses on creation; listing/deletion/tag management is primarily via UI.
+zsc currently focuses on creation; listing/deletion/tag management is primarily via the dashboard.
 :::
 
-## Restoring Backups
+## Restore a backup {#restoring-backups}
 
-Restoration involves downloading backups and using service-specific methods. Zerops facilitates the backup creation and download; the restore action uses service-specific tools and APIs.
+To restore, you download a backup and load it with the tools of the service.
 
-1. **Download**: Find the backup in the UI (by date/tag) and download it
-2. **Prepare**: Set up your target environment (clean existing data or use a new instance)
-3. **Restore**: Use service-specific tools via Zerops VPN, run the restore during deployment, or use the service API if available. For service-specific restore instructions, see each service's documentation linked in the [Supported Services](#supported-services) section above.
+1. **Download.** Find the backup in the dashboard, by date or tag, and download it.
+2. **Prepare.** Set up the target: clean the existing data, or use a new service.
+3. **Restore.** Use the tools of the service over the [VPN](/references/networking/vpn), run the restore during a deploy, or use the API of the service if it has one. For the instructions of each service, see its documentation linked under [Supported services](#supported-services).
 
-:::info Continuous Improvement
+:::info Continuous improvement
 We're working on enhancing the restore experience, potentially including more automated options in the future.
 :::
 
-For assistance with restoration, contact Zerops support.
+For assistance with a restore, contact Zerops support.
 
 ### Restore into another service or project {#restore-into-another-service-or-project}
 
@@ -205,7 +185,7 @@ A downloaded backup is already decrypted.
 The encryption key of the project protects only the backups that Zerops stores.
 So you can restore a downloaded backup into any service of the same type, including a service in another project.
 For example, you can fill the database of a preview environment with data from production.
-The [zerops-showcase-deploy](https://github.com/zeropsio/zerops-showcase-deploy) reference pipeline creates such preview environments for every branch and pull request, see [Full lifecycle automation](/references/github-integration#advanced-full-lifecycle-automation).
+The [zerops-showcase-deploy](https://github.com/zeropsio/zerops-showcase-deploy) reference pipeline creates such preview environments for every branch and pull request, see [Full lifecycle automation](/references/github-integration#full-lifecycle).
 It starts each preview with empty databases, so filling them with data is up to you.
 
 To avoid a slow transfer over the internet, run the restore from a service inside Zerops.
@@ -224,58 +204,57 @@ To make such a change:
 3. Point your applications at the new service.
 4. Delete the old service when you no longer need it.
 
-## High Availability (HA)
+## Services in HA mode {#high-availability-ha}
 
-For multi-node HA services:
-- **Automatic Backups**: Run on a randomly selected healthy node
-- **Manual Backups**: Typically run on the primary/designated node (check logs)
-- **Cluster State**: Other nodes stay operational
+For services with several nodes in [HA mode](/features/scaling#highly-available-ha-mode):
 
-## Security
+- **Automatic backups** run on a randomly selected healthy node.
+- **Manual backups** typically run on the primary/designated node (check logs).
+- **Cluster state:** the other nodes stay operational.
+
+## Security {#security}
 
 Backups are protected with end-to-end encryption:
 
-- **Unique Encryption**: Each project gets its own encryption key (X25519)
-- **Secure Process**: Data is encrypted immediately as backups are created
-- **Zero-Trust**: Even Zerops staff cannot access your raw backup data
-- **Isolated Storage**: Backups are stored separately from your regular data, in the same datacenter as the project
-- **Secure Download**: Backups are only decrypted when you download them, so a downloaded backup can be [restored anywhere](#restore-into-another-service-or-project)
+- **Unique encryption:** each project gets its own encryption key (X25519).
+- **Secure process:** data is encrypted immediately as backups are created.
+- **Zero-trust:** even Zerops staff cannot access your raw backup data.
+- **Isolated storage:** backups are stored separately from your regular data, in the same datacenter as the project.
+- **Secure download:** backups are only decrypted when you download them, so a downloaded backup can be [restored anywhere](#restore-into-another-service-or-project).
 
 :::important
 When a project is deleted, the encryption key is permanently destroyed after 7 days, making the backup data unrecoverable.
 :::
 
-## Best Practices
+## Good practice {#best-practices}
 
-1. **Create backups before major changes**:
-   - Always create a manual backup with a protected tag before database migrations, deployments, or large data operations
-   - Use descriptive tags like `pre-migration` or `pre-release-v2`
+1. **Create backups before major changes.**
+   - Always create a manual backup with a protected tag before database migrations, deployments or large data operations.
+   - Use descriptive tags like `pre-migration` or `pre-release-v2`.
+2. **Manage storage efficiently.**
+   - Regularly check usage to monitor free tier usage and stay within the 1 TiB technical limit. On the project page, the **Resources Cost & Add-ons** box shows **BACKUP** as used and included storage. **Backups List** in the project's left column lists every backup of the project with its size, and a service's **Backups List & Configuration** page lists the size of each of its backups.
+   - Remove unnecessary backups, especially those with [protected tags](#backup-tagging).
+   - Adjust the [retention policy](#retention-policy-and-configuration) to your recovery needs.
+   - Regularly review and clean up old backups to optimize storage usage and minimize overage costs.
+3. **Test your restore process** periodically in a non-production environment, to make sure you can recover when needed.
 
-2. **Manage storage efficiently**:
-   - Regularly check usage in the Project Overview & Service Backup tabs to monitor free tier usage and stay within the 1 TiB technical limit
-   - Remove unnecessary backups, especially those with [protected tags](#backup-tagging)
-   - Adjust [retention policies](#retention-policy-and-configuration) based on your recovery needs
-   - Regularly review and clean up old backups to optimize storage usage and minimize overage costs
+## When it doesn't work {#troubleshooting}
 
-3. **Test your restore process** periodically in a non-production environment to ensure you can recover when needed
+### The storage quota runs out {#storage-quota-issues}
 
-## Troubleshooting
+High backup frequency, long retention periods or many protected tags can lead to exceeding the free tier limits or approaching the technical maximum.
 
-### Storage Quota Issues
-**Cause**: High backup frequency, long retention periods, or many protected tags can lead to exceeding free tier limits or approaching technical maximums.
+1. **Review and prune:** delete unnecessary manual backups, or remove the protected status from older backups.
+2. **Adjust the retention policy:** reduce the minimum retention counts if your recovery requirements allow.
+3. **Optimize the schedule:** reduce the backup frequency if daily backups aren't essential.
+4. **Monitor costs:** check usage against the backup storage included in your [project core plan](/billing/pricing#project-core-plans) to avoid unexpected overage charges.
+5. **Contact support** if you need assistance managing storage.
 
-**Solutions**:
-1. **Review & Prune**: Delete unnecessary manual backups or remove protected status from older backups
-2. **Adjust Retention Policy**: Reduce minimum retention counts if your recovery requirements allow
-3. **Optimize Schedule**: Reduce backup frequency if daily backups aren't essential
-4. **Monitor Costs**: Check usage against the backup storage included in your [project core plan](/billing/pricing#project-core-plans) to avoid unexpected overage charges
-5. **Contact Support**: If you need assistance managing storage
+### A backup fails {#backup-failures}
 
-### Backup Failures
-**Cause**: Service health issues, resource exhaustion, or platform problems.
+The causes are service health issues, resource exhaustion or platform problems.
 
-**Solutions**:
-1. **Check Service Logs**: Look for error messages around the scheduled backup time
-2. **Verify Service Health**: Ensure the service is running properly with adequate resources
-3. **Check Platform Status**: See the [status page](/help/maintenance#status-page) for ongoing incidents and maintenance. A scheduled backup can be [skipped during maintenance](/help/maintenance#during-maintenance)
-4. **Contact Support**: If issues persist, reach out with service name, failure time, and relevant logs
+1. **Check the service logs:** look for error messages around the scheduled backup time.
+2. **Verify the service health:** make sure the service runs properly with adequate resources.
+3. **Check the platform status:** see the [status page](/help/maintenance#status-page) for ongoing incidents and maintenance. A scheduled backup can be [skipped during maintenance](/help/maintenance#during-maintenance).
+4. **Contact support:** if issues persist, reach out with the service name, failure time and relevant logs.

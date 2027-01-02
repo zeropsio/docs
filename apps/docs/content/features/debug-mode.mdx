@@ -1,211 +1,126 @@
 ---
-title: Debug Mode
-desc: Learn how to configure and use debug mode in Zerops for effective application debugging during build and runtime phases. Includes step-by-step guides, best practices, and troubleshooting tips for developers.
+title: Debug a build
+description: Pause a build or the runtime prepare phase at a chosen point, look inside the container, and continue or stop the deploy.
 ---
 
-import Image from '/src/components/Image';
+Debug mode pauses a deploy so that you can look inside its container. Use it on Zerops Cloud when your build or prepare commands fail and the log doesn't say why.
 
-This document describes the debug mode configuration capabilities for service stacks in Zerops, allowing developers to pause execution at specific points during build and runtime processes for debugging purposes.
+You turn it on for a service, start a deploy, look at the paused container, and then tell Zerops to continue, succeed or fail.
 
-## Overview
+## What you can pause
 
-Debug mode introduces control over two distinct phases of deployment:
+Debug mode covers two phases of [a deploy](/features/pipeline):
 
-- **Build phase** - When the `buildCommands` are executed
-- **Runtime prepare phase** - When the `prepareCommands` are executed
+- **Build phase**, when the `buildCommands` run.
+- **Runtime prepare phase**, when the `prepareCommands` run.
 
-For each phase, you can choose when to pause the execution:
-- **Disable** - No pausing, execution proceeds normally
-- **Before first command** - Execution stops before running any commands
-- **After last command** - Execution stops after all commands complete
-- **On command fail** - Execution stops when a command fails
+For each phase you choose one pause point:
 
-Each phase can be configured with its own debug settings without affecting the other phase.
+| Pause point | The deploy stops |
+| --- | --- |
+| **Disable** | Never. This is the normal state. |
+| **Before first command** | Before any command of the phase runs. |
+| **On command fail** | When a command fails. |
+| **After last command** | After all commands of the phase have run. |
 
-:::warning Important
-The entire build process, including any time spent in debug mode, has a maximum duration of 4 hours. After this time limit is reached, the build process is automatically cancelled.
+The two phases are set separately. Setting one doesn't change the other.
+
+:::warning Two time limits
+The whole build, with any time spent paused, may take 4 hours at most. After that Zerops cancels it. A single pause may last 60 minutes at most, so that a deploy doesn't stay blocked. Plan your debugging session for both.
 :::
 
-## Configuration
+## 1. Turn it on {#configuration}
 
-The debug mode configuration can be found in your service detail under the **Pipelines & CI / CD settings**.
+Open the service and choose **Pipelines & CI / CD settings** from the left menu. In **Pipeline debug options**, set the pause point of each phase. The dashboard calls the two rows **Stop build & prepare phase** and **Stop runtime prepare phase**. A click saves at once.
 
-<figure style={{ textAlign: 'center', margin: '1rem 0' }}>
-  <Image
-    lightImage="/img/screenshots/debug_mode.webp"
-    darkImage="/img/screenshots/debug_mode.webp"
-    alt="Debug mode"
-    style={{ width: '95%', height: 'auto' }}
-  />
-</figure>
+<Shot name="debug-options" alt="The debug options for the build and for the runtime prepare phase" />
 
-## Debug Control
+Turn it on only for the phase you want to look at. The other phase then runs without a stop.
 
-When execution is paused in debug mode, you have several commands available to control the debugging process. Each command serves a specific purpose and affects the deployment process differently.
+The setting stays until you change it. It applies from the next deploy, not to one that is already running.
 
-### Debug Pause Points
+## 2. Start a deploy and look inside {#look-inside}
 
-There are three key points where execution can pause during deployment:
-- ➠ **Disable** - Do not pause
-- ↪ **Before First Command** - Paused before any commands run
-- ✖ **On Command Failure** - Paused when a command fails
-- ✔ **After Last Command** - Paused after all commands complete
+Start a deploy the way you usually do. When it reaches the pause point, it waits.
 
-### Available Commands
+These clicks are for a pause in the build phase:
 
-#### Continuing Execution
-To proceed with the normal deployment process, use:
+1. Open the service and choose **Pipelines & CI / CD settings** from the left menu. In **Pipeline history**, click the deploy that is running.
+2. Check that it is paused. The page of the deploy doesn't say so: the step **Running build commands from zerops.yml** just keeps running. Click **Show build log**. A paused build ends with lines like these:
+
+   ```text
+   [BUILD INFO] DEBUG mode is on and set to BEFORE, execution stopped before running any command
+   [BUILD INFO] waiting for 'zsc debug' command
+   ```
+
+3. Under the step **Initialized build container**, a box shows the build container with two icon buttons. Click the one named **Remote web terminal**.
+
+A terminal opens in the dashboard, inside the build container. You are the user `zerops`, and `sudo su` switches to root. You start in `/build/source`, where your source code is.
+
+Inspect the state of the paused container and make the changes you need.
+
+## 3. Continue, succeed or fail {#debug-control}
+
+Three commands of [zsc](/references/zsc), the tool inside every container, end the pause. Type one in the terminal of the paused container. They work only while the deploy is paused.
+
 ```bash
 zsc debug continue
-```
-
-<table className="w-full my-1.5 whitespace-nowrap">
-  <thead>
-    <tr>
-      <th className="">Pause Point</th>
-      <th className="w-full">Behavior</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td className="w-fit">↪ <i>Before First Command</i></td>
-      <td className="w-fit">Begins running commands for the current phase until next possible pause point</td>
-    </tr>
-    <tr>
-      <td className="w-fit">✖ <i>On Command Failure</i></td>
-      <td className="w-fit">Skips the failed command and continues deployment</td>
-    </tr>
-    <tr>
-      <td className="w-fit">✔ <i>After Last Command</i></td>
-      <td className="w-fit">Moves to the next phase (from build to runtime prepare) or completes deployment</td>
-    </tr>
-  </tbody>
-</table>
-
-#### Marking Success
-To force a successful deployment status, use:
-```bash
 zsc debug success
-```
-
-<table className="w-full my-1.5 whitespace-nowrap">
-  <thead>
-    <tr>
-      <th className="">Pause Point</th>
-      <th className="w-full">Behavior</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td className="w-fit">↪ <i>Before First Command</i></td>
-      <td className="w-fit">Ends current phase without running any commands</td>
-    </tr>
-    <tr>
-      <td className="w-fit">✖ <i>On Command Failure</i></td>
-      <td className="w-fit">Ignores the failure and ends current phase with success</td>
-    </tr>
-    <tr>
-      <td className="w-fit">✔ <i>After Last Command</i></td>
-      <td className="w-fit">Concludes current phase with a successful status</td>
-    </tr>
-  </tbody>
-</table>
-
-:::note
-Requires valid `deployFiles` to work properly (fails otherwise).
-:::
-
-#### Forcing Failure
-To terminate the deployment with a failure status, use:
-```bash
 zsc debug fail
 ```
 
-<table className="w-full my-1.5 whitespace-nowrap">
-  <thead>
-    <tr>
-      <th className="">Pause Point</th>
-      <th className="w-full">Behavior</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td className="w-fit">↪ <i>Before First Command</i></td>
-      <td className="w-fit">Marks current phase as failed without running commands</td>
-    </tr>
-    <tr>
-      <td className="w-fit">✖ <i>On Command Failure</i></td>
-      <td className="w-fit">Ends deployment with original error</td>
-    </tr>
-    <tr>
-      <td className="w-fit">✔ <i>After Last Command</i></td>
-      <td className="w-fit">Overwrites successful execution with failed status and ends deployment</td>
-    </tr>
-  </tbody>
-</table>
+What each one does depends on where the deploy is paused.
 
-Each phase can be configured independently to pause at any of the points described above, giving you precise control over your debugging workflow. The 60-minute timeout ensures deployments don't remain blocked indefinitely.
+**`zsc debug continue`** goes on with the deploy:
 
-## Usage Examples
+- **Before first command:** runs the commands of the phase until the next pause point.
+- **On command fail:** skips the failed command and continues the deploy.
+- **After last command:** moves to the next phase, from build to runtime prepare, or finishes the deploy.
 
-### Example 1: Debugging Build Failures
+**`zsc debug success`** ends the phase as successful:
 
-<table className="w-full my-1.5 whitespace-nowrap">
-  <tbody>
-    <tr>
-      <td className="w-fit"><b>Build phase</b></td>
-      <td className="w-fit">✖ <i>On Command Failure</i></td>
-    </tr>
-    <tr>
-      <td className="w-fit"><b>Prepare runtime phase</b></td>
-      <td className="w-fit">➠ <i>Disable</i></td>
-    </tr>
-  </tbody>
-</table>
+- **Before first command:** ends the phase without running any command.
+- **On command fail:** ignores the failure and ends the phase as successful.
+- **After last command:** ends the phase as successful.
 
-This configuration allows you to:
-1. Inspect the container state after a failure
-2. Make necessary adjustments
-3. Use `zsc debug continue` to resume or `zsc debug fail` to abort
+**`zsc debug fail`** ends with a failure:
 
-### Example 2: Validating Runtime Setup
+- **Before first command:** marks the phase as failed without running any command.
+- **On command fail:** ends the deploy with the original error.
+- **After last command:** replaces the success with a failure and ends the deploy.
 
-<table className="w-full my-1.5 whitespace-nowrap">
-  <tbody>
-    <tr>
-      <td className="w-fit"><b>Build phase</b></td>
-      <td className="w-fit">➠ <i>Disable</i></td>
-    </tr>
-    <tr>
-      <td className="w-fit"><b>Prepare runtime phase</b></td>
-      <td className="w-fit">✔ <i>After Last Command</i></td>
-    </tr>
-  </tbody>
-</table>
+`zsc debug success` needs valid `deployFiles`. Without them it fails.
 
-## Best Practices
+## 4. Turn it off
 
-#### Targeted Debugging
-- Enable debug mode only for the specific phase you need to investigate
-- This minimizes disruption to the deployment process
-- Helps maintain clear debugging sessions
+Set both phases back to **Disable** when you are done. Otherwise the next deploy pauses too.
 
-#### Clean Up
-- Always remember to disable debug mode after completing your debugging session
-- Set both phases to **Disable**
-- Prevents unexpected pauses in future deployments
+## Examples
 
-#### Production Consideration
-- Be cautious when using debug mode in production environments
-- Paused executions can block deployments
-- Consider using separate development services for extended debugging sessions
+### A build that fails
 
-#### Timeout Awareness
-- Be mindful of the 60-minute maximum debug pause time (plan debugging sessions accordingly)
+| Phase | Pause point |
+| --- | --- |
+| Build phase | **On command fail** |
+| Runtime prepare phase | **Disable** |
 
-## Technical Considerations
+When a build command fails, you can:
 
-- Debug mode settings persist until explicitly changed
-- Build phase and runtime prepare phase operate independently
-- Debug commands are only available when execution is paused
-- Success signals require valid `deployFiles` to proceed
+1. Look at the state of the container after the failure.
+2. Change what is needed.
+3. Run `zsc debug continue` to go on, or `zsc debug fail` to stop.
+
+### Check the runtime setup
+
+| Phase | Pause point |
+| --- | --- |
+| Build phase | **Disable** |
+| Runtime prepare phase | **After last command** |
+
+The deploy stops after the last prepare command, so you can check what the commands left behind.
+
+## On a production service
+
+A paused deploy blocks the deploys behind it. Be careful with debug mode on a production service, and use a separate development service when you need a long look.
+
+If the build still fails, see [troubleshooting](/help/troubleshooting).

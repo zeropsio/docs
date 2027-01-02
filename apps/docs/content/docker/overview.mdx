@@ -1,20 +1,27 @@
 ---
-title: Docker Service
+title: Docker
 description: Run pre-built Docker images and Docker Compose stacks on Zerops in a dedicated virtual machine.
 ---
 
 import UnorderedList from '@site/src/components/UnorderedList';
 import data from '@site/static/data.json';
 
-The Docker service runs Docker Engine in a dedicated virtual machine (VM). Use it for software that ships as a Docker image or a Docker Compose stack.
-A VM boots slower than a container and its resources don't scale automatically, so your own code is usually better served by a native runtime service.
-See [Containers vs VMs](/features/container-vs-vm) for the difference.
+The Docker service runs Docker Engine in a dedicated virtual machine (VM). Use it when you have software that ships as a Docker image or a Docker Compose stack and want to run it in Zerops.
+
+A VM boots slower than a container and its resources don't scale automatically, so your own code is usually better served by a native runtime service, which is a service of one of the [languages](/features/services).
+See [Containers, VMs and sandboxes](/features/container-vs-vm) for the difference.
 
 Docker Engine can't run inside the Alpine, Ubuntu or other runtime services.
 They run in unprivileged containers, so sandboxing tools such as bubblewrap may not work there either.
 To run Docker images, use the Docker service.
 
-## Docker Service or Native Runtime {#docker-service-or-native-runtime}
+## Versions {#supported-versions}
+
+Zerops runs:
+
+<UnorderedList data={data.docker.readable}/>
+
+## Docker service or native runtime {#docker-service-or-native-runtime}
 
 Native runtime services are faster than Docker services.
 A container shares the kernel of its server and has less virtualization than a VM, so it uses less RAM and CPU.
@@ -27,9 +34,9 @@ To move an application from a Docker service to a native runtime service, replac
 2. Move the build steps of the Dockerfile to `buildCommands`.
 3. Set `deployFiles` and the `start` command.
 
-Every project has an L7 balancer that terminates HTTPS and creates the certificates, so you don't need a reverse proxy such as Caddy in front of your application.
+Every project has an HTTP balancer that terminates SSL and creates the certificates, so you don't need a reverse proxy such as Caddy in front of your application.
 
-## Quick Start
+## Quick start {#quick-start}
 
 Create the service with a `zerops-import.yaml`:
 
@@ -64,38 +71,16 @@ zerops:
 
 The [Docker recipe repository](https://github.com/zeropsio/recipe-docker) has a complete example.
 
-## Resources and Scaling
+## Resources and scaling {#resources-and-scaling}
 
 A Docker service doesn't scale automatically, neither its resources nor its number of VMs.
 
-<table className="w-full my-1.5">
-  <thead>
-    <tr>
-      <th className="w-fit" style={{ minWidth: '120px' }}>Topic</th>
-      <th className="w-fit">Behavior</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td className="w-fit"><b>Resources</b></td>
-      <td className="w-fit">Fixed values for <code>cpu</code>, <code>ram</code> and <code>disk</code> in <code>verticalAutoscaling</code>, no min-max ranges. Without them a new service gets 1 vCPU, 1 GB RAM and 5 GB disk.</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><b>Changing resources</b></td>
-      <td className="w-fit">Every change restarts the VM.</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><b>Disk</b></td>
-      <td className="w-fit">Can be increased, never decreased.</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><b>Number of VMs</b></td>
-      <td className="w-fit">The service runs <code>minContainers</code> VMs. With one VM, the service is unavailable during <a href="/help/maintenance#who-is-affected">maintenance</a> of its server.</td>
-    </tr>
-  </tbody>
-</table>
+- **Resources**: fixed values for `cpu`, `ram` and `disk` in `verticalAutoscaling`, no min-max ranges. Without them a new service gets 1 vCPU, 1 GB RAM and 5 GB disk.
+- **Changing resources**: every change restarts the VM.
+- **Disk**: can be increased, never decreased.
+- **Number of VMs**: the service runs `minContainers` VMs. With one VM, the service is unavailable during [maintenance](/help/maintenance#who-is-affected) of its server.
 
-## Building and Preparing Images
+## Build and prepare images {#building-and-preparing-images}
 
 The build phase runs in a regular container without Docker, so images can't be built or pulled there.
 It can still prepare files for the VM, such as a `docker-compose.yaml`.
@@ -108,7 +93,7 @@ Always use specific version tags (like `1.0.0`) instead of `:latest`.
 Because of the cache, a new `:latest` image isn't pulled on later deploys.
 :::
 
-### Building from a Dockerfile
+### Build from a Dockerfile {#building-from-a-dockerfile}
 
 To build your own image without a registry, copy the Dockerfile and its build context to the prepare phase with `addToRunPrepare` and run `docker build` there:
 
@@ -130,7 +115,7 @@ zerops:
 
 A change to any file in `addToRunPrepare` invalidates the cache, so every deploy with new code builds the image again.
 
-### Private Registries
+### Private registries {#private-registries}
 
 Store the registry credentials as [secret variables](/features/env-variables#2-secret-variables) and log in before pulling:
 
@@ -143,15 +128,15 @@ run:
   start: docker run --rm --network=host ghcr.io/my-org/my-app:1.0.0
 ```
 
-## Running Containers
+## Run containers {#running-containers}
 
-### Network
+### Network {#network}
 
 Run containers with `--network=host` (`network_mode: host` in Docker Compose).
 The container then listens directly on the VM's ports, and you expose them with `ports` in `zerops.yaml`.
 Docker's own port publishing (`-p`) is not needed.
 
-### Container Lifecycle
+### Container lifecycle {#container-lifecycle}
 
 Zerops runs the `start` command in the foreground and restarts it whenever it exits.
 Its output goes to the [runtime log](/references/logging).
@@ -170,7 +155,7 @@ Don't use `--name` without `--rm`. The next restart fails because the name is al
 
 Don't add `--restart`, Docker rejects it together with `--rm`.
 
-### Environment Variables
+### Environment variables {#environment-variables}
 
 Variables from `run.envVariables` and the service's [environment variables](/features/env-variables) are set for the `start` command, not inside your containers.
 Pass each one with `-e` (or list them under `environment` in Docker Compose):
@@ -186,7 +171,7 @@ run:
   start: docker run --rm -e DB_HOST -e DB_PORT --network=host my-application:1.0.0
 ```
 
-## Docker Compose
+## Docker Compose {#docker-compose}
 
 Deploy the `docker-compose.yaml` and make it available to `prepareCommands` with `addToRunPrepare`:
 
@@ -226,7 +211,7 @@ Docker Compose keeps one container per service across `up` runs, so stopped cont
 `docker compose up` exits only when all its containers stop, so a single crashed service stays down.
 Set `restart: unless-stopped` on the services that Docker should restart.
 
-## Deploys and Data
+## Deploys and data {#deploys-and-data}
 
 A deploy creates new VMs, and the old ones keep serving traffic until the new ones are ready, see [Subsequent deploys](/features/pipeline#subsequent-deploys).
 Add a [readiness check](/zerops-yaml/specification#readinesscheck-) so that Zerops switches traffic only when your container accepts requests.
@@ -236,7 +221,7 @@ Data on the VM disk, including Docker volumes, is lost when a deploy replaces th
 Keep persistent data in a database or storage service.
 A Docker service can't mount a [Local Storage](/local-storage/overview) volume.
 
-## Debugging
+## Debugging {#debugging}
 
 Connect to a VM over [SSH](/references/networking/ssh) and inspect it with the Docker CLI:
 
@@ -247,7 +232,3 @@ docker images            # images pulled or built in prepareCommands
 ```
 
 The [runtime log](/references/logging) also keeps the output of containers that `--rm` already removed.
-
-## Supported Versions
-
-<UnorderedList data={data.docker.readable}/>

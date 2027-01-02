@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react';
 import React from 'react';
 import CodeBlock from '@theme/CodeBlock';
 import type { Props } from '@theme/MDXComponents/Code';
-import { InlineCode } from 'docs-ui';
+import InlineCode from '@site/src/components/InlineCode';
 
 export default function MDXCode(props: Omit<Props, 'key'>): JSX.Element {
   const shouldBeInline = React.Children.toArray(props.children).every(

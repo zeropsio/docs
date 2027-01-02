@@ -11,9 +11,9 @@ export default function DocRootLayout({ children }: Props): JSX.Element {
   const sidebar = useDocsSidebar();
   const sidebarContext = useSidebar();
   return (
-    <div className={clsx('flex flex-[1_0_auto]')}>
+    <div className={clsx('z-page', sidebar && !sidebarContext?.hiddenSidebarContainer && 'z-page--menu')}>
       <BackToTopButton />
-      <div className={clsx('flex w-full flex-[1_0]')}>
+      <>
         {sidebar && (
           <DocRootLayoutSidebar
             sidebar={sidebar.items}
@@ -28,7 +28,7 @@ export default function DocRootLayout({ children }: Props): JSX.Element {
         >
           {children}
         </DocRootLayoutMain>
-      </div>
+      </>
     </div>
   );
 }

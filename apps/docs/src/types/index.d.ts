@@ -31,7 +31,6 @@ declare module '@medusajs/docs' {
   import { IconProps } from '@medusajs/icons/dist/types';
   import { DocContextValue as DocusaurusDocContextValue } from '@docusaurus/theme-common/internal';
   import { ReactNode } from 'react';
-  import { NavbarLogo } from '@docusaurus/theme-common';
   import type { DocusaurusContext } from '@docusaurus/types';
 
   type ItemCustomProps = {
@@ -159,12 +158,10 @@ declare module '@medusajs/docs' {
       };
       roundCorners?: number;
     };
-    navbarActions: NavbarAction[];
     // resolve type errors
     prism: {
       magicComments: MagicCommentConfig[];
     };
-    mobileLogo: NavbarLogo;
     algoliaConfig?: {
       apiKey: string;
       indexNames: {

@@ -1,7 +1,6 @@
 import React from 'react';
 import { useNavbarMobileSidebar } from '@docusaurus/theme-common/internal';
 import { translate } from '@docusaurus/Translate';
-import { SidebarLeft, XMark } from '@medusajs/icons';
 
 export default function MobileSidebarToggle(): JSX.Element {
   const { toggle, shown } = useNavbarMobileSidebar();
@@ -15,11 +14,13 @@ export default function MobileSidebarToggle(): JSX.Element {
           'The ARIA label for hamburger menu button of mobile navigation',
       })}
       aria-expanded={shown}
-      className="navbar__toggle !block lg:!hidden clean-btn"
+      className="z-round z-menu"
       type="button"
     >
-      {!shown && <SidebarLeft className="text-medusa-fg-muted" />}
-      {shown && <XMark className="text-medusa-fg-muted" />}
+      <svg viewBox="0 0 20 20" aria-hidden="true">
+        <path d="M3 7.5h14" />
+        <path d="M3 12.5h14" />
+      </svg>
     </button>
   );
 }

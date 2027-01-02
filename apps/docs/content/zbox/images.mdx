@@ -3,7 +3,11 @@ title: "Images: bases and templates"
 description: Bases are the images sandboxes boot from, pulled from a registry or built from a Dockerfile on the workspace; templates add a size, a policy and optionally a warm memory snapshot.
 ---
 
-Every sandbox starts from a **base**: a container image turned into a read-only root disk for the sandbox's microVM. A **template** is a base plus a size and a policy, and a **warm template** also keeps a booted, warmed-up memory snapshot, so sandboxes made from it resume instead of booting. This page covers how to get your own images in, when to reach for a template, and the guest kernel every sandbox runs.
+Every sandbox starts from a **base**: a container image turned into a read-only root disk for the sandbox's microVM. A **template** is a base plus a size and a policy, and a **warm template** also keeps a booted, warmed-up memory snapshot, so sandboxes made from it resume instead of booting.
+
+You can skip your own bases and templates until the default image is not enough.
+
+A Box base is any `linux/amd64` image. It is not the `base` of a `zerops.yaml`, which names an operating system and a runtime.
 
 The same actions are on the **Images** page of the web console.
 
@@ -48,7 +52,7 @@ zbox base add ghcr.io/acme/agent@sha256:<digest> --name agent
 zbox base add https://example.com/images/agent.tar.gz --name agent
 ```
 
-The workspace downloads the `linux/amd64` image, applies its layers into one filesystem and stores it as a compressed read-only disk image. The pull runs as an [operation](/zbox/access#operations); the CLI waits for it unless you pass `--no-wait`. A pull may take up to 15 minutes.
+The workspace downloads the `linux/amd64` image, applies its layers into one filesystem and stores it as a compressed read-only disk image. The pull runs as an [operation](/zbox/api#operations); the CLI waits for it unless you pass `--no-wait`. A pull may take up to 15 minutes.
 
 **Private registries.** Put the registry login as `username:password` (or `username:access-token`) into an [environment variable of the workspace service](/zbox/workspace-service#environment-variables), then name the variable, not the value:
 
@@ -79,7 +83,7 @@ zbox base build ./image --dry-run
 
 The `Dockerfile` must be at the root of the context, or in its only top directory when an archive holds one whole folder. The CLI leaves out what `docker build` would: the patterns of a root `.dockerignore`, otherwise the `.gitignore` files, and `.git` always.
 
-- **Limits**: the context can be up to 512 MiB and a build up to 30 minutes. A workspace runs one build at a time, and a second build waits for the first. When the CLI talks to the workspace's public API URL directly with the workspace API key (instead of through your Zerops login or inside the project), uploads over 50 MiB are refused ([request limits](/zbox/access#request-limits)).
+- **Limits**: the context can be up to 512 MiB and a build up to 30 minutes. A workspace runs one build at a time, and a second build waits for the first. When the CLI talks to the workspace's public API URL directly with the workspace API key (instead of through your Zerops login or inside the project), uploads over 50 MiB are refused ([request limits](/zbox/api#request-limits)).
 - **Memory**: a build has at most 512 MiB of memory, BuildKit and all `RUN` steps together, and it reserves that much of the workspace's capacity while it runs ([what a sandbox reserves](/zbox/workspace-settings#what-a-sandbox-reserves)). A build that needs more fails with `the build ran out of memory, 512 MiB` and the end of the build output. Sandboxes keep running.
 - **Network**: `RUN` steps have internet access, so package installs and downloads work. They run on the workspace VM, not in a sandbox, so they also reach your project's private network ([base builds](/zbox/isolation#base-builds)).
 - **Failures**: a failed build creates no base, and the error shows the end of the build output.
@@ -178,7 +182,17 @@ Sandboxes created afterwards from the base, or from a template without `--warm`,
 
 Every sandbox runs the same Linux kernel, 6.18.53, which Zerops ships with the workspace software. You can't pick or replace it per base or sandbox. `uname -r` in a sandbox shows it.
 
-The kernel has everything built in and can't load kernel modules. It provides cgroup v2, namespaces including user namespaces, overlayfs, FUSE and TUN. It doesn't provide KVM, so you can't run virtual machines inside a sandbox, and there's no swap. For running Docker, see [Docker in sandboxes](/zbox/docker).
+The kernel has everything built in and can't load kernel modules. It provides cgroup v2, namespaces including user namespaces, overlayfs, FUSE and TUN. It doesn't provide KVM, so you can't run virtual machines inside a sandbox, and there's no swap. For running Docker, see [below](#docker).
+
+### Docker inside a sandbox {#docker}
+
+Docker doesn't run inside a sandbox yet. A sandbox is a full virtual machine with its own kernel, so it is a natural place to run the Docker engine and containers next to an agent.
+
+:::note Coming soon
+A fully working Docker integration in sandboxes: run the Docker engine and your containers inside a sandbox.
+:::
+
+Until then, if you need a container image as the environment of a sandbox, use it as a base: [pull it from a registry](#add-a-base-from-a-registry-or-a-url) or [build it from a Dockerfile](#build-a-base-from-a-dockerfile) on the workspace. If each task needs its own Docker engine today, a [Swarm pool of virtual machines](/swarm/overview#containers-or-virtual-machines) gives each one a Docker VM.
 
 ## Delete bases and templates
 

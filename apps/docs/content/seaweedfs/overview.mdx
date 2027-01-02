@@ -1,6 +1,6 @@
 ---
 title: SeaweedFS
-desc: Managed SeaweedFS distributed filesystem on Zerops. A filer endpoint you mount or call from your runtime services, with optional high availability and automated backups.
+description: A managed network filesystem for files shared between containers and services. How to mount it or call it over HTTP, what it holds, and what it is not suited for.
 ---
 
 import UnorderedList from '@site/src/components/UnorderedList';
@@ -8,17 +8,24 @@ import UnorderedCodeList from '@site/src/components/UnorderedCodeList';
 import ResourceTable from '/src/components/ResourceTable';
 import data from '@site/static/data.json';
 
-[SeaweedFS ↗](https://github.com/seaweedfs/seaweedfs) is a distributed filesystem built for high volumes of files. Zerops runs the SeaweedFS cluster for you - master, volume servers and filer, in a single container or in a replicated highly available pair, with monitoring, autoscaling and backups.
+SeaweedFS is a managed network filesystem that several containers and services can use at the same time.
 
-What Zerops does **not** do is decide how your application talks to it. The service exposes the SeaweedFS **filer** on the project network, and you pick the client: a FUSE mount started from your `zerops.yaml`, the filer HTTP API, or any other SeaweedFS client. This replaces the deprecated [Shared Storage](/shared-storage/overview), which mounted the same cluster into your containers with one fixed set of mount options. If you have a Shared Storage service, see the [migration guide](/seaweedfs/how-to/migrate-from-shared-storage).
+[SeaweedFS](https://github.com/seaweedfs/seaweedfs) is a distributed filesystem built for high volumes of files. Zerops runs the SeaweedFS cluster for you: master, volume servers and filer, in a single container or in a replicated highly available pair, with monitoring, autoscaling and backups. The **filer** is the part of SeaweedFS that every client talks to.
+
+What Zerops does **not** do is decide how your application talks to it. The service exposes the filer on the project network, and you pick the client: a FUSE mount started from your `zerops.yaml`, the filer HTTP API, or any other SeaweedFS client. A FUSE mount shows the storage as a directory in your container.
 
 :::tip Is SeaweedFS the right storage?
-SeaweedFS is a network filesystem: files are visible from every container that mounts it, but locks are enforced per mount and the store is append-only. That makes it a good fit for **files shared between containers and services** and a bad fit for databases. For a real POSIX filesystem with correct locking use [Local Storage](/local-storage/overview), for uploads, media and backups use [Object Storage](/object-storage/overview). See [Storage on Zerops](/storage/overview) for the comparison.
+SeaweedFS is a network filesystem: files are visible from every container that mounts it, but locks are enforced per mount and the store is append-only. That makes it a good fit for **files shared between containers and services** and a bad fit for databases, see [Storage engine behavior](#storage-engine-behavior). To compare it with Local Storage and Object storage, see [Choose a storage](/storage/overview).
 :::
 
-## Supported Versions
+A SeaweedFS service holds at most 60 GB of data, see [Capacity](#capacity). To create the service, see [Create a SeaweedFS service](#creating-the-service).
 
-Currently supported SeaweedFS versions:
+SeaweedFS replaces the deprecated Shared Storage. If you have a Shared Storage service, see [Migrate from Shared Storage](/shared-storage/overview).
+
+## Versions {#supported-versions}
+
+Zerops runs:
+
 <UnorderedList data={data.seaweedfs.readable}/>
 
 Import configuration version:
@@ -26,7 +33,7 @@ Import configuration version:
 
 The legacy `shared-storage:ha` and `shared-storage:single` type names are accepted as aliases and create a SeaweedFS service.
 
-## Service Configuration
+## Modes {#service-configuration}
 
 Zerops offers SeaweedFS in two deployment modes. The mode is part of the service type and is fixed for the life of the service.
 To move to HA mode later, create a new HA service and [move your data into it](/features/backup#move-data-to-a-new-service).
@@ -34,51 +41,33 @@ To move to HA mode later, create a new HA service and [move your data into it](/
 A restart, stop or start of the service keeps its containers and the data on their disks.
 Deleting the service removes the data.
 
-### Single Setup
+### Single {#single-setup}
 
 - One container running master, volume server and filer
 - No redundancy, all data is lost if the container fails
 - Unavailable during [maintenance](/help/maintenance#who-is-affected) of its server
 - Suitable for development or non-critical data
 
-### HA (High Availability) Setup
+### Highly available (HA) {#ha-high-availability-setup}
 
 - Two containers, each running its own volume server and filer, the master runs on the first one
 - File data and filer metadata are replicated 1:1 across both containers (SeaweedFS replication `001`)
 - When a container fails, a new one replaces it and the data is replicated onto it automatically. While the master container is being replaced, the cluster is unavailable for roughly 30 seconds until the new master starts
 - Recommended for production
 
-### Creating the service
-
-Add the service in the Zerops GUI (**Add new service** → **SeaweedFS**), or import it:
-
-```yaml title="zerops-import.yaml"
-services:
-  - hostname: storage
-    type: seaweedfs:ha@3.85
-```
-
-Use `seaweedfs:single@3.85` for the single container mode. Import the file with the [zCLI](/references/cli):
-
-```sh
-zcli project service-import zerops-import.yaml
-```
-
-## Connecting
+## Connect {#connecting}
 
 The service exposes only the filer, the component every client talks to. Master and volume servers are internal to the cluster and clients reach them through the filer on their own.
 
-| Endpoint | Address | Notes |
-|---|---|---|
-| Filer HTTP API | `http://<hostname>.zerops:8888` | File upload, download and listing over HTTP, and the Filer UI |
-| Filer gRPC | `<hostname>.zerops:18888` | Used by `weed mount` and other native SeaweedFS clients (always HTTP port + 10000) |
-| Filer of one container | `node-stable-<n>.db.<hostname>.zerops:8888` | Pin a client to a specific container, `n` is `1` or `2` |
+- **Filer HTTP API**, `http://<hostname>.zerops:8888`: file upload, download and listing over HTTP, and the Filer UI.
+- **Filer gRPC**, `<hostname>.zerops:18888`: used by `weed mount` and other native SeaweedFS clients (always HTTP port + 10000).
+- **Filer of one container**, `node-stable-<n>.db.<hostname>.zerops:8888`: pins a client to a specific container, `n` is `1` or `2`.
 
 The generated environment variables are `hostname` and `port` (`8888`). Reference them from another service in the same project as `${storage_hostname}` and `${storage_port}` for a service named `storage`.
 
 The filer is not authenticated. It is reachable only inside the project's private network and over the [Zerops VPN](/references/networking/vpn), and it cannot be exposed through public HTTP routing or subdomain access.
 
-### Mounting from a runtime service
+### Mount from a runtime service {#mounting-from-a-runtime-service}
 
 The SeaweedFS binary that ships in every Zerops runtime container (`/opt/zerops/bin/weed-3-85`) contains `weed mount`, a FUSE client that presents the filer as a directory. Run it as one of your [`startCommands`](/zerops-yaml/specification#startcommands-), next to your application:
 
@@ -101,14 +90,14 @@ zerops:
 - `-filer` points at the filer of one container. In HA mode both containers run a filer with the same metadata, so a second service can mount `node-stable-2` to spread the load.
 - The mount needs `sudo`, both Ubuntu and Alpine runtime images allow it without a password.
 - Every container of the service gets its own mount, and every mount sees the same files.
-- A bare `weed mount` favours throughput and caches reads locally, so the mount process can grow to hundreds of MB under load. Cap it with `-cacheCapacityMB`, `-concurrentWriters` and `-chunkSizeLimitMB` if RAM matters more, see the [`weed mount` options ↗](https://github.com/seaweedfs/seaweedfs/wiki/FUSE-Mount).
+- A bare `weed mount` favours throughput and caches reads locally, so the mount process can grow to hundreds of MB under load. Cap it with `-cacheCapacityMB`, `-concurrentWriters` and `-chunkSizeLimitMB` if RAM matters more, see the [`weed mount` options](https://github.com/seaweedfs/seaweedfs/wiki/FUSE-Mount).
 - The mount is only available while the container runs, not during the build or the [runtime prepare](/features/pipeline#runtime-prepare-phase-optional) phase.
 
 :::note Shortcut: `zsc shared-storage mount`
 `zsc shared-storage mount <hostname>` does the same thing with a RAM-lean tuning baked in: it creates `/mnt/<hostname>`, gives it to the `zerops` user and mounts the filer of the first container (`node-stable-1.db.<hostname>.zerops:8888`) there, passing `-volumeServerAccess=direct -cacheCapacityMB=0 -concurrentWriters=1 -chunkSizeLimitMB=1` so the mount process stays around 100-150 MB at the cost of throughput. It exists for backwards compatibility with the deprecated Shared Storage and stays available, see the [zsc reference](/references/zsc#shared-storage).
 :::
 
-### Mounting in init commands
+### Mount in init commands {#mounting-in-init-commands}
 
 A start command only runs after the [`initCommands`](/zerops-yaml/specification#initcommands-), so if an init command needs the storage (a certificate that lives there, a config it has to write, a migration over shared files), mount it there instead, in the background:
 
@@ -137,21 +126,19 @@ The raw equivalent, for a custom path or options, is `weed fuse`: it takes every
 A mount started from an init command is not restarted if its process dies, unlike a start command. Zerops replaces a container whose health check fails, but a lost mount alone does not fail the health check. If the storage is part of what your application serves, prefer the start command form, or add a [health check](/zerops-yaml/specification#healthcheck-) that touches a file on the mount.
 :::
 
-### Useful mount options
+### Useful mount options {#useful-mount-options}
 
 These apply to `weed mount` as flags (`-filer.path=/certs`) and to `weed fuse` as `-o` options (`filer.path=/certs`):
 
-| Option | What it does |
-|---|---|
-| `filer=<a>:8888,<b>:8888` | Comma-separated list of filers. In HA mode you can list both containers (`node-stable-1.db.<hostname>.zerops:8888,node-stable-2.db.<hostname>.zerops:8888`) instead of pinning the mount to one of them. |
-| `filer.path=/some/dir` | Mounts only that directory of the storage, so different services can get different subtrees of one storage. The directory is created if missing. |
-| `readOnly=true` | Read-only mount, writes fail with `Read-only file system`. |
-| `cacheCapacityMB`, `concurrentWriters`, `chunkSizeLimitMB` | Memory vs. throughput trade-offs. The `zsc` shortcut sets them to `0`, `1` and `1` to keep the mount process RAM-lean. |
-| `allowOthers=false` | Restricts the mount to the user that mounted it (root when started with `sudo`), the default `true` lets the `zerops` user in. |
+- `filer=<a>:8888,<b>:8888`: Comma-separated list of filers. In HA mode you can list both containers (`node-stable-1.db.<hostname>.zerops:8888,node-stable-2.db.<hostname>.zerops:8888`) instead of pinning the mount to one of them.
+- `filer.path=/some/dir`: Mounts only that directory of the storage, so different services can get different subtrees of one storage. The directory is created if missing.
+- `readOnly=true`: Read-only mount, writes fail with `Read-only file system`.
+- `cacheCapacityMB`, `concurrentWriters`, `chunkSizeLimitMB`: Memory vs. throughput trade-offs. The `zsc` shortcut sets them to `0`, `1` and `1` to keep the mount process RAM-lean.
+- `allowOthers=false`: Restricts the mount to the user that mounted it (root when started with `sudo`), the default `true` lets the `zerops` user in.
 
-See the [FUSE mount documentation ↗](https://github.com/seaweedfs/seaweedfs/wiki/FUSE-Mount) for the full list.
+See the [FUSE mount documentation](https://github.com/seaweedfs/seaweedfs/wiki/FUSE-Mount) for the full list.
 
-### Filer HTTP API
+### Filer HTTP API {#filer-http-api}
 
 Any HTTP client can read and write files without a mount, which suits build steps, one-off jobs and languages with an HTTP client but no FUSE:
 
@@ -169,17 +156,17 @@ curl -H "Accept: application/json" http://storage.zerops:8888/reports/2026/
 curl -X DELETE http://storage.zerops:8888/reports/2026/report.pdf
 ```
 
-Uploads through the HTTP API are limited to **64 MB per file**. Files written through a mount are chunked and have no such limit. See the [filer server API ↗](https://github.com/seaweedfs/seaweedfs/wiki/Filer-Server-API) for the full interface.
+Uploads through the HTTP API are limited to **64 MB per file**. Files written through a mount are chunked and have no such limit. See the [filer server API](https://github.com/seaweedfs/seaweedfs/wiki/Filer-Server-API) for the full interface.
 
-### Web interfaces
+### Web interfaces {#web-interfaces}
 
 Over the [Zerops VPN](/references/networking/vpn) you can open the SeaweedFS UIs in a browser:
 
-- **Filer UI** - `http://<hostname>.zerops:8888` - browse, upload and download files
-- **Master UI** - `http://node-stable-1.db.<hostname>.zerops:9333` - cluster topology, volume servers, health
-- **Volume UI** - `http://node-stable-<n>.db.<hostname>.zerops:8080/ui/index.html` - volume status and disk usage of one container
+- **Filer UI**, `http://<hostname>.zerops:8888`: browse, upload and download files
+- **Master UI**, `http://node-stable-1.db.<hostname>.zerops:9333`: cluster topology, volume servers, health
+- **Volume UI**, `http://node-stable-<n>.db.<hostname>.zerops:8080/ui/index.html`: volume status and disk usage of one container
 
-## Storage engine behavior
+## Storage engine behavior {#storage-engine-behavior}
 
 SeaweedFS stores file data in append-only volumes. Files are split into chunks, and when a file is modified new chunks are written while the old ones stay on disk until a vacuum reclaims them. Zerops triggers the automatic vacuum when deleted content exceeds 15% of a volume (the SeaweedFS default is 30%).
 
@@ -193,15 +180,15 @@ The consequences for your workload:
 Do not run SQLite, Prometheus TSDB or any other filesystem-based database on SeaweedFS. Per-mount locks lead to corruption as soon as two containers touch the database, and the append-only store amplifies every small write. Use a [managed database](/postgresql/overview), or [Local Storage](/local-storage/overview) for embedded databases.
 :::
 
-## Capacity
+## Capacity {#capacity}
 
 A SeaweedFS service holds at most **60 GB of data** regardless of the disk resource in autoscaling. The disk gives the storage engine working space for the vacuum process and metadata, raising it in autoscaling does not raise the data capacity. If you need more, contact support.
 
 - Maximum file size: no fixed limit through a mount, up to the available capacity
 - Maximum upload size through the filer HTTP API and UI: 64 MB per file
-- `df` inside a mount reports the filer's view and can be misleading, use the service detail page in the GUI for accurate usage
+- `df` inside a mount reports the filer's view and can be misleading, use the service detail page in the dashboard for accurate usage
 
-## Auto Scaling Configuration
+## Scaling {#auto-scaling-configuration}
 
 Zerops scales the containers vertically. The default configuration is:
 
@@ -216,20 +203,20 @@ Zerops scales the containers vertically. The default configuration is:
 
 The number of containers is fixed by the deployment mode. If you need to limit the cost of the service, lower the maximum resources, Zerops never scales above them. If the storage feels slow, raise the minimum resources, Zerops never scales below them. The parameters can be changed at any time.
 
-## Health Monitoring
+## Health monitoring {#health-monitoring}
 
-Zerops checks the volume server (`/status`) and the filer of every container, plus the master (`/cluster/healthz`) on the container that runs it, and shows the result on the service detail page. The SeaweedFS logs of every component are in the service's **Runtime Logs**, the logs of a mount process are in the runtime logs of the service that runs it, under the name of the start command.
+Zerops checks the volume server (`/status`) and the filer of every container, plus the master (`/cluster/healthz`) on the container that runs it, and shows the result on the service detail page. The SeaweedFS logs of every component are in the service's **Storage logs**, the logs of a mount process are in the runtime logs of the service that runs it, under the name of the start command.
 
-## Backup and Recovery
+## Backups {#backup-and-recovery}
 
 Zerops takes automated encrypted backups of the whole filesystem. For configuration, scheduling, retention, tagging, quotas and CLI tools see [Zerops Backups](/features/backup).
 
 - **Format**: `.tar.gz` archive of the filesystem contents
 - **Storage**: encrypted, in isolated object storage
 
-### Restoring backups
+### Restore a backup {#restoring-backups}
 
-1. Download the backup archive from the Zerops GUI.
+1. Download the backup archive: in the service detail, open **Backups List & Configuration**, click the three dots of the backup and choose **Download backup**.
 2. Transfer it into a runtime service that has the storage [mounted](#mounting-from-a-runtime-service), for example over the [Zerops VPN](/references/networking/vpn).
 3. Extract it into the mount directory:
 
@@ -239,7 +226,22 @@ tar -xzf backup.tar.gz -C /mnt/storage
 
 Extract through a mount rather than uploading through the Filer UI, whose 64 MB per-file limit would reject larger files.
 
-## Support
+The full list of client options and the filer API is in the SeaweedFS [wiki](https://github.com/seaweedfs/seaweedfs/wiki).
 
-- Ask in the Zerops [Discord](https://discord.gg/zeropsio)
-- SeaweedFS [wiki ↗](https://github.com/seaweedfs/seaweedfs/wiki) for client options and the filer API
+To stop, start or delete the service, see [Stop, start, restart and delete](/features/manage-service).
+
+## Create a SeaweedFS service {#creating-the-service}
+
+Add the service in the dashboard (**Add new service** → **SeaweedFS**), or import it. The steps are in [Create a managed service](/features/create-service#managed-service).
+
+```yaml title="zerops-import.yaml"
+services:
+  - hostname: storage
+    type: seaweedfs:ha@3.85
+```
+
+Use `seaweedfs:single@3.85` for the single container mode. Import the file with the [zCLI](/references/cli):
+
+```sh
+zcli project service-import zerops-import.yaml
+```

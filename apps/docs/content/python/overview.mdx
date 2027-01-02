@@ -1,32 +1,174 @@
 ---
-title: Python on Zerops
-description: Learn about working with Python with ease in Zerops.
+title: Python
+description: Run Python on Zerops. The supported versions, a complete zerops.yaml, the tools in the containers and what is special about Python.
 ---
 
-import DocCardList from '@theme/DocCardList';
-import Icons from '@theme/Icon';
-import CustomCard from '@site/src/components/CustomCard';
-import DeployButton from '@site/src/components/DeployButton';
 import data from '@site/static/data.json';
 import UnorderedList from '@site/src/components/UnorderedList';
+import UnorderedCodeList from '@site/src/components/UnorderedCodeList';
+import DeployButton from '@site/src/components/DeployButton';
 
-[Python ↗](https://www.python.org/) is a programming language that lets you work quickly and integrate systems more effectively..
+[Python](https://www.python.org/) is a programming language that lets you work quickly and integrate systems more effectively.
 
-## Quick start
+## Versions {#versions}
 
-There is no need for coding yet, we have created a [Github repository ↗](https://github.com/zeropsio/recipe-python-hello-world), a **_recipe_**, containing the most simple Python web application. The repo will be used as a source from which the app will be built.
+Zerops runs:
 
-<CustomCard title="Feel free to deploy the recipe yourself" emoji="🚀">
-  This is the most bare-bones example of Python running in Zerops — as few libraries as possible,
-  just a simple endpoint with connect, read and write to a Zerops PostgreSQL database.
+<UnorderedList data={data.python.readable} />
 
-  <DeployButton link="python" badgeWidth="200" />
-</CustomCard>
+You write the version with its operating system: as the `base` in `zerops.yaml`, and as the service `type` in an [import YAML](/references/import). Names on one line mean the same version:
 
-### Import it yourself
+<UnorderedCodeList data={data.python.base} />
 
-1. Log in/sign up to [Zerops GUI ↗](https://app.zerops.io)
-2. In the **Projects** box click on **Import a project** and paste in the following YAML config ([source ↗](https://github.com/zeropsio/recipe-python-hello-world/blob/main/import-project/description.yaml)):
+To run on Ubuntu instead of Alpine, start the base with `ubuntu/`. See [Choose a base](/agents/choose-runtime-base).
+
+To move a service to another version, see [Change the version of a runtime](/features/upgrade-runtime).
+
+## zerops.yaml {#zerops-yaml}
+
+`zerops.yaml` lies in the root of your repository and tells Zerops how to build and run your app. This is a complete example for Python:
+
+```yaml
+zerops:
+  # define hostname of your service
+  - setup: app
+    # ==== how to build your application ====
+    build:
+      # REQUIRED. Set the base technology for the build environment:
+      base: alpine/python@latest
+
+      # OPTIONAL. Customize the build environment by installing additional packages
+      # or tools to the base build environment.
+      # prepareCommands:
+      #   - sudo apk add something
+      #   - curl something else
+
+      # OPTIONAL. Build your application
+      buildCommands:
+        - python3 -m pip install -r requirements.txt
+        - python3 build.py
+
+      # REQUIRED. Select which files / folders to deploy after
+      # the build has successfully finished
+      deployFiles:
+        - app.py
+        - static
+
+      # OPTIONAL. Copy files from the build container to the runtime prepare container.
+      addToRunPrepare:
+        - requirements.txt
+
+      # OPTIONAL. Which files / folders you want to cache for the next build.
+      # Next builds will be faster when the cache is used.
+      # cache: file.txt
+
+    # ==== how to run your application ====
+    run:
+      # OPTIONAL. Sets the base technology for the runtime environment:
+      base: alpine/python@latest
+
+      # OPTIONAL. Sets the internal port(s) your app listens on:
+      ports:
+        # port number
+        - port: 8000
+          httpSupport: true
+
+      # OPTIONAL. Customize the runtime environment by installing additional
+      # dependencies to the base runtime environment.
+      prepareCommands:
+        - python3 -m pip install --ignore-installed -r requirements.txt
+
+      # OPTIONAL. Run one or more commands each time a new runtime container
+      # is started or restarted. These commands are triggered before
+      # your Python application is started.
+      # initCommands:
+      #  - rm -rf ./cache
+
+      # REQUIRED. Your Python application start command
+      start: python3 app.py
+```
+
+Every key is explained in the [zerops.yaml reference](/zerops-yaml/specification).
+
+### Build {#build}
+
+Many Python applications need no build commands. Use them when the application has something to generate before the deploy, such as static files. In the example, `build.py` creates the `static` folder.
+
+Packages that you install in the build container aren't available in the runtime. Install the packages that your application needs in [run.prepareCommands](/zerops-yaml/specification#preparecommands--1).
+
+### When a build fails without a clear message {#verbose}
+
+Run the build commands with more output, for example with the `--verbose` option, so that the [build log](/references/logging#build-logs) says more:
+
+```yaml
+buildCommands:
+  - pip install -r requirements.txt --verbose
+  - python setup.py build
+```
+
+### Port and start command {#start}
+
+The example app listens on port `8000`. Another service of the project reaches it at `app:8000`, see [Private network](/features/access#internal-access).
+
+`run.start` is required for Python. The example starts the app with `python3 app.py`.
+
+## What the containers hold {#containers}
+
+| Container | Contents |
+| --- | --- |
+| Build | Alpine Linux, or Ubuntu when the base starts with `ubuntu/`; the Python version of `build.base`; [zCLI](/references/cli), the Zerops command-line tool; pip and Git |
+| Runtime | Alpine Linux, or Ubuntu when the base starts with `ubuntu/`; the Python version of the service; zCLI; pip and Git |
+
+If your app needs more, [install it](#extra-packages).
+
+## Read an environment variable {#env-variables}
+
+Your app reads a variable of its own service like this:
+
+```python
+os.environ['YOUR_VARIABLE_KEY_HERE']
+```
+
+How to set variables and secrets, and how to read the variables of another service, is in [Environment variables](/features/env-variables).
+
+## Install extra packages {#extra-packages}
+
+You add something to the runtime container of a Python app when, for example:
+
+- Your app processes images, videos, or files and needs packages such as `imagemagick`.
+- You need setuptools, or other tools not included by default.
+- You need NumPy, SciPy, or other packages requiring system dependencies.
+
+Add the commands to `run.prepareCommands`. On a base that starts with `ubuntu/`:
+
+```yaml
+run:
+  prepareCommands:
+    - sudo apt-get update
+    - sudo apt-get install -y some-package
+```
+
+To use files of your repository in those commands, name them in `build.addToRunPrepare`. 
+
+```yaml
+build:
+  addToRunPrepare:
+    - requirements.txt
+    - pyproject.toml
+run:
+  prepareCommands:
+    - pip install -r requirements.txt
+```
+
+How this works, and what to keep in mind, is in [Customize the runtime and the web server](/features/customize-runtime).
+
+## Try it with a recipe {#recipe}
+
+A recipe is a ready-made project that you can import. The [Python recipe](https://github.com/zeropsio/recipe-python-hello-world) holds the most simple Python web application, with as few libraries as possible.
+
+<DeployButton link="python" />
+
+To import it by hand, paste this YAML into the dashboard. The steps are in [Import a project in the dashboard](/features/create-service#import).
 
 ```yaml
 project:
@@ -40,160 +182,20 @@ services:
     enableSubdomainAccess: true
 ```
 
-3. Click on **Import project** and wait until all pipelines have finished.
-
-### Check that it works
-
-**That's it, your application is now up and running! :star: Let's check it works:**
-
-1. A _subdomain_ should have been enabled and visible in the project's **IP addressed & Public Routing Overview** box. Its format should look similar to this `https://helloworld-24-8080.prg1.zerops.app`.
-2. Click or the `subdomain` URL to open it in a browser and you should see
+When all pipelines have finished, open the subdomain of the service. It looks like `https://helloworld-24-8080.prg1.zerops.app`. The app answers:
 
 ```
 Hello, World!
 ```
 
-## Use your own code
+## What works the same for every language {#everything-else}
 
-<DocCardList
-  colSize={4}
-  items={[
-    {
-      type: 'link',
-      href: '/python/how-to/create',
-      label: 'Create Python service',
-      customProps: {
-        icon: Icons['python'],
-        description: 'Start with creating a Python service using GUI or zCLI.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/python/how-to/build-pipeline#add-zeropsyaml-to-your-repository',
-      label: 'zerops.yaml',
-      customProps: {
-        icon: Icons['puzzle'],
-        description:
-          'See a full example of zerops.yaml file to create your own app.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/python/how-to/trigger-pipeline',
-      label: 'Trigger the pipeline',
-      customProps: {
-        icon: Icons['rocket-launch'],
-        description: 'Build and deploy your code from GitHub, GitLab or zCLI.',
-      },
-    },
-  ]}
-/>
-
-## Supported versions
-
-<UnorderedList data={data.python.readable} />
-
-## Next steps
-
-<DocCardList
-  colSize={6}
-  items={[
-    {
-      type: 'link',
-      href: '/python/how-to/create',
-      label: 'Care for details?',
-      customProps: {
-        icon: Icons['academic-cap-solid'],
-        description:
-          'Dive in all Zerops has to offer for your Python application.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/python/how-to/scaling',
-      label: 'Scaling configuration',
-      customProps: {
-        icon: Icons['adjustments'],
-        description:
-          'Set up scaling of your Python application so that it runs smoothly while using only necessary resources.',
-      },
-    },
-  ]}
-/>
-
-<DocCardList
-  colSize={6}
-  items={[
-    {
-      type: 'link',
-      href: '/python/how-to/build-process#customize-build-environment',
-      label: 'Customize build environment',
-      customProps: {
-        icon: Icons['sparkles'],
-      },
-    },
-    {
-      type: 'link',
-      href: '/python/how-to/customize-runtime',
-      label: 'Customize runtime environment',
-      customProps: {
-        icon: Icons['sparkles-solid'],
-      },
-    },
-  ]}
-/>
-
-### Popular guides
-
-<DocCardList
-  colSize={6}
-  items={[
-    {
-      type: 'link',
-      href: '/references/cli',
-      label: 'zCLI',
-      customProps: {
-        icon: Icons['command-line'],
-        description:
-          'Get even more out of Zerops with the zCLI command line tool.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/references/networking/vpn',
-      label: 'Zerops VPN',
-      customProps: {
-        icon: Icons['globe-europe'],
-        description: 'Connect to your services easily with Zerops VPN.',
-      },
-    },
-  ]}
-/>
-
-## When in doubt, reach out
-
-:::tip
-Do you have any questions? Check the step-by-step tutorial, browse the documentation and join our **[Discord](https://discord.gg/zeropsio)** community to get help from our team and other members.
-:::
-
-Don't know how to start or got stuck during the process? You might not be the first one, visit the FAQ section to find out.
-
-In case you haven't found an answer (and also if you have), we and our community are looking forward to hearing from you on Discord.
-
-Have you build something that others might find useful? Don't hesitate to share your knowledge!
-
-<DocCardList
-  colSize={6}
-  items={[
-    {
-      type: 'link',
-      href: 'https://discord.gg/zeropsio',
-      label: 'Discord',
-      customProps: {
-        icon: Icons['discord'],
-        description:
-          'Join our core team and Zerops community on Discord. Ask questions and share your tips with other members.',
-      },
-    },
-  ]}
-/>
+- [Create a service](/features/create-service): add the service in the dashboard or with zCLI.
+- [zerops.yaml](/zerops-yaml/specification): every key of the file.
+- [How a deploy works](/features/pipeline): deploy from GitHub, GitLab or zCLI, and what a build and a deploy do.
+- [Environment variables](/features/env-variables): set variables and secrets.
+- [Scaling and high availability](/features/scaling): set CPU, RAM, disk and the number of containers.
+- [Logs](/references/logging): read the build and runtime logs.
+- [Public access](/references/networking/public-access): open the app to the internet.
+- [Stop, start, restart and delete a service](/features/manage-service).
+- [Browse the files of a container](/features/file-browser).

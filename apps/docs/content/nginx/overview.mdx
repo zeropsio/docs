@@ -1,164 +1,212 @@
 ---
-title: Nginx Overview
-description: Learn about working with Nginx with ease in Zerops.
+title: Nginx
+description: Serve static content with Nginx on Zerops. The versions, a complete zerops.yaml, the default configuration and how to replace it with your own.
 ---
 
-import DocCardList from '@theme/DocCardList';
-import Icons from '@theme/Icon';
-import LargeCardList from '@site/src/components/LargeCardList';
-import LargeCard from '@site/src/components/LargeCard';
+import data from '@site/static/data.json';
+import UnorderedList from '@site/src/components/UnorderedList';
+import UnorderedCodeList from '@site/src/components/UnorderedCodeList';
 
-The Nginx static service contains the [Nginx ↗](https://nginx.org/) web server optimized for your static content. You get a plain Nginx with a sensible default configuration and full control over it through your own configuration file.
+The Nginx service runs the [Nginx](https://nginx.org/) web server with a sensible default configuration. Use it when you serve a website or a built frontend and want to write the Nginx configuration yourself, for example for `proxy_pass`, caching or extra ports.
 
-:::tip Static or Nginx?
-Zerops also offers the [Static service](/static/overview), which generates the Nginx configuration for you from a declarative `run.routing` section (redirects, headers, CORS) and has Prerender.io built in. Choose the Nginx service when you need to write Nginx configuration yourself, for example for `proxy_pass`, caching, or additional ports. The `run.routing` section is ignored by the Nginx service, and `run.documentRoot` is ignored by the Static service. See the [comparison](/static/overview#static-or-nginx-service).
-:::
+If redirects, headers and CORS are all you need on top of your files, use the [Static service](/static/overview) instead. It builds the Nginx configuration for you from a `run.routing` section and has Prerender.io built in. The two are compared in [Static or Nginx?](/static/overview#static-or-nginx-service).
 
-## How to start
+## Versions {#versions}
 
-<DocCardList
-  colSize={6}
-  items={[
-    {
-      type: 'link',
-      href: '/nginx/how-to/create',
-      label: 'Care for details?',
-      customProps: {
-        icon: Icons['academic-cap-solid'],
-        description:
-          'Dive in all Zerops has to offer for your Nginx application.',
-      },
-    },
-  ]}
-/>
+Zerops runs:
 
-## Feature Highlights
+<UnorderedList data={data.nginx.readable} />
 
-<DocCardList
-  colSize={4}
-  items={[
-    {
-      type: 'link',
-      href: '/nginx/how-to/create',
-      label: 'Create Nginx static service',
-      customProps: {
-        icon: Icons['php'],
-        description:
-          'Start with creating a Nginx static service using GUI or zCLI.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/nginx/how-to/build-pipeline#add-zeropsyaml-to-your-repository',
-      label: 'zerops.yaml',
-      customProps: {
-        icon: Icons['puzzle'],
-        description:
-          'See a full example of zerops.yaml file to create your own app.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/nginx/how-to/scaling',
-      label: 'Scaling configuration',
-      customProps: {
-        icon: Icons['adjustments'],
-        description:
-          'Set up scaling of your Nginx application so that it runs smoothly while using only necessary resources.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/nginx/how-to/customize-web-server',
-      label: 'Custom Nginx configuration',
-      customProps: {
-        icon: Icons['puzzle'],
-        description: 'Bring your own Nginx configuration with siteConfigPath.',
-      },
-    },
-  ]}
-/>
+You write the version with its operating system: as `run.base` in `zerops.yaml`, and as the service `type` in an [import YAML](/references/import). Names on one line mean the same version:
 
-{" "}
+<UnorderedCodeList data={data.nginx.base.runtime} />
 
-<DocCardList
-  colSize={6}
-  items={[
-    {
-      type: 'link',
-      href: '/nginx/how-to/create',
-      label: 'Customize build environment',
-      customProps: {
-        icon: Icons['sparkles'],
-      },
-    },
-    {
-      type: 'link',
-      href: '/nginx/how-to/customize-runtime',
-      label: 'Customize runtime environment',
-      customProps: {
-        icon: Icons['sparkles-solid'],
-      },
-    },
-  ]}
-/>
+## zerops.yaml {#zerops-yaml}
 
-## When in doubt, reach out
+`zerops.yaml` lies in the root of your repository and tells Zerops how to build and run your app. You can use the Nginx service in two ways:
 
-Don't know how to start or got stuck during the process? You might not be the first one, visit the FAQ section to find out.
+- **Runtime only**: you deploy files that are already built. Leave out the `build` section. To deploy them from your computer, use [`zcli service deploy`](/features/pipeline#manual-deploy-using-zerops-cli).
+- **Build and runtime**: Zerops builds your frontend with a language of your choice, such as Node.js, and Nginx serves the result.
 
-In case you haven't found an answer (and also if you have), we and our community are looking forward to hearing from you on Discord.
+This is a complete example with a build:
 
-Have you build something that others might find useful? Don't hesitate to share your knowledge!
+```yaml
+zerops:
+  # define hostname of your service
+  - setup: app
+    # ==== how to build your application ====
+    # OPTIONAL. If you need to build your static files using a framework,
+    # configure the build environment here. If you already have built files,
+    # you can skip this entire section and deploy directly to the runtime.
+    build:
+      # REQUIRED (if using build). Set the base technology for the build environment:
+      base: alpine/nodejs@latest
 
-<DocCardList
-  colSize={6}
-  items={[
-    /* {
-      type: 'link',
-      href: '/nginx/faq',
-      label: 'FAQ',
-      customProps: {
-        icon: Icons['chat-bubble-left-right'],
-        description: 'Most common questions in one place.',
-      },
-    }, */
-    {
-      type: 'link',
-      href: 'https://discord.gg/zeropsio',
-      label: 'Discord',
-      customProps: {
-        icon: Icons['discord'],
-        description:
-          'Join our core team and Zerops community on Discord. Ask questions and share your tips with other members.',
-      },
-    },
-  ]}
-/>
+      # OPTIONAL. Customize the build environment by installing additional packages
+      # or tools to the base build environment.
+      # prepareCommands:
+      #   - sudo apk add something
+      #   - curl something else
 
-## Popular Guides
+      # OPTIONAL. Build your application
+      buildCommands:
+        - npm i
+        - npm run build
 
-<DocCardList
-  colSize={6}
-  items={[
-    {
-      type: 'link',
-      href: '/references/cli',
-      label: 'zCLI',
-      customProps: {
-        icon: Icons['command-line'],
-        description:
-          'Get even more out of Zerops with the zCLI command line tool.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/references/networking/vpn',
-      label: 'Zerops VPN',
-      customProps: {
-        icon: Icons['globe-europe'],
-        description: 'Connect to your services easily with Zerops VPN.',
-      },
-    },
-  ]}
-/>
+      # REQUIRED (if using build). Select which files / folders to deploy after
+      # the build has successfully finished
+      deployFiles:
+        - dist
+        - site_config.tmpl
+
+      # OPTIONAL. Which files / folders you want to cache for the next build.
+      # Next builds will be faster when the cache is used.
+      cache: node_modules
+
+    # ==== how to run your application ====
+    run:
+      # OPTIONAL. Sets the base technology and OS for the runtime environment:
+      base: alpine/nginx@latest
+
+      # OPTIONAL. Customize the runtime Nginx environment by installing additional
+      # dependencies to the base Nginx runtime environment.
+      # prepareCommands:
+      #   - sudo apk add something
+      #   - curl something else
+
+      # OPTIONAL. Run one or more commands each time a new runtime container
+      # is started or restarted. These commands are triggered before
+      # your Nginx application is started.
+      # initCommands:
+      #  - rm -rf ./cache
+
+      # OPTIONAL. Customize the folder that will be used as the root of the publicly
+      # accessible web server content. Enter the path relative to the /var/www folder.
+      documentRoot: dist
+
+      # OPTIONAL. Sets the custom Nginx configuration. The file must be deployed in
+      # the runtime container. Enter the path to the file relative to the /var/www folder
+      siteConfigPath: site_config.tmpl
+```
+
+Every key is explained in the [zerops.yaml reference](/zerops-yaml/specification). Three things are special for Nginx:
+
+- **`documentRoot`** sets the folder that Nginx serves to the public. The path is relative to `/var/www`, so `documentRoot: dist` serves `/var/www/dist`. Without it, Nginx serves `/var/www`.
+- **`siteConfigPath`** replaces the [default configuration](#default-configuration) with your own file.
+- **`run.routing`** is ignored by the Nginx service, without an error. It belongs to the [Static service](/static/overview#routing--configuration). To use it, change `run.base` to `alpine/static`. To stay on Nginx, write the redirects and headers in your own configuration.
+
+Nginx listens on port `80`. If you set no `run.ports`, Zerops adds the TCP port 80 on its own. To make Nginx listen on another port, change its configuration as well.
+
+## What the container holds {#containers}
+
+The runtime container holds Alpine Linux with `alpine/nginx@latest`, or Ubuntu with `ubuntu/nginx@latest`; Nginx; [zCLI](/references/cli), the Zerops command-line tool; Git, wget and curl.
+
+To add more, put the commands into `run.prepareCommands`. Use `sudo apk add` on Alpine and `sudo apt-get install -y` on Ubuntu:
+
+```yaml
+run:
+  prepareCommands:
+    - sudo apk add some-package
+```
+
+How this works is in [Customize the runtime and the web server](/features/customize-runtime#packages).
+
+## Default configuration {#default-configuration}
+
+Without `siteConfigPath`, the Nginx service has this configuration:
+
+```
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+
+    server_name _;
+    root {{.DocumentRoot}};
+
+    location ^~ /.git {
+        deny all;
+        return 404;
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    access_log syslog:server=unix:/dev/log,facility=local1,tag=nginx,severity=info default_short;
+    error_log syslog:server=unix:/dev/log,facility=local1,tag=nginx,severity=error;
+}
+```
+
+`{{.DocumentRoot}}` is replaced by `run.documentRoot`, or by `/var/www` if you didn't set it.
+
+With this configuration:
+
+- A request is served from the exact path, then from `index.html` inside a folder. A request for `/docs` is redirected to `/docs/` first.
+- Everything else falls back to `/index.html`, which makes the client-side routing of single-page applications work.
+- So a request for a path that doesn't exist returns `/index.html` with the status 200, not 404.
+- Addresses without an extension, such as `/about` for `about.html`, are not resolved.
+- Anything under `/.git` returns 404.
+
+The surrounding `nginx.conf` turns on gzip for text-based content types, hides the Nginx version and allows request bodies of up to 10 GB.
+
+Redirects, custom headers and CORS have no setting of their own on the Nginx service. Write them in your own configuration.
+
+## Use your own configuration {#own-configuration}
+
+Put your configuration into a `.tmpl` file, deploy it and set its path as `run.siteConfigPath`. The steps, the template variables and the rules are the same as for PHP, and are in [Use your own web server configuration](/features/customize-runtime#web-server).
+
+Common changes to the default:
+
+Serve `.html` pages without the extension and keep the fallback for single-page applications:
+
+```
+location / {
+    try_files $uri $uri.html $uri/index.html /index.html =404;
+}
+```
+
+Redirect an old path for good:
+
+```
+location = /old-page {
+    return 301 /new-page;
+}
+```
+
+Add headers to every response:
+
+```
+add_header X-Frame-Options 'DENY' always;
+add_header X-Content-Type-Options 'nosniff' always;
+```
+
+Pass a path on to another service of the project. The hostname is the name of that service:
+
+```
+location /api/ {
+    proxy_pass http://api:3000/;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+}
+```
+
+## Prerender.io {#prerender}
+
+Prerender.io serves a ready-made HTML version of your pages to search engines. The Nginx service doesn't have it in its default configuration and doesn't act on the variables `PRERENDER_TOKEN` and `PRERENDER_HOST`. It is built into the [Static service](/static/overview#seo-with-prerender), which turns it on as soon as `PRERENDER_TOKEN` is set.
+
+To use it with a configuration of your own, do one of these:
+
+- Start from the configuration that a Static service generates. Open the Static service in the dashboard and choose **Need to switch to full Nginx service?**, or copy `/etc/nginx/sites-enabled/default.site` from one of its containers.
+- Add the [Prerender.io Nginx snippet](https://docs.prerender.io/docs/nginx-2) to your own template.
+
+## What works the same for every service {#everything-else}
+
+- [Create a service](/features/create-service): add the service in the dashboard or with zCLI.
+- [zerops.yaml](/zerops-yaml/specification): every key of the file.
+- [How a deploy works](/features/pipeline): deploy from GitHub, GitLab or zCLI, and what a build and a deploy do.
+- [Environment variables](/features/env-variables): set variables and secrets.
+- [Scaling and high availability](/features/scaling): set CPU, RAM, disk and the number of containers.
+- [Logs](/references/logging): read the build and runtime logs.
+- [Public access](/references/networking/public-access): open the site to the internet.
+- [Stop, start, restart and delete a service](/features/manage-service).
+- [Browse the files of a container](/features/file-browser).

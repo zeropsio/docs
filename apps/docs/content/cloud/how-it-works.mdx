@@ -1,0 +1,47 @@
+---
+title: How Zerops Cloud works
+description: What happens between your push and a running app on Zerops Cloud, and what Zerops sets up around your code in every project.
+---
+
+You describe the build and the start of your app in one file, [`zerops.yaml`](/zerops-yaml/specification). Zerops builds the code, runs it in full Linux containers next to managed databases on a private network, and scales it with the load. You pay for the hardware it uses.
+
+## From a push to a running app {#containers-and-pipeline}
+
+<Diagram name="deploy" />
+
+A deploy starts when you push to a connected [GitHub or GitLab repository](/references/github-integration), or when you or your CI run `zcli push`, the Zerops command line. [How a deploy works](/features/pipeline) explains every step.
+
+- **Your code runs in full Linux containers.** Each one is a whole Ubuntu or Alpine, not a single process as in a Docker container and not a full virtual machine, such as one made with Proxmox, a tool for running virtual machines. [Containers](/features/infrastructure#containers) says how Zerops creates them and keeps them apart.
+- **You don't need a Docker registry.** Zerops has build and runtime bases, ready-made images with a language installed, for the popular languages. The pipeline lets you change and cache both the build image and the runtime image.
+- **A deploy doesn't take the app down.** Zerops starts the new containers before it removes the old ones, unless you turn on [`temporaryShutdown`](/zerops-yaml/specification#temporaryshutdown-), which removes the old ones first to use fewer resources during the deploy.
+- **It fits into your CI/CD.** The pipeline works by itself, or as one step of a CI/CD process you already have.
+
+## What every project gets {#infrastructure}
+
+Zerops has three levels: a **project** holds **services**, and a service runs in one or more **containers**. See [projects, services and containers](/features/infrastructure).
+
+With every project, Zerops starts [a core of its own](/features/infrastructure#project-core-options): the balancers that let traffic in, a logger and statistics. Your services share [a private network](/features/infrastructure#key-project-features). A service reaches another by its hostname and port, and can read the other's environment variables by [referencing them](/features/env-variables#referencing-variables).
+
+For you this means a managed setup of networking, balancing and security, so that you can work on the app.
+
+## Scaling and high availability {#scaling}
+
+Zerops scales a runtime service by itself in two directions: more or less CPU, RAM and disk for each container, and more or fewer containers. Other service types differ: a database has a fixed number of containers, and a Docker service has fixed resources. See [scaling by service type](/features/scaling#at-a-glance-comparison). [How scaling works](/features/scaling#understanding-zerops-scaling-architecture) has the steps and the limits.
+
+Databases and storage come in setups that Zerops tunes as they scale. Where a service has a highly available mode, it runs in several containers with balancers and can repair itself. Otherwise it runs in a single container. [Deployment modes](/features/scaling#deployment-modes-databases-and-seaweedfs) says which services have which mode, and [high availability](/features/scaling#high-availability) says what a whole project needs.
+
+For you this means you don't size servers ahead of time: a service that scales automatically gets the resources it needs, [between the minimum and the maximum you set](/features/scaling#part-1-resource-management). There won't be any cutting corners like sharing too few CPU cores between too many services. See [scaling and high availability](/features/scaling).
+
+<Diagram name="scaling" />
+
+## Pricing {#pricing}
+
+You pay for hardware resources: CPU, RAM and disk. In Zerops, cost per hardware resource (CPU, RAM, Disk) is 3-5x cheaper than with popular alternatives. You choose no resource plan, and there are no feature tiers and no fees for seats. The one thing you choose is the [project core](/billing/pricing#project-core-plans), Lightweight or Serious. See [pricing](/billing/pricing). See [what the same app costs elsewhere](/cloud/comparison#price).
+
+For you this means a powerful managed platform with all the best features unlocked for a price that's nearly on par with VPS. You can create as many environments as you need, even one for each developer working on a project, all with the same infrastructure as production.
+
+## Where to go next
+
+- [Quickstart](/quickstart): deploy a live app in about 5 minutes.
+- [Take your app to production](/cloud/production): a production project of its own.
+- [Mate](/mate/overview): build the app with your coding agents, on the same building blocks.

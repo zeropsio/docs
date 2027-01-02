@@ -631,6 +631,24 @@ test('convertTabsToMarkdown: keeps every tab, whatever the quotes and the attrib
     assert.ok(out.includes('**Second:**\n\nSecond body'));
 });
 
+test('convertTabsToMarkdown: code in a tab inside a list keeps its indentation', () => {
+    const input = [
+        '   <Tabs>',
+        '   <TabItem value="branch" label="On a push">',
+        '',
+        '   ```yaml',
+        '   on:',
+        '     push:',
+        '       branches:',
+        '   ```',
+        '',
+        '   </TabItem>',
+        '   </Tabs>',
+    ].join('\n');
+    const out = C.convertTabsToMarkdown(input);
+    assert.ok(out.includes('```yaml\non:\n  push:\n    branches:\n```'));
+});
+
 test('convertUnorderedListToMarkdown: renders the data items, nested arrays as one item', () => {
     const getData = () => ({ java: { base: [['java@21', 'java@latest'], ['java@17']], readable: ['21', '17'] } });
     assert.equal(C.convertUnorderedListToMarkdown('<UnorderedList data={data.java.base} />', getData).trim(), '- java@21, java@latest\n- java@17');
@@ -667,13 +685,64 @@ test('Mate walkthrough links still reach their guide sections', () => {
     }
 });
 
+test('The row to Mate and Box becomes one line, pictures and marks leave no trace', () => {
+    const page = 'Intro.\n\n<div className="z-where">\n\nUsing Mate or Box?\n\n- [<Mark name="mate" size={18} /> Secrets](/mate/secrets)\n- [<Mark name="box" size={18} /> Proxy](/zbox/secrets)\n\n</div>\n\n<Shot name="vpn" alt="VPN" />\n\nNext.';
+    const out = C.convertWhereToMarkdown(page);
+    assert.match(out, /Using Mate or Box\? \[Secrets\]\(\/mate\/secrets\), \[Proxy\]\(\/zbox\/secrets\)/);
+    assert.doesNotMatch(out, /<|className/);
+    assert.match(out, /Next\.$/);
+});
+
+test('A tick and a cross of the text become their words', () => {
+    const page = "- <Yes /> The web terminal works.\n- <No /> Services can't SSH to each other.\n\n| `vpn` | <Yes /> | <No /> |\n| `project` | <No /> | <Yes /> All services |\n| `partner` | <Part /> | <Part /> With an add-on |";
+    assert.equal(
+        C.convertWhereToMarkdown(page),
+        "- Yes: The web terminal works.\n- No: Services can't SSH to each other.\n\n| `vpn` | Yes | No |\n| `project` | No | Yes: All services |\n| `partner` | Partly | Partly: With an add-on |",
+    );
+});
+
+test('A logo leaves no space at the start of a link, and a mark between two words leaves one', () => {
+    assert.equal(C.convertWhereToMarkdown('- [<Logo icon="nodejs" /> Node.js](/nodejs/overview)'), '- [Node.js](/nodejs/overview)');
+    assert.equal(C.convertWhereToMarkdown('Open <Mark name="mate" size={18} /> Mate.'), 'Open Mate.');
+});
+
+test('A list that the page keeps in code becomes a list of links', () => {
+    const page = 'export const languages = [\n    { name: "Node.js", link: "/nodejs/overview" },\n    { name: ".NET", link: "/dotnet/overview" }\n]\n\nFor other languages:\n\n<GroupCards heading="Your language" items={languages} />\n';
+    assert.equal(
+        C.convertExportedListsToMarkdown(page),
+        'For other languages:\n\n**Your language**\n\n- [Node.js](/nodejs/overview)\n- [.NET](/dotnet/overview)\n',
+    );
+});
+
+test('The table of resources keeps the values of the page and the defaults', () => {
+    const out = C.convertResourceTableToMarkdown('<ResourceTable resources={{\n  ram: {\n    min: \'0.25 GB\',\n  }\n}} />');
+    assert.match(out, /^\| Resource \| Minimum \| Maximum \|$/m);
+    assert.match(out, /^\| RAM \| 0\.25 GB \| 48 GB \|$/m);
+    assert.match(out, /^\| CPU cores \| 1 \| 8 \|$/m);
+});
+
+test('What only lays a page out leaves its content and no tags', () => {
+    const fold = 'Before.\n\n<Fold>\n\n#### Out of memory errors {#out-of-memory-errors}\n\nThe cause.\n\n</Fold>\n\nAfter.';
+    assert.equal(C.convertLayoutToMarkdown(fold), 'Before.\n\n\n#### Out of memory errors {#out-of-memory-errors}\n\nThe cause.\n\n\nAfter.');
+
+    const home = '<nav className="z-home__jump" aria-label="The four sections">\n  <a href="#mate"><b>Mate</b><span>Build an app</span></a>\n</nav>\n\n<Link className="z-home__head" to="/mate/overview">\n  <span className="z-home__name"><Mark name="mate" size={32} /> Zerops Mate</span>\n  <h2 id="say-what-you-want">Your coding agents, <br/><strong>with a whole cloud behind them.</strong></h2>\n</Link>\n\nFor anyone.';
+    assert.equal(C.convertLayoutToMarkdown(home), '**[Zerops Mate](/mate/overview)**\n\n## Your coding agents, **with a whole cloud behind them.**\n\nFor anyone.');
+
+    const split = '<div className="z-split">\n\n<div>\n\nIntro.\n\n</div>\n\n<div>\n\n## Start here\n\n</div>\n\n</div>\n';
+    assert.equal(C.convertLayoutToMarkdown(split), 'Intro.\n\n## Start here\n\n');
+
+    const blocks = '<h1><span>Build an app,</span> <span>or <b>run</b> one.</span></h1>\n\n<section id="mate">\n\n<div className="z-home__kind">Three products</div>\n\n<div>\n\nKept.\n\n</div>\n\n</section>\n';
+    assert.equal(C.convertLayoutToMarkdown(blocks), 'Build an app, or run one.\n\n**Three products**\n\nKept.\n\n');
+});
+
 test('Every Mate page has a text equivalent for each embedded component', () => {
     const folder = path.resolve(__dirname, '../../../../content/mate');
     const docs = fs.readdirSync(folder).filter((file) => file.endsWith('.mdx'));
     assert.ok(docs.includes('overview.mdx'));
     for (const file of docs) {
         const content = fs.readFileSync(path.join(folder, file), 'utf8');
-        const out = C.convertMateKitToMarkdown(C.convertAsciiGraphToMarkdown(content));
+        // A list of cards is a list of links in the text, as on every other page (the Mate overview has one)
+        const out = C.convertMateKitToMarkdown(C.convertDiagramToMarkdown(C.convertAsciiGraphToMarkdown(C.convertDocCardListToMarkdown(content))));
         assert.doesNotMatch(out, /<\/?[A-Z]\w*\b|className=\{styles\.|\bundefined\b|\[object Object\]/, file);
     }
 });

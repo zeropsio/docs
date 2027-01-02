@@ -1,29 +1,51 @@
 ---
-title: Local & Remote Development
-description: Three ways to develop on Zerops — local with VPN, Cloud IDE, or your native IDE over SSH. Same network, same managed services, same pipeline as production.
+title: Develop against your project
+description: Three ways to develop on Zerops Cloud. Your editor on your computer with the VPN, a workspace in the browser, or your editor over SSH. All three use the project's own network and services.
 ---
 
-import Icons from '@theme/Icon';
+There are three ways to develop on Zerops Cloud against a running project:
 
-Zerops development is network-first. Keep your editor on your laptop, work fully inside Zerops, or use a native editor over SSH — in each case you join the same project-private network with the same hostnames, credentials, managed services, and deploy pipeline that staging and production use. What changes between environments is policy: credentials, resources, access rules, data, and release authority — not the platform underneath.
+- **Your computer and the VPN.** Keep your editor and tools. Your computer joins the project's private network.
+- **A workspace in the browser.** A [hosted workspace](/zcp/setup/hosted-workspace), a Linux workspace inside the project, opened as VS Code in the browser. Nothing to install.
+- **Your editor over SSH.** Your own editor, with the code and the tools in a container of the project.
 
-## How development on Zerops works
+You can switch between them without changing the project. A teammate on the VPN and another in the browser workspace talk to the same `db:5432`.
 
-Every project ships with a private network. Services reach each other by hostname (`db:5432`, `api:3000`, `redis:6379`), with credentials injected as environment variables.
+## What all three share
 
-The development question is how you get onto that network. Three paths give you the same project-private reach, with different filesystem, tooling, and credential boundaries.
+Every project has a [private network](/features/access). Services reach each other by hostname and port, such as `db:5432`, `api:3000` or `redis:6379`. Hostnames such as `db`, `apidev` and `frontenddev` are examples. Use the hostnames of your own services.
 
-- **Local + VPN.** Your laptop joins the private network via WireGuard. Editor, toolchain, and processes stay where they are. A hosted workspace is not required.
-- **Cloud IDE.** A Linux workspace in the project, accessed through VS Code Server in the dashboard. Zero local setup.
-- **Native IDE over SSH.** SSH from your local VS Code, JetBrains Gateway, Cursor, or plain `ssh` into a workspace or directly into a runtime service container.
+The three ways differ only in how you get onto that network, and in where your files, tools and git credentials are. The services behind it are the same ones, of the same types, with the same `zerops.yaml`, that the app meets in stage and production. What differs between the environments is what you decide: credentials, resources, access rules, data and who may release.
 
-Switch paths without reprovisioning the project. A teammate on Local + VPN and another in the Cloud IDE are hitting the same `db:5432`.
+<Diagram name="ways" />
 
-<AsciiGraph ariaLabel="Three access paths converging on the project private network" name="accessPaths" />
+**Your computer and the VPN**
 
-## Local + VPN
+- The editor and the tools run on your computer.
+- You get in through the WireGuard VPN.
+- No hosted workspace needed.
+- Git signs in with your own credentials.
+- Best for keeping your setup.
 
-**Best for:** keeping your existing editor, dotfiles, and toolchain — and offloading just the dependencies that are painful to run locally.
+**A workspace in the browser**
+
+- The editor runs in the browser, the tools in the hosted workspace.
+- You get in through the browser, into the project.
+- Needs a hosted workspace.
+- Git signs in with `gh` or a token in a variable.
+- Best for environments you can throw away.
+
+**Your editor over SSH**
+
+- The editor runs on your computer, the tools in the hosted workspace or a service container.
+- You get in through the WireGuard VPN, then SSH.
+- A hosted workspace isn't needed, but it helps.
+- Git signs in with SSH agent forwarding.
+- Best for your own editor and a lighter computer.
+
+## Your computer and the VPN {#local-vpn}
+
+Choose this to keep your editor, your settings and your tools, and to stop running databases on your own computer.
 
 ```bash
 zcli vpn up <project-id>
@@ -33,94 +55,55 @@ redis-cli -h cache -p 6379
 ssh apidev
 ```
 
-Your laptop can reach project services by hostname: Postgres, Valkey, S3-compatible storage, runtime containers, and any other service in the project. You can keep your normal dev loop and point it at `db:5432` instead of a local mock or Docker Compose dependency.
+<Shot name="vpn" alt="The commands that connect your computer to the project" />
 
-You do not need a hosted workspace, `zcli push`, or a new editor for this path.
+The [VPN](/references/networking/vpn) is a WireGuard tunnel from your computer into the project. Your computer then reaches the project's services by hostname: PostgreSQL, Valkey, object storage, runtime containers and every other service. Keep your usual way of working and point it at `db:5432` in place of a local mock or Docker Compose.
 
-**Source control.** Use git on your laptop the way you always have. Commits, pushes, SSH agent against GitHub, your existing credentials — nothing about Zerops sits between you and the remote.
+The VPN brings the network, not the variables. Your local process doesn't get the project's environment variables. Read them with [`zcli project env`](/references/zcli/commands#project-env) and set them yourself.
 
-:::info Complete VPN setup
-See the [VPN reference guide](/references/networking/vpn).
-:::
+You don't need a hosted workspace, `zcli push` or a new editor for this.
 
-## Cloud IDE in Zerops
+**Git.** Use git on your computer as always: your commits, your pushes, your SSH agent and your credentials. Zerops isn't between you and the repository.
 
-**Best for:** zero local setup, working from a machine that isn't yours, or wanting a pristine environment that doesn't touch your laptop.
+## A workspace in the browser {#cloud-ide}
 
-A hosted workspace is a normal Zerops service in the project. It gives you a project-contained Linux environment with private-network access, optional Browser VS Code, `zcli`, git tooling, database CLIs, and shell utilities.
+Choose this when you want nothing to install, when you work on a computer that isn't yours, or when you want a clean environment that doesn't touch your computer.
 
-The workspace can also mount runtime service files, so you can inspect or edit code that runs in another container without moving it to your laptop:
+The [hosted workspace](/zcp/setup/hosted-workspace) is an ordinary Zerops service in the project: a Linux environment with access to the private network and, if you want it, VS Code in the browser. That page shows how to start one, [how it is reached](/zcp/setup/hosted-workspace#access), how it [mounts the files of runtime services](/zcp/setup/hosted-workspace#files) and how to [use git from it](/zcp/setup/hosted-workspace#git).
 
-```bash
-ls /var/www/apidev
-ls /var/www/frontenddev
-vim /var/www/apidev/src/server.ts
-```
+## Your editor over SSH {#native-ssh}
 
-The dev server in the runtime container hot-reloads, the database is the same `db:5432`, and staging deploys still go through the Zerops deploy pipeline.
+Choose this for your own editor without carrying the tools or the databases on your computer.
 
-The Cloud IDE itself is configurable. Two access methods:
-
-- **VPN Only.** The IDE is reachable through `zcli vpn up`, no public exposure. Most secure.
-- **Public Access.** The IDE is reachable on a `.zerops.app` subdomain, gated by an auto-generated password.
-
-**Source control.** The hosted workspace isn't on your laptop, so your local SSH keys don't follow it. Two patterns work:
-
-- **GitHub via `gh`.** The GitHub CLI is preinstalled. Run `gh auth login` once and `gh` handles HTTPS auth, PR creation, and review flows from the container.
-- **Token in env vars.** Save a fine-grained personal access token to the workspace service's secret environment variables; `git` reads it through a credential helper.
-
-Either pattern keeps your token in the workspace service, not in your project's source.
-
-## Native IDE over SSH
-
-**Best for:** native editor UX without carrying the toolchain or databases on your laptop.
-
-Once `zcli vpn up` is connected, every container on the project's private network is reachable from your laptop over SSH. Any editor that speaks Remote SSH can use it: VS Code Remote SSH, JetBrains Gateway, Cursor, Zed, or plain `vim`.
+Once `zcli vpn up` is connected, you can open an [SSH](/references/networking/ssh) session from your computer to runtime services and web servers. Databases, message brokers and object storage don't accept SSH. Any editor with a remote SSH mode works: VS Code Remote SSH, JetBrains Gateway, Cursor, Zed, or plain `vim`.
 
 ```bash
-ssh apidev               # any runtime service in the project
+ssh apidev               # a runtime service in the project
 ssh frontenddev
 ```
 
-In this path, a hosted workspace is convenient but not required. You can connect straight to `apidev`, edit the source there, and run the dev server in the same container. A hosted workspace is only a convenience layer when you want shared tools, runtime file mounts, or Cloud IDE.
+A hosted workspace isn't required here. You can connect straight to `apidev`, edit the code there and run the development server in the same container. The workspace only adds shared tools, mounted runtime files and VS Code in the browser.
 
-**Source control.** SSH agent forwarding works the same way it does to any other machine. Add your local SSH key to your agent (`ssh-add`), and `git push` from inside `apidev` or the workspace service uses your laptop's GitHub key over the forwarded agent socket — no token storage required.
+:::warning Push what you want to keep
+What you edit over SSH lives in that one container. The next deploy replaces the container with the deployed version, and so does a container that is replaced or added by scaling. Commit and push your changes before that. See [changes over SSH don't persist](/references/networking/ssh).
+:::
+
+**Git.** SSH agent forwarding works as it does to any other machine. Add your key to your local agent with `ssh-add`. A `git push` from inside `apidev` or the workspace then uses the key on your computer through the forwarded agent, and no token is stored.
 
 ```ssh-config
 # Local ~/.ssh/config
-Host apidev.zerops
-    HostName apidev
+Host apidev
     ForwardAgent yes
 ```
 
-:::info SSH access details
-See the [SSH reference guide](/references/networking/ssh).
-:::
+## How this differs from a cloud IDE {#not-a-cloud-ide}
 
-## Picking a path
+The browser workspace looks like GitHub Codespaces or Gitpod: a Linux container in the cloud that you open from a browser or your editor. Two things differ.
 
-|                       | Local + VPN        | Cloud IDE                  | Native IDE over SSH               |
-| --------------------- | ------------------ | -------------------------- | --------------------------------- |
-| Editor runs           | Local              | Browser                    | Local                             |
-| Toolchain             | Local              | Hosted workspace           | Hosted workspace or service container |
-| Network entry         | WireGuard VPN      | Browser into the project   | WireGuard VPN, then SSH           |
-| Hosted workspace required | No              | Yes                        | No (convenience)                  |
-| Git auth              | Local credentials  | `gh` or token in env       | SSH agent forwarding              |
-| Best for              | Keeping your setup | Disposable environments    | Native UX, lighter laptop         |
+**You don't have to be in that editor.** Codespaces and Gitpod start from the editor. Zerops starts from the network. The browser workspace is one way onto the project's private network. With `zcli vpn up` you skip it and use the project's managed services from the setup you already have. The workspace itself is one more Zerops service: open a shell, install packages, run processes and set it up the way you like.
 
-## Why this is not just a cloud IDE
+**Development runs on what production runs on.** With a cloud IDE, the development container is one system and the place you deploy to is another, which is where "works on my machine" comes from. On Zerops, the PostgreSQL, queue, cache or object storage of development is the same type of managed service the app meets in stage and production, on the same kind of private network, with the same `zerops.yaml`.
 
-If you've used GitHub Codespaces or Gitpod, Cloud IDE looks similar: a Linux container in the cloud, accessed from a browser or local IDE. Two structural differences matter.
+## Working with a coding agent
 
-**You don't have to be in the editor.** Codespaces and Gitpod are editor-first. Zerops is network-first. Cloud IDE is one way to reach the project's private network; `zcli vpn up` lets you skip the editor environment entirely and consume the project's managed services from your existing local setup. The hosted workspace itself is just another Zerops service — SSH in, install packages, run processes, configure it however you want.
-
-**Your dev environment runs the same platform as production.** On a CDE, your dev container is one platform and the deployment target is another — making "works on my machine" a fact of life. On Zerops, dev Postgres, queue, cache, or object storage is the same managed service type the app meets later in stage and prod, on the same private network, with the same `zerops.yaml`. Policy differs across environments; the platform underneath doesn't.
-
-## Where to start
-
-<DocCardList items={[
-  { type: 'link', href: '/references/networking/vpn', label: 'VPN reference', customProps: { icon: Icons['link'], description: 'Connect your laptop to a Zerops project-private network.' } },
-  { type: 'link', href: '/references/networking/ssh', label: 'SSH reference', customProps: { icon: Icons['command-line'], description: 'Use a native editor or shell over SSH.' } },
-  { type: 'link', href: '/features/pipeline', label: 'Build & deploy pipeline', customProps: { icon: Icons['circle-stack'], description: 'Build and deploy from the same project model.' } },
-  { type: 'link', href: '/features/coding-agents', label: 'Infrastructure for Coding Agents', customProps: { icon: Icons['sparkles'], description: 'The sibling feature: agents working on Zerops projects through the same access model.' } },
-]} />
+A coding agent reaches a project in the same ways. See [ZCP for the agent in your own editor or terminal](/zcp/overview), or [Mate](/mate/overview) to work with your agents in the browser.

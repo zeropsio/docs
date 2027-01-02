@@ -1,9 +1,11 @@
 ---
-title: Networking and access
+title: Ports, SSH and network
 description: Reach Zerops Box sandboxes over SSH and HTTP ports, control who may open a port, and limit what a sandbox can reach.
 ---
 
 You reach a sandbox in two ways: over SSH, which goes through the workspace API, and through HTTP ports, which the workspace serves on public URLs. In the other direction, the sandbox's network mode and egress rules decide what the sandbox itself can reach: the internet, your Zerops project, or nothing.
+
+<Diagram name="boxnet" />
 
 ## SSH
 
@@ -60,11 +62,74 @@ Raw TCP ports, and per-port ingress limits: maximum connections, held requests, 
 
 ### Port hostnames
 
-Each port gets one URL per workspace domain, built from the port number and the sandbox ID, for example `https://3000-l8mvceq5-zbox-6da-8081.prg1.zerops.app` on the Zerops subdomain or `https://3000-l8mvceq5.box.example.com` on your own domain. See [domains](/zbox/workspace-settings#domains) for the two forms and how to add a domain.
+Each port gets one URL per workspace domain, built from the port number and the sandbox ID, for example `https://3000-l8mvceq5-zbox-6da-8081.prg1.zerops.app` on the Zerops subdomain or `https://3000-l8mvceq5.box.example.com` on your own domain. See [domains](#domains) for the two forms and how to add a domain.
 
 The URLs are listed by `zbox port list` and in the sandbox's `hosts` in the API, in the order of the workspace domains. A workspace without a domain gives ports no public URL, but the project network still reaches them ([reach a sandbox from the project](#reach-a-sandbox-from-the-project)). All of them are served by the workspace's port 8081 ([subdomain access](/zbox/workspace-service#subdomain-access)). The same port also answers the bare host `3000-l8mvceq5`, with no domain, which only the project network can send.
 
-On the Zerops subdomain, requests to a port pass the Zerops edge and its [request limits](/zbox/access#request-limits), which delay server-sent events and long polls. Requests [from the project](#reach-a-sandbox-from-the-project) have none of these limits.
+On the Zerops subdomain, requests to a port pass the Zerops edge and its [request limits](/zbox/api#request-limits), which delay server-sent events and long polls. Requests [from the project](#reach-a-sandbox-from-the-project) have none of these limits.
+
+## Domains {#domains}
+
+Sandbox ports get their public URLs from the workspace's **domains**. Each HTTP port of a sandbox gets one URL per domain, in the order the domains are listed, so `hosts` of a sandbox lists every port once per domain. `zbox open` and the console open the URL on the first domain. With no domain, sandbox ports have no public URL. Who may open a URL is up to the port's [access mode](#access-modes).
+
+A domain has one of two forms:
+
+<table data-lead>
+  <thead>
+    <tr>
+      <th>Form</th>
+      <th>URL of port 3000 of sandbox `l8mvceq5`</th>
+      <th>Use for</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>dash</td>
+      <td>`https://3000-l8mvceq5-zbox-6da-8081.prg1.zerops.app/`</td>
+      <td>The Zerops subdomain of the workspace's port 8081</td>
+    </tr>
+    <tr>
+      <td>dot</td>
+      <td>`https://3000-l8mvceq5.box.example.com/`</td>
+      <td>Your own wildcard domain `*.box.example.com`</td>
+    </tr>
+  </tbody>
+</table>
+
+The domains are set only through the CLI, the console or the API (`PUT /api/rest/workspace/domains`). Zerops never adds one on its own.
+
+```bash
+# list the domains
+zbox workspace domain list
+# add your own wildcard domain (dot form is the default)
+zbox workspace domain add box.example.com
+# add the Zerops subdomain of port 8081
+zbox workspace domain add zbox-6da-8081.prg1.zerops.app --form dash
+# remove a domain
+zbox workspace domain remove box.example.com
+```
+
+A domain is a bare lowercase hostname, without `*.`, a scheme or a path. A new domain goes to the end of the list. Removing a domain takes effect at once: every URL on it stops working, including links you have already shared.
+
+### Zerops subdomain {#zerops-subdomain}
+
+A Zerops subdomain is meant [for development and testing](/references/networking/public-access#zerops-subdomain-access). For production traffic, use your own domain.
+
+`zbox setup` and the Zerops Box app's **New workspace** turn on [subdomain access](/zbox/workspace-service#subdomain-access) and add the subdomain of port 8081 as the first domain, in the dash form. A workspace [created in the Zerops dashboard or with import YAML](/zbox/workspace-service#create) starts without a domain. Turn on subdomain access for the service, then add the second URL Zerops shows for it (the one with `8081`) without `https://`, with the `--form dash` command [above](#domains).
+
+### Your own domain {#your-own-domain}
+
+To publish sandbox ports under your own domain, for example `box.example.com`:
+
+1. In the Zerops dashboard, add the domain access for the workspace service with the wildcard domain `*.box.example.com` and route it to port **8081** of the workspace ([public access through your domain](/references/networking/public-access#custom-domain-access)).
+2. Point `*.box.example.com` to the project's IP addresses and add the `_acme-challenge` CNAME record, so Zerops can issue the wildcard certificate ([wildcard domains](/references/networking/dns#wildcard-domain-configuration)).
+3. Add the domain to the workspace: `zbox workspace domain add box.example.com`.
+
+Each sandbox port is then reachable at `https://<port>-<sandbox-id>.box.example.com/`.
+
+:::caution
+Without a [dedicated IPv4 address](/references/networking/public-access#ipv4-configuration), the project's own domains go through the shared IPv4 and [its limits](/references/networking/public-access#ipv4-configuration): WebSockets and long downloads to sandbox ports break for IPv4 clients. Add a dedicated IPv4 to the project if you need them.
+:::
 
 ## Access modes
 
@@ -146,6 +211,8 @@ When the workspace can't pass a request on, it answers with a JSON body like the
 On the Zerops subdomain, 502 answers show the Zerops error page instead of the JSON body.
 
 ## Egress
+
+Egress here is what a sandbox may connect to. For the traffic you pay for, see [egress traffic](/billing/pricing#egress-traffic) in the pricing.
 
 What a sandbox can reach is set by its **network mode**, fixed when the sandbox is created:
 

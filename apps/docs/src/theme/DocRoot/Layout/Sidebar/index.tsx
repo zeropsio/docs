@@ -1,4 +1,4 @@
-import React, { type ReactNode, useRef } from 'react';
+import React, { type CSSProperties, useRef } from 'react';
 import clsx from 'clsx';
 import { ThemeClassNames } from '@docusaurus/theme-common';
 import { useDocsSidebar } from '@docusaurus/theme-common/internal';
@@ -6,18 +6,18 @@ import { useLocation } from '@docusaurus/router';
 import DocSidebar from '@theme/DocSidebar';
 import type { Props } from '@theme/DocRoot/Layout/Sidebar';
 import { useSidebar } from '../../../../providers/Sidebar';
-import { CSSTransition, SwitchTransition } from 'react-transition-group';
 
-// Reset sidebar state when sidebar changes
-// Use React key to unmount/remount the children
-// See https://github.com/facebook/docusaurus/issues/3414
-function ResetOnSidebarChange({ children }: { children: ReactNode }) {
-  const sidebar = useDocsSidebar();
-  return (
-    <React.Fragment key={sidebar?.name ?? 'noSidebar'}>
-      {children}
-    </React.Fragment>
-  );
+// The sections as they stand in the top bar. The menu of a single service lies one step deeper.
+const SECTIONS = ['mate', 'cloud', 'zbox', 'homepage'];
+const placeOf = (name: string) => (SECTIONS.includes(name) ? SECTIONS.indexOf(name) : SECTIONS.length);
+
+/** Where the new menu comes from: 1 is the right, -1 the left, 0 neither. Undefined for the first menu, which just stands there. */
+function useArrival(name: string): number | undefined {
+  const shown = useRef<{ name: string; from?: number }>({ name });
+  if (shown.current.name !== name) {
+    shown.current = { name, from: Math.sign(placeOf(name) - placeOf(shown.current.name)) };
+  }
+  return shown.current.from;
 }
 
 export default function DocRootLayoutSidebar({
@@ -27,19 +27,15 @@ export default function DocRootLayoutSidebar({
   const { pathname } = useLocation();
   const sidebarContext = useSidebar();
   const { name } = useDocsSidebar();
-  const sidebarRef = useRef(null);
+  const from = useArrival(name);
 
   return (
     <aside
       className={clsx(
         ThemeClassNames.docs.docSidebarContainer,
-        'min-[997px]:block min-[997px]:w-sidebar min-[997px]:transition-[left] min-[997px]:ease-ease min-[997px]:duration-200 min-[997px]:left-0 hidden',
-        !hiddenSidebarContainer && 'clip',
-        hiddenSidebarContainer &&
-          'min-[997px]:fixed min-[997px]:left-[-100%] min-[997px]:rounded min-[997px]:border-0 min-[997px]:border-medusa-border-strong',
-        hiddenSidebarContainer &&
-          sidebarContext?.floatingSidebar &&
-          'min-[997px]:!left-0.5 min-[997px]:top-[65px] min-[997px]:z-20 min-[997px]:bg-docs-bg min-[997px]:shadow-flyout min-[997px]:dark:shadow-flyout-dark'
+        'z-page__menu',
+        hiddenSidebarContainer && 'z-page__menu--hidden',
+        hiddenSidebarContainer && sidebarContext?.floatingSidebar && 'z-page__menu--floating'
       )}
       onTransitionEnd={(e) => {
         if (
@@ -71,35 +67,18 @@ export default function DocRootLayoutSidebar({
         }
       }}
     >
-      <SwitchTransition>
-        <CSSTransition
-          key={name}
-          nodeRef={sidebarRef}
-          classNames={{
-            enter: 'animate-fadeInLeft animate-fast',
-            exit: 'animate-fadeOutLeft animate-fast',
-          }}
-          timeout={200}
-        >
-          <div
-            className={clsx(
-              'min-[997px]:top-[57px] min-[997px]:sticky min-[997px]:max-h-[calc(100vh-57px)] min-[997px]:[&>div]:max-h-[calc(100vh-57px)]'
-            )}
-            ref={sidebarRef}
-          >
-            <ResetOnSidebarChange>
-              <div>
-                <DocSidebar
-                  sidebar={sidebar}
-                  path={pathname}
-                  onCollapse={sidebarContext?.onCollapse}
-                  isHidden={sidebarContext?.hiddenSidebar}
-                />
-              </div>
-            </ResetOnSidebarChange>
-          </div>
-        </CSSTransition>
-      </SwitchTransition>
+      <div
+        key={name}
+        className={clsx('z-side', from !== undefined && 'z-side--arrives')}
+        style={{ '--z-from': from ?? 0 } as CSSProperties}
+      >
+        <DocSidebar
+          sidebar={sidebar}
+          path={pathname}
+          onCollapse={sidebarContext?.onCollapse}
+          isHidden={sidebarContext?.hiddenSidebar}
+        />
+      </div>
     </aside>
   );
 }

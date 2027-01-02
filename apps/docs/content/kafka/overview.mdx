@@ -1,50 +1,37 @@
 ---
-title: Apache Kafka
-desc: Production-ready Apache Kafka in Zerops platform with automated scaling and enterprise reliability. Deploy, manage, and scale with zero infrastructure overhead.
+title: Kafka
+description: What is true only for Apache Kafka on Zerops, the event log that keeps every message, its version, modes, credentials, broker addresses and secret rotation.
 ---
 
 import UnorderedList from '@site/src/components/UnorderedList';
 import UnorderedCodeList from '@site/src/components/UnorderedCodeList';
 import data from '@site/static/data.json';
 
-Zerops provides a fully managed [Apache Kafka](https://kafka.apache.org/) messaging platform with automated scaling and zero infrastructure overhead, letting developers focus entirely on development.
+Zerops provides a fully managed [Apache Kafka](https://kafka.apache.org/) messaging platform. Not sure whether you need Kafka or NATS? See [Choose a message queue](/agents/choose-queue).
 
-## Supported Versions
+To add one to your project, see [Create a Kafka service](#create).
 
-Currently supported Kafka version:
+## Versions {#versions}
+
+Zerops runs:
+
 <UnorderedList data={data.kafka.readable}/>
 
-Import configuration version:
+In an import YAML, write the type as:
+
 <UnorderedCodeList data={data.kafka.import}/>
 
-## Service Configuration
+## Modes {#deployment-modes}
 
-Our Kafka implementation features optimized default settings designed for common use cases.
+<Diagram name="modes" />
 
-### Key Configuration
-
-* **Client Connections:** Data brokers available on port `9092`
-* **Authentication:** Secure SASL PLAIN with automatically generated credentials
-* **Data Persistence:** Topic data stored indefinitely (no time or size limit)
-* **Performance:** Optimized settings for reliability and throughput
-
-### Resource Allocation
-
-Zerops automatically allocates resources to your Kafka service based on demand:
-
-* **Memory:** Up to 40GB RAM for high-performance message processing
-* **Storage:** Up to 250GB for persistent storage of messages and logs
-* **Auto-scaling:** Resources scale up and down automatically based on workload
-
-## Deployment Modes
-
-:::important
+:::warning
 Deployment mode is selected during service creation and cannot be changed later.
 :::
 
-### High-Availability (HA) Setup
+### Highly available (HA) {#high-availability-ha-setup}
 
-The recommended solution for production workloads and mission-critical data:
+The type `kafka:ha@3.9`. Recommended for production and for data that must not be lost:
 
 * Creates a multi-node Kafka cluster with 3 broker nodes
 * Configures 6 partitions across the cluster
@@ -52,9 +39,9 @@ The recommended solution for production workloads and mission-critical data:
 * Default topic replication is also 3 (overridable by user application)
 * Zerops automatically attempts to repair the cluster and data replication in case of a node failure
 
-### Single Node Instance
+### Single node {#single-node-instance}
 
-Suitable for development and testing environments:
+The type `kafka:single@3.9`. Suitable for development and testing environments:
 
 * Consists of 1 broker node
 * Configures 3 partitions
@@ -63,41 +50,63 @@ Suitable for development and testing environments:
 * Unavailable during [maintenance](/help/maintenance#who-is-affected) of its server
 
 :::note
-Use for development or non-critical data only, as data loss may occur due to container volatility.
+Use for development or non-critical data only, as data may be lost, because it is kept in a single container.
 :::
 
-## Authentication Management
+## Connect {#client-access}
 
-Authentication credentials are automatically generated and managed by the platform using SASL PLAIN authentication.
+<a id="authentication-management"></a>
 
-**Access your credentials through:**
-* The service access details in the Zerops GUI
-* Environment variables in your service configuration:
+Zerops generates and manages the credentials. Clients authenticate with SASL PLAIN: connect with the security protocol `SASL_PLAINTEXT` and the mechanism `PLAIN`. You find the credentials in:
+* The service access details in the dashboard
+* The variables of the service:
   * `user` - Username for authentication
   * `password` - Generated secure password
   * `port` - Kafka port (value: `9092`)
 
-## Client Access
+In the `zerops.yaml` of a service that uses Kafka, here with the hostname `events`:
+
+```yaml title="zerops.yaml"
+run:
+  envVariables:
+    KAFKA_BROKERS: ${events_hostname}:${events_port}
+    KAFKA_USER: ${events_user}
+    KAFKA_PASSWORD: ${events_password}
+```
 
 Client implementations differ, please refer to your chosen client's configuration manual for specific details.
 
-### Access Methods
-
-#### Seed Broker Connection
+### Seed broker {#seed-broker-connection}
 Connect to the Kafka cluster using the "seed" (or "bootstrap") broker server:
 ```
 <hostname>:9092
 ```
 
-#### Specific Broker Access
+### Specific brokers {#specific-broker-access}
 To access a single specific broker or a list of all/some brokers:
 ```
 node-stable-1.db.<hostname>.zerops:9092,node-stable-2.db.<hostname>.zerops:9092,...
 ```
 
-## Rotating secrets
+## Default settings {#service-configuration}
 
-[Rotating secrets](/features/env-variables#rotating-secrets) describes when and how to rotate, and what to do when it goes wrong. This section covers what is specific to Kafka.
+Kafka on Zerops runs with default settings optimized for common use cases:
+
+* **Client connections:** Data brokers available on port `9092`
+* **Authentication:** Secure SASL PLAIN (a user name and a password) with automatically generated credentials
+* **Data persistence:** Topic data stored indefinitely (no time or size limit). Set a retention period on topics that don't need the whole history.
+
+### Resources {#resource-allocation}
+
+Zerops automatically allocates resources to your Kafka service based on demand:
+
+* **Memory:** Up to 40GB RAM for high-performance message processing
+* **Storage:** Up to 250GB for persistent storage of messages and logs
+* **Auto-scaling:** Resources scale up and down automatically based on workload
+
+## Rotating secrets {#rotating-secrets}
+
+[Rotating secrets](/features/env-variables#rotating-secrets) describes when and how to rotate, and what to do when it goes wrong.
 
 ### What is rotated
 
@@ -107,12 +116,19 @@ The `user`, `port` and other variables don't change.
 
 ### During the rotation
 
-| | Single-node | HA |
-|---|---|---|
-| Kafka | the broker restarts | all three brokers restart at the same time |
-| Service | is unavailable during the restart | the whole cluster is unavailable during the restart |
-| Open connections | are closed | are closed |
-| After the restart | only the new password is accepted | only the new password is accepted |
+**Single node**
+
+- Kafka: the broker restarts.
+- Service: is unavailable during the restart.
+- Open connections: are closed.
+- After the restart: only the new password is accepted.
+
+**HA**
+
+- Kafka: all three brokers restart at the same time.
+- Service: the whole cluster is unavailable during the restart.
+- Open connections: are closed.
+- After the restart: only the new password is accepted.
 
 ### Good to know
 
@@ -122,21 +138,29 @@ The `user`, `port` and other variables don't change.
 - **Messages produced during the restart fail.** The client has to send them again.
 - **A broker that doesn't stop in time is stopped by force.** It recovers its logs when it starts.
 
-## Best Practices
+## Good practice {#best-practices}
 
-### Production Workloads
-* Use HA mode for all production deployments
-* Configure proper retention policies for your topics based on your data requirements
-* Monitor consumer lag to ensure messages are being processed efficiently
-* Use consumer groups to distribute processing load
+**In production**
 
-### Development Environments
-* Single node instances are suitable for development and testing
-* Be aware of potential data loss in non-HA deployments
-* Consider using smaller message sizes during development to reduce resource usage
+* Use HA mode.
+* Set retention policies on your topics that fit your data.
+* Monitor consumer lag, to see that messages are processed in time.
+* Use consumer groups to spread the processing load.
 
-## Support
+**In development**
 
-For advanced configurations or custom requirements:
-* Join our [Discord community](https://discord.gg/zeropsio)
-* Contact support via [email](mailto:support@zerops.io)
+* A single node is enough.
+* Expect that data can be lost without HA.
+* Consider smaller messages, to use fewer resources.
+
+## Create a Kafka service {#create}
+
+Create it [in the dashboard](/features/create-service#managed-service) or [with zCLI](/features/create-service#zcli), as any other managed service. In an import YAML it looks like this:
+
+```yaml
+services:
+  - hostname: events
+    type: kafka:ha@3.9
+```
+
+To stop, start or delete the service, see [Stop, start, restart and delete a service](/features/manage-service).

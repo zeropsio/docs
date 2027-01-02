@@ -4,7 +4,6 @@ import {
   NotificationProvider,
 } from 'docs-ui';
 import React from 'react';
-import SkipToContent from '@theme/SkipToContent';
 
 type DocsProvidersProps = {
   children?: React.ReactNode;
@@ -15,7 +14,6 @@ const DocsProviders = ({ children }: DocsProvidersProps) => {
     <ColorModeProvider>
       <ModalProvider>
         <NotificationProvider>
-          <SkipToContent />
           {children}
         </NotificationProvider>
       </ModalProvider>

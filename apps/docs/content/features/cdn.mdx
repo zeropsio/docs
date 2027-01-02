@@ -1,329 +1,225 @@
 ---
-title: Content Delivery Network (CDN)
-description: A comprehensive guide to using Zerops CDN to deliver your content globally with minimal latency.
+title: CDN
+description: Serve files from object storage or the static files of your domain through the Zerops CDN, and purge what it has cached.
 ---
 
-import Image from '/src/components/Image';
+The Zerops CDN (content delivery network) keeps copies of your static files on servers around the world and serves each visitor from the one nearest to them, so pages load faster.
+Use it when you serve images, downloads or the static files of a website to visitors far from the region of your project. You turn it on for an object storage or for a domain, and nothing else needs to be configured.
 
-Zerops CDN is a global content delivery network that brings your static content closer to your users, resulting in faster load times and improved user experience. Built on Nginx and Cloudflare geo-steering technology, our CDN automatically routes users to the nearest server location based on their DNS request.
+## Turn it on
 
-## Key Benefits
+The CDN has two modes: one for object storage and one for the static files of a domain.
 
-- **Global Reach**: Serve content from strategic locations across the world
-- **Reduced Latency**: Content is delivered from the server closest to your users
-- **Simple Integration**: No complex configuration required
+### For object storage {#object-storage-mode}
 
-## Global CDN Infrastructure
+This mode delivers media files, documents and other static files that you keep in [object storage](/object-storage/overview).
 
-Zerops CDN operates across **6 strategic regions** to ensure your content is always delivered from a location close to your users:
+1. Create an object storage service, or pick an existing one.
+2. Enable the CDN option for the service. On the object storage service, click **Configure bucket quota size, access policy and CDN**, turn on **Enable CDN for the bucket?** and click **Update bucket settings**.
+3. Set a public read [access policy](/object-storage/overview#access-policy) on the bucket. Keep private files in a separate object storage service.
 
-<table className="w-full my-1.5 whitespace-nowrap">
-  <thead>
-    <tr>
-      <th className="w-fit" colspan="2">Region</th>
-      <th className="w-fit">Location</th>
-      <th className="w-fit">Coverage Area</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td className="w-fit font-semibold" rowspan="2">EU</td>
-      <td className="w-fit font-semibold">CZ</td>
-      <td className="w-fit">Prague, Czech Republic</td>
-      <td className="w-full" rowspan="2">Primary European coverage + failover for all regions</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">DE</td>
-      <td className="w-fit">Falkenstein, Germany</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold" colspan="2">UK</td>
-      <td className="w-fit">London, United Kingdom</td>
-      <td className="w-full">UK and surrounding areas</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold" colspan="2">AU</td>
-      <td className="w-fit">Sydney, Australia</td>
-      <td className="w-full">Australia and Oceania</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold" colspan="2">SG</td>
-      <td className="w-fit">Singapore, Singapore</td>
-      <td className="w-full">Southeast Asia</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold" colspan="2">CA</td>
-      <td className="w-fit">Beauharnois, Canada</td>
-      <td className="w-full">North America</td>
-    </tr>
-   </tbody>
-</table>
+<Shot name="storage-quota" alt="The bucket settings with the switch Enable CDN for the bucket" />
 
-### Geo-Steering Technology
-Zerops CDN's geo-steering technology automatically routes users to the server location closest to them. Here's how it works:
+Your files are then at:
 
-* **Automatic routing**: Users are directed to the optimal CDN node based on their geographic location
-* **Quick failover**: The DNS TTL is set to just 30 seconds, allowing fast recovery if a node fails
-* **Redundancy**: If any node becomes unavailable, Cloudflare automatically redirects traffic to the next closest node
-* **Reliable backup**: The EU region serves as the ultimate fallback - if all other nodes go down, EU will always be served in DNS
-
-## CDN Modes and Implementation
-
-Zerops CDN currently supports two distinct usage modes (with a third mode coming soon), each designed for specific content delivery needs.
-
-### Object Storage Mode
-
-Perfect for efficiently delivering media files, documents, and other static assets stored in Zerops [Object Storage](/object-storage/overview) to users across different geographical regions.
-
-**Setup process:**
-1. Create an Object Storage service or select an existing one
-2. Enable the CDN option for this service
-3. Set a public read [access policy](/object-storage/how-to/create#access-policy) on the bucket. Keep private files in a separate Object Storage service.
-
-**Accessing content:**
 ```txt
 https://storage.cdn.zerops.app/prg1/your-bucket/path/to/file
 ```
 
-The path starts with the Zerops region of the Object Storage service, such as `prg1`. The `location` variable of the service holds it.
+The path starts with the Zerops region of the object storage service, such as `prg1`. The `location` variable of the service holds it.
 Buckets in `prg1` also work without the region, but that form is kept only for older links. Always include the region in new URLs.
 
-:::tip
-Build the URL from the `storageCdnUrl` **project** environment variable and the `location` and `bucketName` variables of the Object Storage service.
+:::tip Build the URL from variables
+Use the `storageCdnUrl` **project** environment variable and the `location` and `bucketName` variables of the object storage service.
 For a service with the hostname `storage`, add a variable to `run.envVariables` of your `zerops.yaml`, such as `STORAGE_CDN: ${storageCdnUrl}/${storage_location}/${storage_bucketName}`, and append the path of the file to it.
-The region of the Object Storage service can differ from the region of the project, so don't use `zeropsLocation` here.
+The region of the object storage service can differ from the region of the project, so don't use `zeropsLocation` here.
 :::
 
-### Static Mode
+### For the static files of a domain {#static-mode}
 
-Ideal for caching and delivering static website assets like HTML, CSS, JavaScript, and images served from your custom domains.
+This mode caches and delivers the static files of a website, such as HTML, CSS, JavaScript and images, that a service serves on [your own domain](/references/networking/public-access#custom-domain-access).
 
-**Setup process:**
-1. Configure domain access for your service through the L7 HTTP Balancer section
-2. Access domain settings via the **three dots menu** or **gear icon** next to your domain entry
-3. In the "Project Domain Access Modification" dialog, enable the **"Enable CDN for static files"** toggle
-4. Optionally enable "Automatically install SSL Certificates" if not already configured
+1. [Add the domain](/references/networking/public-access#http-routing-setup) to your service, if you haven't yet.
+2. Open the settings of the domain access with the **three dots menu** or the **gear icon** next to it.
+3. In the **Project Domain Access Modification** dialog, turn on **Enable CDN for static files**.
+4. If it isn't on yet, you can also turn on **Automatically install SSL Certificates**.
 
-**Accessing content:**
+<Shot name="domain-add" alt="The domain access dialog with the switch Enable CDN for static files" />
+
+Your files are then at:
+
 ```txt
 https://static.cdn.zerops.app/your-domain.com/path/to/file
 ```
 
-:::tip
-Access the static CDN URL via the `staticCdnUrl` **project** environment variable `${staticCdnUrl}/your-domain.com/path/to/file`.
+The `staticCdnUrl` **project** environment variable holds the first part: `${staticCdnUrl}/your-domain.com/path/to/file`.
+
+:::warning No wildcard domains
+The static CDN can't be turned on for a wildcard domain such as `*.example.com`. Use specific domain names.
 :::
 
-:::warning Wildcard Domains Not Supported
-Static CDN cannot be activated for wildcard domains (e.g., *.example.com). You must use specific domain names.
+:::note API mode isn't available yet
+A third mode, for caching API responses, is under development. Once it's available, its URL will be in the `apiCdnUrl` project environment variable.
 :::
 
-### API Mode *(Coming Soon)*
-
-Designed for caching API responses to reduce load on your backend services and deliver faster responses to clients.
-
-**Environment variable:** Once available, you'll be able to access the API CDN URL via the `apiCdnUrl` **project** environment variable.
-
-:::warning
-API Mode is currently under development and will be available in a future release.
-:::
-
-### HTML Implementation Examples
-
-Here's how to integrate CDN URLs in your HTML code:
+### Use the CDN addresses in your pages {#html-implementation-examples}
 
 ```html
-<!-- Compare: Direct Object Storage vs. CDN-accelerated Storage -->
-<!-- Direct from Object Storage -->
+<!-- Object storage: directly, and through the CDN -->
 <img src="https://storage-prg1.zerops.io/my-bucket/logo.png"/>
-
-<!-- Via CDN for faster global delivery -->
 <img src="https://storage.cdn.zerops.app/prg1/my-bucket/logo.png"/>
 
-<!-- Using environment variables in templates -->
+<!-- With the STORAGE_CDN environment variable. How you read it depends on your template language. -->
 <img src="{{ osGetEnv "STORAGE_CDN" }}/hero-image.jpg"/>
 
-<!-- Compare: Direct Domain vs. CDN-accelerated Domain -->
-<!-- Direct from your domain -->
+<!-- A file of your domain: directly, and through the CDN -->
 <script src="/static/js/main.js"></script>
-
-<!-- Via CDN for faster global delivery -->
 <script src="https://static.cdn.zerops.app/your-domain.com/static/js/main.js"></script>
 ```
 
-### Testing Specific CDN Nodes
+## How long files stay cached {#cache-lifecycle}
 
-For testing or debugging purposes, you can bypass the automatic geo-steering and access a specific CDN node directly:
+<Diagram name="cdn" />
+
+1. **First request.** When a visitor asks for a file that the CDN node doesn't have yet, the node fetches it from the origin, which is your Zerops service, and keeps a copy.
+2. **Later requests.** The node answers from its copy. The origin isn't asked, which lowers the latency and the load on your service.
+3. **Expiration.** A copy is kept for 30 days, unless you purge it.
+4. **Full storage.** When a node runs out of space, it removes the files that weren't used for the longest time.
+
+:::note The 30 days are fixed
+HTTP caching headers such as `Cache-Control`, `Expires` and `Pragma` currently don't change how long the CDN keeps a file. To refresh a file sooner, [purge it](#purging-cached-content).
+Your `Cache-Control` headers still control caching in the browser.
+:::
+
+Only publicly accessible files are cached. Private objects are always fetched from the origin.
+
+## Purge cached files {#purging-cached-content}
+
+Purging removes files from the CDN before the 30 days are over. Purge when:
+
+- You changed a file but kept its URL, for example an image or a CSS file.
+- You deployed a new version of your application.
+- You need to remove something at once that was made public by mistake.
+- You test changes and want visitors to see the latest version.
+
+### With `zsc` {#managing-cdn-content}
+
+The [`zsc cdn purge`](/references/zsc#cdn) command is available in all Zerops containers:
+
+```sh
+# Purge all content for a domain
+zsc cdn purge example.com
+# Purge all content (wildcard)
+zsc cdn purge example.com "/*"
+# Purge specific file
+zsc cdn purge example.com "/path/to/my-file$"
+```
+
+Run it in any container of the project that has the domain with the CDN turned on. The command currently works only for the [static files of a domain](#static-mode).
+
+### With the API
+
+```sh
+# Static files of a domain: purge everything
+curl --location --request PUT "https://api.app-prg1.zerops.io/api/rest/public/project/$PROJECT_ID/purge-cdn/static/$DOMAIN/*" \
+--header "Authorization: Bearer $USER_OR_ACCESS_TOKEN"
+```
+
+```sh
+# Object storage: purge everything
+curl --location --request PUT "https://api.app-prg1.zerops.io/api/rest/public/service-stack/$OBJECT_STORAGE_SERVICE_ID/purge-cdn/*" \
+--header "Authorization: Bearer $USER_OR_ACCESS_TOKEN"
+```
+
+### Purge patterns {#purge-pattern-examples}
+
+| Pattern | What it purges | Use it to |
+|---|---|---|
+| `/*` | Everything | Start fresh after a major update |
+| `/images/*` | Everything in a directory | Clear all cached images |
+| `/css/main.css$` | One file | Update a single CSS file |
+| `/2023*` | Everything that starts with the pattern | Clear content with a date prefix |
+
+The rules:
+
+- A wildcard (`*`) must be at the end of the pattern.
+- A pattern for one file must end with `$`.
+- A wildcard inside the pattern, such as `/dir/*.jpg`, isn't supported.
+
+## Where the CDN serves from {#global-cdn-infrastructure}
+
+The CDN runs on Nginx in 6 regions:
+
+| Region | Location | Covers |
+|---|---|---|
+| EU (CZ) | Prague, Czech Republic | Europe, and the fallback for all regions |
+| EU (DE) | Falkenstein, Germany | Europe, and the fallback for all regions |
+| UK | London, United Kingdom | UK and surrounding areas |
+| AU | Sydney, Australia | Australia and Oceania |
+| SG | Singapore, Singapore | Southeast Asia |
+| CA | Beauharnois, Canada | North America |
+
+Cloudflare geo-steering picks the node. It answers the visitor's DNS request with the node nearest to them:
+
+- **Failover is fast.** The DNS record is valid for only 30 seconds. If a node fails, Cloudflare sends the traffic to the next closest node.
+- **The EU region is the last resort.** If all other nodes are down, DNS still answers with the EU region.
+
+### Test one node {#testing-specific-cdn-nodes}
+
+To test or debug, you can skip the geo-steering and ask one node directly:
 
 ```
 https://{region}-{mode}.cdn.zerops.app/path/to/content
 ```
 
-Available region prefixes: `cz`, `de`, `au`, `sg`, `uk`, and `ca`
+The region prefixes are `cz`, `de`, `au`, `sg`, `uk` and `ca`. For example:
 
-**Examples:**
-- Test Australia node: `https://au-storage.cdn.zerops.app/prg1/my-bucket/test.jpg`
-- Test UK node: `https://uk-static.cdn.zerops.app/my-domain.com/index.html`
+- The node in Australia: `https://au-storage.cdn.zerops.app/prg1/my-bucket/test.jpg`
+- The node in the UK: `https://uk-static.cdn.zerops.app/my-domain.com/index.html`
 
-## Managing CDN Content
+## API endpoints {#api-reference}
 
-### Cache Lifecycle
+You can turn the CDN on and off and purge it through the Zerops API. For the base URL and authorization, see [API](/references/api). Each link opens the endpoint in Swagger, with its request and response.
 
-Content served through Zerops CDN follows this lifecycle:
+Turn the CDN on and off:
 
-1. **First Request**: When a user requests content not yet in the CDN cache, the request goes to the origin server (your Zerops service), and the response is cached at the CDN node
-2. **Subsequent Requests**: Further requests for the same content are served directly from the CDN cache, reducing latency and origin server load
-3. **Cache Expiration**: By default, content remains cached for 30 days unless explicitly purged
-4. **Automatic Management**: When CDN storage reaches capacity, the least recently used content is automatically removed
+- **[Enable CDN for Storage](https://api.app-prg1.zerops.io/api/rest/public/swagger/#/PublicServiceStack/EnableStorageCdn)** `PUT /api/rest/public/service-stack/{id}/cdn`
+- **[Disable CDN for Storage](https://api.app-prg1.zerops.io/api/rest/public/swagger/#/PublicServiceStack/DisableStorageCdn)** `DELETE /api/rest/public/service-stack/{id}/cdn`
+- **[Create Object Storage with CDN](https://api.app-prg1.zerops.io/api/rest/public/swagger/#/PublicServiceStackObjectStorage/CreateObjectStorageV1)** `POST /api/rest/public/service-stack/object_storage_v1`
+- **[Create Domain Routing with CDN](https://api.app-prg1.zerops.io/api/rest/public/swagger/#/PublicPublicHttpRouting/CreatePublicHttpRouting)** `POST /api/public/public-http-routing`
+- **[Update Domain Routing with CDN](https://api.app-prg1.zerops.io/api/rest/public/swagger/#/PublicPublicHttpRouting/UpdatePublicHttpRouting)** `PUT /api/public/public-http-routing/{id}`
 
-:::note Important Cache Behavior
-Zerops CDN implements a fixed 30-day TTL policy. Currently, HTTP caching headers such as `Cache-Control`, `Expires`, `Pragma`, etc. do not influence CDN caching behavior. To refresh content sooner than the 30-day period, use the [purge API](#api-reference).
+Purge:
 
-Your `Cache-Control` headers will still affect browser caching behavior.
-:::
+- **[Purge Storage Mode Cache](https://api.app-prg1.zerops.io/api/rest/public/swagger/#/PublicServiceStack/PurgeStorageCdn)** `PUT /api/rest/public/service-stack/{id}/purge-cdn/{path}`
+- **[Purge Static Mode Cache](https://api.app-prg1.zerops.io/api/rest/public/swagger/#/PublicProject/PurgeStaticCdn)** `PUT /api/rest/public/project/{id}/purge-cdn/static/{domain}/{path}`
 
-### When to Purge Cache
+## When it doesn't work {#troubleshooting}
 
-You should consider purging cached content when:
+### Visitors still see the old file {#content-not-updated-after-changes}
 
-- **Content Updates**: You've updated content but kept the same URL (e.g., updated images, CSS files)
-- **Deployment Rollouts**: You've deployed a new version of your application
-- **Emergency Removal**: You need to immediately remove content that was accidentally made public
-- **Testing Changes**: You want to ensure users see the latest version during testing
+The CDN keeps serving its copy. [Purge](#purging-cached-content) the path of the file.
+To make a change show at once without purging, put a version in the file name, for example `style.v2.css` instead of `style.css`.
 
-### Purging Cached Content
+### A file isn't cached {#content-not-being-cached}
 
-Zerops provides multiple ways to manage and purge cached content before its normal expiration:
+The CDN caches only files that anyone can read.
 
-- **Command Line**: Use the `zsc cdn purge` [command](/references/zsc#cdn) available in all Zerops containers:
-  ```sh
-  # Purge all content for a domain
-  zsc cdn purge example.com
-  # Purge all content (wildcard)
-  zsc cdn purge example.com "/*"
-  # Purge specific file
-  zsc cdn purge example.com "/path/to/my-file$"
-  ```
+- For object storage, check that the bucket has a public read access policy.
+- Open the file directly at the origin first, to see that it's reachable.
 
-  :::important
-    - This command must be executed in any container within the project that has the CDN-enabled domain active
-    - Currently only works for [Static Mode](#static-mode) CDN
-  :::
+### The CDN variables are missing in a container {#environment-variables-not-available}
 
-- **API Endpoints**: For programmatic control, use the [API endpoints](#api-reference). Here are ready-to-use curl examples for quickly purging content in your scripts:
+A running service doesn't see a new project variable until it restarts.
 
-  ```sh
-  # Static mode: Purge all content for a domain
-  curl --location --request PUT "https://api.app-prg1.zerops.io/api/rest/public/project/$PROJECT_ID/purge-cdn/static/$DOMAIN/*" \
-  --header "Authorization: Bearer $USER_OR_ACCESS_TOKEN"
-  ```
+- A service created after the CDN was released: restart it.
+- A service created before the CDN was released: add a dummy environment variable in the project settings, remove it again, and restart the service.
 
-  ```sh
-  # Storage mode: Purge all content for object storage
-  curl --location --request PUT "https://api.app-prg1.zerops.io/api/rest/public/service-stack/$OBJECT_STORAGE_SERVICE_ID/purge-cdn/*" \
-  --header "Authorization: Bearer $USER_OR_ACCESS_TOKEN"
-  ```
+### Visitors get a 404 {#unexpected-404-errors}
 
-#### Purge Pattern Examples
+The URL is wrong, or the file is missing at the origin.
 
-<table className="w-full my-1.5 whitespace-nowrap">
-  <thead>
-    <tr>
-      <th className="w-fit">Pattern</th>
-      <th className="w-fit">Description</th>
-      <th className="w-fit">Example</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td className="w-fit font-semibold">`/*`</td>
-      <td className="w-fit">Purges all content</td>
-      <td className="w-full">Useful after major updates</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">`/images/*`</td>
-      <td className="w-fit">Purges all content in a directory</td>
-      <td className="w-full">Clear all cached images</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">`/css/main.css$`</td>
-      <td className="w-fit">Purges a specific file</td>
-      <td className="w-full">Update a single CSS file</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">`/2023*`</td>
-      <td className="w-fit">Purges content starting with pattern</td>
-      <td className="w-full">Clear content with date prefix</td>
-    </tr>
-   </tbody>
-</table>
-
-:::warning Pattern Rules
-- Wildcards (`*`) must be at the end of the pattern
-- Specific files must include `$` at the end
-- Nested wildcards (e.g., `/dir/*.jpg`) are not supported
-:::
-
-## API Reference
-
-Zerops provides a comprehensive set of API endpoints to manage your CDN configuration and content. For complete information about base URLs, authorization, and general API usage, please refer to our [API specification](/references/api).
-
-The endpoint links below will take you to the Swagger documentation with detailed request/response schemas and examples:
-
-### CDN Management API
-
-- **[Enable CDN for Storage ↗](https://api.app-prg1.zerops.io/api/rest/public/swagger/#/PublicServiceStack/EnableStorageCdn)** `PUT /api/rest/public/service-stack/{id}/cdn`
-- **[Disable CDN for Storage ↗](https://api.app-prg1.zerops.io/api/rest/public/swagger/#/PublicServiceStack/DisableStorageCdn)** `DELETE /api/rest/public/service-stack/{id}/cdn`
-- **[Create Object Storage with CDN ↗](https://api.app-prg1.zerops.io/api/rest/public/swagger/#/PublicServiceStackObjectStorage/CreateObjectStorageV1)** `POST /api/rest/public/service-stack/object_storage_v1`
-- **[Create Domain Routing with CDN ↗](https://api.app-prg1.zerops.io/api/rest/public/swagger/#/PublicPublicHttpRouting/CreatePublicHttpRouting)** `POST /api/public/public-http-routing`
-- **[Update Domain Routing with CDN ↗](https://api.app-prg1.zerops.io/api/rest/public/swagger/#/PublicPublicHttpRouting/UpdatePublicHttpRouting)** `PUT /api/public/public-http-routing/{id}`
-
-### Cache Purge API
-
-- **[Purge Storage Mode Cache ↗](https://api.app-prg1.zerops.io/api/rest/public/swagger/#/PublicServiceStack/PurgeStorageCdn)** `PUT /api/rest/public/service-stack/{id}/purge-cdn/{path}`
-- **[Purge Static Mode Cache ↗](https://api.app-prg1.zerops.io/api/rest/public/swagger/#/PublicProject/PurgeStaticCdn)** `PUT /api/rest/public/project/{id}/purge-cdn/static/{domain}/{path}`
-- **Purge Api Mode Cache *(Coming soon)*** {/*(https://api.app-prg1.zerops.io/api/rest/public/swagger/#/PublicProject/PurgeApiCdn)** `PUT /api/rest/public/project/{id}/purge-cdn/api/{domain}/{path}` */}
-
-## Troubleshooting
-
-Having issues with your CDN? Here are solutions to the most common problems:
-
-#### Content Not Updated After Changes
-* **Issue:** You've updated content, but users still see the old version.
-* **Possible Cause:** The CDN cache is continuing to serve the previously cached version.
-* **Solution:**
-    - Use the [purge API](#api-reference) with the specific content path
-    - For immediate changes, use versioned file names (e.g., `style.v2.css` instead of just `style.css`)
-
-#### Content Not Being Cached
-* **Issue:** Your content isn't being cached by the CDN.
-* **Possible Cause:** Missing public read permissions on objects.
-* **Solution:**
-    - For object storage: Check that the bucket has a public read access policy
-    - Verify the object is accessible directly before attempting CDN access
-
-:::note
-Remember that only publicly accessible objects will be cached by the CDN. Private objects will always be fetched directly from the origin.
-:::
-
-#### Environment Variables Not Available
-* **Issue:** You can't access the new CDN-related project level environment variables in your containers.
-* **Possible Cause:** When new environment variables are created, existing services need to be restarted to access them. Services created before the CDN feature release require special handling.
-* **Solution:**
-    - For services created after CDN release: Restart the service to apply the new environment variables
-    - For services created before CDN release: Add and then remove a dummy environment variable in the project settings adn restart the service
-
-#### Unexpected 404 Errors
-* **Issue:** Users receive 404 errors when accessing content via CDN.
-* **Possible Cause:** Incorrect CDN URL formatting or missing content at origin.
-* **Solution:**
-    - Double-check your [URL structure](#) (pay attention to domain names and paths)
-    - Verify content exists at the origin before attempting CDN access
-    - Test accessing the content directly from origin first
-
-**Correct URL patterns:**
-- Object Storage: `https://storage.cdn.zerops.app/<region>/your-bucket/path/to/file`, where `<region>` is the `location` variable of the Object Storage service
-- Static Mode: `https://static.cdn.zerops.app/your-domain.com/path/to/file`
-
----
-
-*Need help implementing CDN in your project? Join our [Discord community](https://discord.gg/zeropsio) where our team and other Zerops users can assist you!*
+- Compare the URL with these forms, and check the domain name and the path:
+  - Object storage: `https://storage.cdn.zerops.app/<region>/your-bucket/path/to/file`, where `<region>` is the `location` variable of the object storage service
+  - Static files of a domain: `https://static.cdn.zerops.app/your-domain.com/path/to/file`
+- Open the file directly at the origin, to see that it exists.

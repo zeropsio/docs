@@ -1,16 +1,19 @@
 ---
-title: Local Storage on Zerops
-description: Managed persistent disk volume on Zerops. A single-machine POSIX filesystem with full locking and mmap semantics, mounted into your runtime services.
+title: Local Storage
+description: A persistent disk volume that your runtime services mount as a real local filesystem, with full locking and mmap. How to mount it, what it trades away, and how to back it up.
 ---
 
-import DocCardList from '@theme/DocCardList';
-import Icons from '@theme/Icon';
+Local Storage is a managed service that owns a persistent disk volume, which runtime services of the same project mount to a directory.
 
-Zerops **Local Storage** is a managed service that owns a persistent, locally-attached disk volume. Runtime services in the same project mount the volume to a directory of their choosing, and every container sees the same files through a real local filesystem — no network filesystem in between.
+The volume behaves like a single local disk that all connected containers share: file locks work across containers, and a write in one container is visible in the others at once. That makes SQLite and other databases that live in files safe here, which they are not on a network filesystem. The details are in [Filesystem semantics](#filesystem-semantics).
 
-Because all connected containers run on the same physical machine and share one kernel, the volume behaves like a single local disk: file locking (`flock`, `fcntl`) works correctly across containers, memory-mapped files stay coherent, and a write in one container is immediately visible everywhere else. This is what makes SQLite (including WAL mode), Prometheus TSDB, and other filesystem-based databases safe on Local Storage — workloads that must never run on a network filesystem. See [Technical details](/local-storage/tech-details) for the full semantics.
+:::caution Not currently highly available
+The volume lives on a single physical machine, together with every runtime service that mounts it. See [Availability and failure](#availability-and-failure-behavior) before you store critical data on it.
+:::
 
-## Quick start
+To compare Local Storage with Object storage and SeaweedFS, see [Choose a storage](/storage/overview).
+
+## Quick start {#quick-start}
 
 Add a Local Storage service to your project:
 
@@ -24,7 +27,7 @@ services:
     buildFromGit: https://github.com/myorg/myapp
 ```
 
-Then mount it in the runtime service's `zerops.yaml`:
+Then mount it in the `zerops.yaml` of the runtime service:
 
 ```yaml title="zerops.yaml"
 zerops:
@@ -35,119 +38,203 @@ zerops:
         hostname: vol
 ```
 
-After the next deploy, the volume is mounted at `/mnt/vol` in all containers of the `app` service. See [Mount to a service](/local-storage/how-to/connect) for the full `volume` configuration including a custom mount path and read-only mounts.
+After the next deploy, the volume is mounted at `/mnt/vol` in all containers of the `app` service. A custom mount path and read-only mounts are in [Mount the volume](#the-volume-field).
 
-## Use cases
+## Use cases {#use-cases}
 
 Local Storage is a good fit for:
 
-- **SQLite and other embedded databases**: full locking and mmap coherence make SQLite safe, including WAL mode with multiple connecting containers ([single-writer restrictions still apply](/local-storage/tech-details#filesystem-semantics))
-- **Single-node stateful apps**: Prometheus, Gitea, and similar applications that keep their state in a local data directory — see the [Gitea recipe ↗](https://github.com/zeropsio/recipe-gitea) for a complete example built on Local Storage
-- **Sharing filesystem state**: certificates, caches, and other files shared across containers and services within a project, with immediate visibility of writes
-- **Anything that needs a real local filesystem**: workloads that break on network filesystems because they rely on locking, mmap, inotify, or atomic renames
-- **Self-hosted databases**: Zerops has no managed MongoDB, but you can run MongoDB or another database server in a runtime service and keep its data on a Local Storage volume. Zerops doesn't manage such a database. It runs without high availability, and you take care of its [consistent backups](/local-storage/how-to/manage#consistent-database-backups) yourself.
+- **SQLite and other embedded databases**: full locking and mmap coherence make SQLite safe, including WAL mode with multiple connecting containers ([single-writer restrictions still apply](#filesystem-semantics)).
+- **Single-node stateful apps**: Prometheus, Gitea, and similar applications that keep their state in a local data directory. The [Gitea recipe](https://github.com/zeropsio/recipe-gitea) is a complete example built on Local Storage.
+- **Sharing filesystem state**: certificates, caches, and other files shared across containers and services within a project, with immediate visibility of writes.
+- **Anything that needs a real local filesystem**: workloads that break on network filesystems because they rely on locking, mmap, inotify, or atomic renames.
+- **Self-hosted databases**: Zerops has no managed MongoDB, but you can run MongoDB or another database server in a runtime service and keep its data on a Local Storage volume. Zerops doesn't manage such a database. It runs without high availability, and you take care of its [consistent backups](#consistent-database-backups) yourself.
   For MongoDB replica sets and sharded clusters, you can use [Karakoram](https://karakoram.dev), a third-party orchestrator that runs them in your own Zerops project.
 
-:::caution Not currently highly available
-The volume lives on a single physical machine, together with every runtime service that mounts it. If that hardware fails, or when maintenance requires moving workloads elsewhere, Zerops moves the volume to a healthy server and every connected runtime service goes through a small outage — stop, move, start. Recovering the volume and its data is not guaranteed.
+## Key trade-offs {#key-trade-offs}
+
+Local Storage trades high availability for correctness and speed: it is the only storage type where lock-dependent workloads like databases are safe.
+
+- **Co-location**: all containers of every connected runtime service are placed on the same physical machine as the volume. What follows from it is in [Co-location and scheduling](#co-location-and-scheduling).
+- **One volume per runtime service**: a runtime service mounts at most one Local Storage volume. Multiple runtime services can mount the same volume.
+- **Runtime containers only**: the volume is not available during the build and prepare phases. [Docker](/docker/overview) services can't mount a volume.
+- **Backups are `.tar.gz` archives of the live volume**, so database files can be captured mid-write. See [Consistent database backups](#consistent-database-backups).
+- **Single container mode only**: there is currently no HA mode.
+
+## Mount the volume {#the-volume-field}
+
+Runtime services mount a Local Storage volume through the `volume` field in `zerops.yaml`. The mount is part of the runtime configuration of the service, so it is applied by a deploy.
+
+```yaml title="zerops.yaml"
+zerops:
+  - setup: app
+    run:
+      base: alpine/nodejs@22
+      volume:
+        hostname: vol         # hostname of the Local Storage service
+        mountPath: /srv/data  # optional, defaults to /mnt/{hostname}
+        readOnly: false       # optional, defaults to false
+```
+
+- **`hostname`** (required): hostname of the Local Storage service in the same project.
+- **`mountPath`** (optional): absolute path the volume is mounted to inside the runtime containers. Defaults to `/mnt/{hostname}`. System directories (`/etc`, `/var`, `/var/www`, `/tmp`, ...) are rejected; their subdirectories are allowed.
+- **`readOnly`** (optional): mounts the volume read-only. Defaults to `false`. Use it for the "one writer, many readers" pattern and to protect data from accidental writes.
+
+The minimal configuration is just the hostname:
+
+```yaml
+run:
+  volume:
+    hostname: vol
+```
+
+The referenced service must exist in the project and must be a Local Storage service, otherwise the deploy fails with a validation error.
+
+### How the mount behaves {#how-the-mount-behaves}
+
+- The content is shared among **all containers** of the connected runtime service, and among all other runtime services that mount the same volume.
+- The mount point is owned by the `zerops` user and group, so your application can read and write without sudo.
+- Writes are immediately visible to every other container. It is a real local filesystem, not a network mount, see [Filesystem semantics](#filesystem-semantics).
+
+### Change or remove the mount {#change-or-remove-the-mount}
+
+To change the mount path, toggle `readOnly`, or disconnect from the volume, edit or remove the `volume` field in `zerops.yaml` and deploy again.
+
+:::caution
+A Local Storage service cannot be deleted while runtime services still mount its volume. Remove the `volume` field from their `zerops.yaml` and deploy them first.
+:::
+
+## How it works {#architecture}
+
+The volume is managed by Zerops on a single physical machine and attached natively into every connected container. There is no network filesystem layer and no FUSE process, a program that would stand between your app and the files. A Local Storage service consists of:
+
+- **A persistent volume**: a filesystem volume that holds your data. It exists independently of any container and survives container replacement.
+- **A maintenance container**: a small always-on container with the volume mounted at `/data`. It gives the service its hostname, carries [SSH and web shell access](#access-the-volume-directly), and is the source of [backups](#backups). It never runs user code.
+
+Runtime services that mount the volume get it attached directly into their containers at their configured mount path.
+
+### Inside the container {#inside-the-container}
+
+The volume appears as a regular kernel mount of a local filesystem. No extra process consumes the container's memory, and no file operation pays a network round trip.
+
+- **`df` is accurate**: the reported size is the volume's capacity and the reported usage is what is actually stored.
+- **Ownership is consistent across containers**: the `zerops` user in one container is the `zerops` user in every other, so permissions behave exactly as they would for processes on a single machine.
+- **Extended attributes and POSIX ACLs** are supported; filenames are case-sensitive.
+
+### Filesystem semantics {#filesystem-semantics}
+
+All connected containers run on the same physical machine and share one kernel, so every mount is a view of the same local filesystem. This gives you full single-kernel POSIX semantics across containers, the properties that network filesystems cannot provide:
+
+- **Advisory locking works across containers**: `flock` and `fcntl` locks are enforced by the shared kernel, so a lock held in one container is visible in all others.
+- **mmap coherence**: memory-mapped files stay coherent across containers. This is what makes SQLite in WAL mode safe with multiple connecting containers. WAL coordinates through an mmap'd shared-memory file, which is why [SQLite's own documentation](https://sqlite.org/wal.html) states that "WAL does not work over a network filesystem". All containers mounting a Local Storage volume share one kernel, so they count as the same host.
+- **Unified page cache**: a write in one container is immediately visible to reads in another, with no close-to-open consistency window.
+- **Atomic rename and `O_APPEND`** behave exactly as on a local disk.
+- **inotify propagates across containers**: file watchers in one container see events triggered from another.
+
+This is why filesystem-based databases (SQLite, Prometheus TSDB) are safe on Local Storage while they are explicitly unsafe on [SeaweedFS](/seaweedfs/overview#storage-engine-behavior) or any other network filesystem.
+
+:::note Single-writer restrictions still apply
+Correct locking makes concurrent access *safe*, not concurrent writes *possible*. SQLite still allows only one writer at a time. Additional writers block or fail with `SQLITE_BUSY`, exactly as they would for two processes on one machine. A single-writer setup therefore remains the most robust pattern for SQLite and similar embedded databases: keep writes in one service (and ideally one container), and mount the volume with the [`readOnly` option](#the-volume-field) everywhere else to enforce it.
+:::
+
+### Co-location and scheduling {#co-location-and-scheduling}
+
+The volume is locally attached, so every container that mounts it must run on the machine that holds it. Zerops enforces this automatically:
+
+- All containers of all connected runtime services are scheduled onto the volume's machine.
+- Horizontal scaling of connected runtime services keeps working, but is limited by the free capacity of that machine.
+- Connecting a volume ties the runtime service itself to a single machine: you trade away the runtime's resilience to hardware failure and to [maintenance](/help/maintenance#who-is-affected), not just the volume's. A failure or maintenance of that machine affects all connected services at once, even a service with several containers.
+
+### Availability and failure {#availability-and-failure-behavior}
+
+Local Storage is currently **not highly available**. The volume exists once, on one machine, with no replication. An HA mode may be added in the future.
+
+If that hardware fails, or when maintenance requires moving workloads elsewhere, Zerops moves the volume to a healthy server and every connected runtime service goes through a small outage: stop, move, start. Recovering the volume and its data is not guaranteed.
 
 During [maintenance](/help/maintenance#who-is-affected) of the server, the volume and every connected runtime service are unavailable.
 
-Automated [backups](/local-storage/how-to/manage#backups) are enabled by default and strongly recommended.
+Automated [backups](#backups) are enabled by default and strongly recommended.
+
+## Look into the volume {#access-the-volume-directly}
+
+Unlike other managed services, Local Storage is meant to be worked with directly. The maintenance container has the volume mounted at `/data`, owned by the `zerops` user and group. You can access it like a runtime container:
+
+- **Web shell and file browser**: open the service detail page in the dashboard and use the built-in terminal or [file browser](/features/file-browser).
+- **SSH**: connect through the [Zerops VPN](/references/networking/vpn) and [SSH](/references/networking/ssh) into the container.
+
+Everything you change under `/data` is immediately visible to all runtime services that mount the volume. The maintenance container is just another view of the same filesystem.
+
+:::note
+`/data` is the mount path inside the Local Storage container itself. Runtime services see the volume at their own configured `mountPath` (default `/mnt/{hostname}`).
 :::
 
-## Choosing a storage type
+## Backups {#backups}
 
-Local Storage trades high availability for correctness and speed: it is the only storage type where lock-dependent workloads like databases are safe. An HA mode may be added in the future. See [Storage on Zerops](/storage/overview) for a comparison with Object Storage and SeaweedFS and guidance on which one to use.
+Zerops backs up Local Storage services automatically, with full encryption. Backups are enabled by default and strongly recommended: the volume is not replicated, so on a hardware failure they may be the only copy of your data.
 
-Already on the deprecated Shared Storage? Follow the [migration guide](/local-storage/how-to/migrate-from-shared-storage) to move your data to a Local Storage volume without changing your application, or keep the data where it is and [mount it as SeaweedFS](/seaweedfs/how-to/migrate-from-shared-storage).
+How to configure, schedule, tag and download backups is in [Backups](/features/backup). What is specific to Local Storage:
 
-## Key trade-offs
+- **Format**: `.tar.gz`, an archive of the volume contents.
+- **Content**: the entire volume (`/data` in the maintenance container).
+- **Storage**: encrypted and stored in isolated object storage.
 
-- **Co-location**: all containers of every connected runtime service are placed on the same physical machine as the volume. Connecting a volume therefore ties the runtime service itself to that machine — a hardware failure or [maintenance](/help/maintenance#who-is-affected) of that machine affects all connected services at once, even a service with several containers, and horizontal scaling is limited by the capacity of that machine.
-- **One volume per runtime service**: a runtime service mounts at most one Local Storage volume. Multiple runtime services can mount the same volume.
-- The volume is mounted in runtime containers only — it is not available during build and prepare phases. [Docker](/docker/overview) services can't mount a volume.
-- **Backups are `.tar.gz` archives of the live volume**, so database files can be captured mid-write. Schedule an application-level copy (`sqlite3 .backup`) for a restorable database — see [consistent database backups](/local-storage/how-to/manage#consistent-database-backups).
-- Single container mode only; there is currently no HA mode.
+:::caution Backups are taken from the live filesystem
+The archive is created while the volume stays mounted and writable, so files that are being written at that moment can be captured mid-write. For databases like SQLite this can produce an archive that does not restore cleanly. Do not rely on the `.tar.gz` archive alone for a database. Produce a consistent copy on the volume first and let the archive pick that copy up.
+:::
 
-## Next steps
+### Consistent database backups {#consistent-database-backups}
 
-<DocCardList
-  colSize={6}
-  items={[
-    {
-      type: 'link',
-      href: '/local-storage/how-to/create',
-      label: 'Create Local Storage',
-      customProps: {
-        icon: Icons['computer-desktop'],
-        description: 'Create a service with zerops-import.yaml or in the GUI.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/local-storage/how-to/connect',
-      label: 'Mount to a service',
-      customProps: {
-        icon: Icons['link'],
-        description: 'The zerops.yaml volume field and how the mount behaves.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/local-storage/how-to/manage',
-      label: 'Manage & backups',
-      customProps: {
-        icon: Icons['tools'],
-        description: 'Browse the volume over SSH and web shell, back up and restore.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/local-storage/how-to/migrate-from-shared-storage',
-      label: 'Migrate from Shared Storage',
-      customProps: {
-        icon: Icons['arrow-path'],
-        description: 'Move data from a deprecated Shared Storage to a Local Storage volume.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/local-storage/tech-details',
-      label: 'Technical details',
-      customProps: {
-        icon: Icons['document-text'],
-        description: 'Filesystem semantics, co-location, and failure behavior.',
-      },
-    },
-  ]}
-/>
+The reliable pattern is to let the database write its own consistent copy onto the volume on a schedule, so every backup contains a file that restores cleanly. Use a [cron job](/zerops-yaml/cron) in one of the runtime services that mounts the volume:
 
-## Need help?
+```yaml title="zerops.yaml"
+run:
+  crontab:
+    - command: sqlite3 /mnt/vol/app.db ".backup /mnt/vol/backup/app.sqlite"
+      timing: "30 * * * *"
+      allContainers: false
+```
 
-Stuck, or want to share what you built? Our core team and community are on Discord.
+- `sqlite3 .backup` (or `VACUUM INTO`) copies the database through SQLite itself, so the result is a consistent, restorable file even while the app keeps writing.
+- `allContainers: false` runs the job in a single container, which keeps it a single-writer operation.
+- The copy overwrites itself each run and lives on the volume, so it is included in every `.tar.gz` backup with the retention of the backups.
+- The same approach applies to any other embedded database: use its native backup command rather than copying its live data files.
+- The `sqlite3` CLI is not part of the base runtime images. Install it in [`run.prepareCommands`](/zerops-yaml/specification#preparecommands--1) if your app doesn't already ship it.
 
-<DocCardList
-  colSize={6}
-  items={[
-    {
-      type: 'link',
-      href: 'https://discord.gg/zeropsio',
-      label: 'Discord',
-      customProps: {
-        icon: Icons['discord'],
-        description:
-          'Join the Zerops community on Discord. Ask questions and share your tips.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/references/cli',
-      label: 'zCLI',
-      customProps: {
-        icon: Icons['command-line'],
-        description: 'Get more out of Zerops with the command-line tool.',
-      },
-    },
-  ]}
-/>
+The alternative is to pause writes for the duration of the backup, which is usually not worth it.
+
+:::note Snapshot backups are planned
+Zerops is moving Local Storage towards snapshot-based backups, which will produce fast, consistent, point-in-time backups of the whole volume without any application-level coordination. Until then, use the pattern above for databases.
+:::
+
+### Restore a backup {#restoring-backups}
+
+1. Download the backup file (`.tar.gz`): in the service detail, open **Backups List & Configuration**, click the three dots of the backup and choose **Download backup**.
+2. Transfer the archive into the Local Storage container (or any runtime service that mounts the volume), for example over the [Zerops VPN](/references/networking/vpn).
+3. Extract the archive into the volume:
+
+```sh
+# in the Local Storage container
+tar -xzf backup.tar.gz -C /data
+
+# or in a connected runtime container
+tar -xzf backup.tar.gz -C /mnt/<hostname>
+```
+
+### Good practice {#best-practices}
+
+- Regularly clean up unnecessary files to reduce backup size.
+- Create manual backups with protected tags before major file operations or migrations.
+- Test your restore process periodically to ensure data integrity.
+
+## Create a Local Storage service {#create}
+
+The [quick start](#quick-start) shows the import YAML. To import it into an existing project or to use the dashboard form, follow [Create a managed service](/features/create-service#managed-service) and [Create with zCLI](/features/create-service#zcli). Runtime services reference the volume by its hostname in their `zerops.yaml`.
+
+What is specific to Local Storage:
+
+- **One mode**: the type is `local-storage:single@1`. Local Storage runs in a single container mode only.
+- **The maximum disk size is the capacity of the volume**: in the automatic scaling settings, the volume can grow up to the configured disk maximum (**Scale up to** in the **Disk** block of the form), and what you actually store is billed as the disk usage of the service. The disk grows automatically as the data on it grows, but it never shrinks back.
+
+Already on the deprecated Shared Storage? See [Migrate from Shared Storage](/shared-storage/overview).
+
+To stop, start or delete the service, see [Stop, start, restart and delete](/features/manage-service).

@@ -14,6 +14,7 @@ import ErrorPageContent from '@theme/ErrorPageContent';
 import type { Props } from '@theme/Layout';
 import useIsBrowser from '@docusaurus/useIsBrowser';
 import { useLocation } from '@docusaurus/router';
+import { watchTips } from '@site/src/utils/tips';
 
 export default function Layout(props: Props): JSX.Element {
   const {
@@ -25,6 +26,8 @@ export default function Layout(props: Props): JSX.Element {
   } = props;
 
   useKeyboardNavigation();
+  // The names of controls that show only a sign, on every page
+  useEffect(() => watchTips(), []);
   const isBrowser = useIsBrowser();
   const location = useLocation();
 

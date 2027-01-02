@@ -1,24 +1,16 @@
 import React from 'react';
 
-const DEFAULT_RESOURCES = {
-  cpu: {
-    name: 'CPU cores',
-    min: '1',
-    max: '8'
-  },
-  ram: {
-    name: 'RAM',
-    min: '0.125 GB',
-    max: '48 GB'
-  },
-  disk: {
-    name: 'Disk',
-    min: '1 GB',
-    max: '250 GB'
-  }
-};
+const DEFAULT_RESOURCES = require('./defaults.cjs');
 
-const ResourceTable = ({ resources = {} }) => {
+type Resource = { name: string; min: string; max: string };
+type Resources = Partial<Record<'cpu' | 'ram' | 'disk', Partial<Resource>>>;
+
+/**
+ * The least and the most of each resource a service can get. Drawn like every table of the text: the cells say
+ * the name of their column and that their values are short, the way the build says it for a table of the page
+ * (see plugins/rehype-wrap-tables).
+ */
+const ResourceTable = ({ resources = {} }: { resources?: Resources }) => {
   // Merge provided resources with defaults
   const finalResources = {
     cpu: { ...DEFAULT_RESOURCES.cpu, ...resources.cpu },
@@ -28,20 +20,20 @@ const ResourceTable = ({ resources = {} }) => {
 
   return (
     <div className="table-scroll-wrapper">
-      <table className="w-full my-1.5">
+      <table data-cols="3" data-phone="table">
         <thead>
           <tr>
-            <th className="w-1/6 whitespace-nowrap">&nbsp;</th>
-            <th className="w-1/4">Minimum</th>
-            <th className="w-1/4">Maximum</th>
+            <th><span className="sr-only">Resource</span></th>
+            <th>Minimum</th>
+            <th>Maximum</th>
           </tr>
         </thead>
         <tbody>
-          {Object.values(finalResources).map((resource, index) => (
+          {Object.values<Partial<Resource>>(finalResources).map((resource, index) => (
             <tr key={index}>
-              <td className="w-1/6 font-medium">{resource.name}</td>
-              <td className="w-1/4">{resource.min}</td>
-              <td className="w-1/4">{resource.max}</td>
+              <td data-label="Resource" data-short="">{resource.name}</td>
+              <td data-label="Minimum" data-short="">{resource.min}</td>
+              <td data-label="Maximum" data-short="">{resource.max}</td>
             </tr>
           ))}
         </tbody>

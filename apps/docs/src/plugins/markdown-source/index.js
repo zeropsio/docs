@@ -137,7 +137,11 @@ function convertHtmlTablesToMarkdown(content, siteDir) {
                         if (val && typeof val === 'object' && key in val) val = val[key];
                         else return match;
                     }
-                    return Array.isArray(val) ? val.join(', ') : String(val);
+                    if (!Array.isArray(val)) return String(val);
+                    // Names on one line mean the same version: each line of the list stays a line of the cell
+                    return val
+                        .map((item) => (Array.isArray(item) ? item : [item]).map((name) => `\`${name}\``).join(', '))
+                        .join('<br>');
                 } catch (e) { return match; }
             }
         );
@@ -157,14 +161,22 @@ function convertHtmlTablesToMarkdown(content, siteDir) {
         }
 
         function cleanCellContent(raw) {
-            return raw
+            const marked = raw
                 .replace(/<strong>([\s\S]*?)<\/strong>/g, '**$1**')
                 .replace(/<b>([\s\S]*?)<\/b>/g, '**$1**')
                 .replace(/<em>([\s\S]*?)<\/em>/g, '*$1*')
                 .replace(/<i>([\s\S]*?)<\/i>/g, '*$1*')
                 .replace(/<code>([\s\S]*?)<\/code>/g, '`$1`')
-                .replace(/&nbsp;/g, ' ')
-                .replace(/<[^>]+>/g, '')
+                // A link keeps its address
+                .replace(/<a\s+[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/g, '[$2]($1)')
+                .replace(/&nbsp;/g, ' ');
+            // Tags go, but what stands in code stays as written (`<CET>` is a value, not a tag), and so does the
+            // line break a list in a cell needs. A bar would end the cell: it is escaped.
+            return marked
+                .split(/(`[^`]*`)/)
+                .map((part, at) => (at % 2 ? part : part.replace(/<(?!br>)[^>]+>/g, '')))
+                .join('')
+                .replace(/\|/g, '\\|')
                 .replace(/\s+/g, ' ')
                 .trim();
         }
@@ -183,8 +195,9 @@ function convertHtmlTablesToMarkdown(content, siteDir) {
                     while (grid[absRi][colIndex] !== undefined) colIndex++;
 
                     const attrs = cellMatch[1];
-                    const rowspan = parseInt((attrs.match(/rowspan="?(\d+)"?/) || [, 1])[1]);
-                    const colspan = parseInt((attrs.match(/colspan="?(\d+)"?/) || [, 1])[1]);
+                    // As HTML writes them (rowspan="2") and as a page written in MDX does (rowSpan={2})
+                    const rowspan = parseInt((attrs.match(/rowspan=["{]?(\d+)/i) || [, 1])[1]);
+                    const colspan = parseInt((attrs.match(/colspan=["{]?(\d+)/i) || [, 1])[1]);
                     const text = cleanCellContent(cellMatch[2]);
 
                     for (let r = 0; r < rowspan; r++) {
@@ -217,15 +230,17 @@ function convertHtmlTablesToMarkdown(content, siteDir) {
             return '| ' + cells.join(' | ') + ' |';
         }
 
-        // Merge multiple header rows into one by taking the last value per column
+        // Several header rows become one. A column under a head that spans several keeps that head in front of its
+        // own ("Versions: Build"), or two columns named alike could not be told apart.
         let result = '';
         if (headerRows.length > 0) {
             const mergedHeader = Array.from({ length: colCount }, (_, i) => {
-                for (let ri = headerRows.length - 1; ri >= 0; ri--) {
+                const heads = [];
+                for (let ri = 0; ri < headerRows.length; ri++) {
                     const val = grid[ri][i];
-                    if (val !== undefined && val !== '') return val;
+                    if (val !== undefined && val !== '' && heads[heads.length - 1] !== val) heads.push(val);
                 }
-                return '';
+                return heads.join(': ');
             });
             result += '| ' + mergedHeader.join(' | ') + ' |\n';
             result += '| ' + Array(colCount).fill('---').join(' | ') + ' |\n';
@@ -373,6 +388,12 @@ function cleanMarkdownForDisplay(content, filepath, siteDir, docsDir) {
     // 2. Resolve and inline imported MDX files FIRST (before removing imports)
     content = resolveImports(content, filepath, docsDir, siteDir);
 
+    // 2b. Code samples stand aside until the text is done. Lists that the page keeps in code become lists of links.
+    const code = C.codeKeeper();
+    content = code.keep(content);
+    content = C.convertExportedListsToMarkdown(content);
+    content = C.convertResourceTableToMarkdown(content);
+
     // 3. Remove JSX-style comments
     content = content.replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
 
@@ -386,6 +407,7 @@ function cleanMarkdownForDisplay(content, filepath, siteDir, docsDir) {
         siteDir,
         fileDir: path.join(docsDir, fileDir),
     });
+    content = code.keep(content);
 
     // 5. Remove remaining import statements (after inlining MDX imports)
     content = content.replace(/^import\s+.*?from\s+['"].*?['"];?\s*$/gm, '');
@@ -454,6 +476,9 @@ function cleanMarkdownForDisplay(content, filepath, siteDir, docsDir) {
     // 14b. ASCII diagram blocks -> fenced code blocks, JSX template literals
     // and inline <span> highlights unwrapped to plain text.
     content = C.convertAsciiGraphToMarkdown(content);
+    content = C.convertDiagramToMarkdown(content);
+    content = C.convertWhereToMarkdown(content);
+    content = C.convertLayoutToMarkdown(content);
 
     // 14c. DocCardList items array -> markdown bullet list of links
     content = C.convertDocCardListToMarkdown(content);
@@ -523,7 +548,7 @@ function cleanMarkdownForDisplay(content, filepath, siteDir, docsDir) {
         lastLineWasEmpty = trimmedLine === '';
     }
 
-    content = processedLines.join('\n');
+    content = code.restore(processedLines.join('\n'));
 
     // 18. Add title as H1 at the beginning if it exists
     if (title) {
@@ -821,6 +846,8 @@ module.exports = function markdownSourcePlugin(context, options) {
 
 module.exports.resolveImports = resolveImports;
 module.exports.substituteVariables = substituteVariables;
+module.exports.convertHtmlTablesToMarkdown = convertHtmlTablesToMarkdown;
+module.exports.cleanMarkdownForDisplay = cleanMarkdownForDisplay;
 module.exports.sourceToRelativePath = sourceToRelativePath;
 module.exports.normalizePermalinkKey = normalizePermalinkKey;
 module.exports.permalinkToDestRelative = permalinkToDestRelative;

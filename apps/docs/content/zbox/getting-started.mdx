@@ -1,16 +1,37 @@
 ---
-title: Getting started
+title: Your first sandbox
 description: Install the zbox CLI, create a Zerops Box workspace with it or in the Zerops Box app, and run your first sandbox with an open port.
 ---
 
-import data from '@site/static/data.json';
-import UnorderedCodeList from '@site/src/components/UnorderedCodeList';
+You go from nothing to a running sandbox with a port you can open in the browser.
 
-This page takes you from zero to a running sandbox with a port you can open in the browser. You install the `zbox` CLI, log in to Zerops, create a workspace and start a sandbox in it. If you prefer the browser, the Zerops Box app at [box.zerops.io](https://box.zerops.io) creates workspaces and sandboxes too ([in the Zerops Box app](#in-the-zerops-box-app)).
+You need a Zerops account. If you don't have one yet, `zbox register` creates it.
 
-You need a Zerops account. If you don't have one yet, `zbox register` creates it (see [Log in](#log-in)).
+## The short version {#short}
 
-## Install the zbox CLI
+On Linux or macOS, these commands do all of it:
+
+```bash
+curl -fsSL https://box.zerops.io/install.sh | sh
+zbox login
+zbox setup
+zbox new app -p 8000
+zbox exec app -- echo hello
+zbox process app -- python3 -m http.server 8000
+zbox open app 8000
+```
+
+1. The first line installs the `zbox` command line.
+2. `zbox login` signs you in to Zerops in the browser.
+3. `zbox setup` creates a project with a workspace, the VM that holds your sandboxes. [The workspace is billed](/zbox/pricing) like any Zerops service.
+4. `zbox new` creates the sandbox `app` and declares its HTTP port 8000.
+5. `zbox exec` runs a command in it and prints its output.
+6. `zbox process` starts a small web server in the background.
+7. `zbox open` opens the port in your browser.
+
+If you prefer the browser, the Zerops Box app at [box.zerops.io](https://box.zerops.io) creates workspaces and sandboxes too ([in the Zerops Box app](#in-the-zerops-box-app)).
+
+## 1. Install the zbox CLI {#install-the-zbox-cli}
 
 The `zbox` CLI ([zbox-cli repository](https://github.com/zeropsio/zbox-cli)) runs on Linux, macOS and Windows, on amd64 and arm64.
 
@@ -30,31 +51,19 @@ irm https://box.zerops.io/install.ps1 | iex
 
 The binary is installed to `%LOCALAPPDATA%\Programs\zbox` and added to your user `PATH`. Open a new terminal for the change to apply.
 
-Both scripts accept two environment variables: `ZBOX_VERSION` installs a specific release (for example `v0.24`) instead of the latest one, and `ZBOX_INSTALL_DIR` sets the install directory. Pre-releases (tags with a hyphen, like `v0.24-rc1`) are only installed when `ZBOX_VERSION` names them.
+To install a specific version, by hand or from source, see [other ways to install](/zbox/cli#install).
 
-You can also download a binary and `checksums.txt` from the [releases page](https://github.com/zeropsio/zbox-cli/releases) by hand, or install from source with Go 1.25 or newer:
+## 2. Log in {#log-in}
 
-```bash
-go install github.com/zeropsio/zbox-cli/cmd/zbox@latest
-```
-
-Run `zbox --version` to check the installed version.
-
-## Log in
-
-`zbox login` opens a consent page in the Zerops GUI, where you sign in and confirm the code the CLI printed. `zbox register` opens the same page and lets you create an account first.
+`zbox login` opens a consent page in the Zerops dashboard, where you sign in and confirm the code the CLI printed. `zbox register` opens the same page and lets you create an account first.
 
 ```bash
 zbox login
-# or store a personal access token created in the Zerops GUI
-zbox login --token <personal-access-token>
-# or log in from the terminal with your email, the password is asked for
-zbox login --email you@example.com
 ```
 
-See [Personal access tokens](/references/cli#personal-access-tokens) for how to create a token. The token and the email login suit machines without a browser. The email login can't answer two-factor authentication, so with 2FA on use the browser or a token. `zbox register --email` creates the account from the terminal in the same way.
+On a machine without a browser, [log in with a token or your email](/zbox/cli#log-in).
 
-## Create a workspace
+## 3. Create a workspace {#create-a-workspace}
 
 A **workspace** is one Zerops service of type **Box Workspace**.
 Box Workspaces are available only in the `prg1` [region](/company/about#regions) for now, so create the workspace in a project in that region.
@@ -66,21 +75,9 @@ The quickest way to create one is `zbox setup`:
 zbox setup
 ```
 
-It creates a new project named `zbox-<timestamp>` (`--project` names it) with a Box Workspace service named `zbox`, turns on subdomain access and waits for the workspace to answer. Then it adds the subdomain of port 8081 as the workspace's first [domain](/zbox/workspace-settings#domains) and pulls the [default sandbox image](/zbox/images#the-default-base) as its first base. The new workspace becomes the current one for the CLI. Subdomain access gives sandbox ports their public URLs. With `--no-subdomain` it stays off, sandbox ports get no URL and `zbox open` has nothing to open.
+It creates a new project named `zbox-<timestamp>` (`--project` names it) with a Box Workspace service named `zbox`, turns on subdomain access and waits for the workspace to answer. Then it adds the subdomain of port 8081 as the workspace's first [domain](/zbox/networking#domains) and pulls the [default sandbox image](/zbox/images#the-default-base) as its first base. The new workspace becomes the current one for the CLI. Subdomain access gives sandbox ports their public URLs. With `--no-subdomain` it stays off, sandbox ports get no URL and `zbox open` has nothing to open.
 
-```bash
-# add the workspace to an existing project, with your own service name
-zbox setup --project-id <project-id> --name mybox
-# set the VM size: CPU cores, RAM in GiB, disk in GiB
-# without these flags the VM gets 2 shared cores, 4 GiB RAM and 10 GiB disk
-zbox setup --cpu 4 --ram 8 --disk 20
-# dedicated CPU cores instead of shared ones
-zbox setup --cpu 4 --cpu-mode dedicated
-# create the project in another of your organizations
-zbox setup --organization <id-or-name>
-```
-
-For the minimum and maximum sizes, and what a later resize does, see [resizing](/zbox/workspace-service#resizing). `--base` and `--build` give the workspace your own bases in place of the default image, and `--template` warms templates on them, see [Images](/zbox/images).
+Without other flags the VM gets 2 shared cores, 4 GiB RAM and 10 GiB disk. To choose the size, the CPU mode, an existing project or another organization, see [create the service](/zbox/workspace-service#create).
 
 Check the login, the workspace, its capacity and what is in use:
 
@@ -100,43 +97,11 @@ zbox workspace list
 zbox workspace authorize <service-id>
 ```
 
-### In the Zerops GUI or with import YAML
+<a id="in-the-zerops-gui-or-with-import-yaml"></a>
 
-You can also create a workspace in the Zerops GUI: choose **Add new service** in your project and pick **Box Workspace** from the service catalog. Or describe it in a `zerops-import.yaml`:
+You can also create the workspace in the Zerops dashboard or with import YAML. Such a workspace starts empty, without an image and without public URLs for sandbox ports: see [create the service](/zbox/workspace-service#create).
 
-```yaml title="zerops-import.yaml"
-services:
-  - hostname: box
-    type: ubuntu/zbox@1
-    enableSubdomainAccess: true
-```
-
-Import it with the [zCLI](/references/cli), or paste the YAML in the GUI (**Import services** in the left menu of your project):
-
-```bash
-zcli project service-import zerops-import.yaml
-```
-
-Supported versions:
-
-<UnorderedCodeList data={data.zbox.import} />
-
-A workspace created this way starts empty: it has no base and no [domain](/zbox/workspace-settings#domains) for sandbox ports. Add both in its console, a base on the **Images** page and the domain on the **Settings** page, or store the workspace in the CLI and add them there:
-
-```bash
-# find the service ID of the workspace
-zbox workspace list
-# store it in the CLI; it becomes the current one if you have no other
-zbox workspace authorize <service-id>
-# pull a base, here the default sandbox image
-zbox base add https://storage.cdn.zerops.app/4ga3k-boxstorage/zbox/zbox-base.tar.gz --name default
-# publish sandbox ports under the Zerops subdomain of port 8081
-zbox workspace domain add <port-8081-subdomain> --form dash
-```
-
-The domain needs [subdomain access](/zbox/workspace-service#subdomain-access) turned on for the service. The GUI's service form leaves it off by default. To find the subdomain of port 8081, see [Zerops subdomain](/zbox/workspace-settings#zerops-subdomain). If you have several workspaces, see [Several workspaces](/zbox/access#several-workspaces).
-
-## Run your first sandbox
+## 4. Run your first sandbox {#run-your-first-sandbox}
 
 A **sandbox** boots from a base. On a new workspace the only base is used; when there are several, pick one with `--base`. If you run `zbox new` before you have a workspace, the CLI offers to run the setup.
 
@@ -159,7 +124,7 @@ zbox process app -- python3 -m http.server 8000
 zbox open app 8000
 ```
 
-By default a port is a `members` port, which only those who can use the workspace reach: `zbox open` signs the browser in with a one-time ticket. To make a port public or reachable in other ways, see [Access modes](/zbox/networking#access-modes) and [Ports](/zbox/networking#ports). More on exec, shells and detached processes in [Running commands](/zbox/commands).
+By default a port is a `members` port, which only those who can use the workspace reach: `zbox open` signs the browser in with a one-time ticket. To make a port public or reachable in other ways, see [Access modes](/zbox/networking#access-modes) and [Ports](/zbox/networking#ports). More on exec, shells and detached processes in [Commands and files](/zbox/commands).
 
 When you don't need the sandbox for a while, park it. Parking keeps its disk and memory and frees the RAM it took, so the server keeps running after the wake:
 
@@ -172,17 +137,18 @@ zbox remove app
 
 See [Sandbox lifecycle](/zbox/lifecycle) for parking, forks, snapshots and TTLs.
 
-## Where to go next
+## Remove the workspace {#remove-the-workspace}
 
-- [Managing and accessing the workspace](/zbox/access): the web console in the Zerops Box app, the HTTP API and `zbox mcp` for AI agents.
-- [Images: bases and templates](/zbox/images): your own images and warm templates.
-- [Sandbox lifecycle](/zbox/lifecycle): park, wake, fork and snapshot.
-- [Networking and access](/zbox/networking): ports, SSH and egress.
-
-## Remove the workspace
-
-`zbox workspace teardown` deletes the current workspace's service with everything in it: sandboxes, bases and snapshots. The CLI forgets the workspace. The project stays, together with any other services in it; delete an empty project in the Zerops GUI. You can also delete the workspace in the Zerops Box app (**Delete workspace** in its menu), or the service in the Zerops GUI like any other service.
+`zbox workspace teardown` deletes the current workspace's service with everything in it. See [delete the workspace](/zbox/workspace-service#delete) for what goes and what stays.
 
 ```bash
 zbox workspace teardown
 ```
+
+## Where to go next
+
+- [Connectors](/zbox/connectors): run Claude Code, GitHub or Codex in a sandbox without giving it your login.
+- [Sandbox lifecycle](/zbox/lifecycle): park, wake, fork and snapshot.
+- [Ports, SSH and network](/zbox/networking): who may open a port, and what a sandbox can reach.
+- [HTTP API](/zbox/api): create sandboxes from your own code.
+- [Isolation and security](/zbox/isolation): what to lock down before you run code you don't trust.

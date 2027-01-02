@@ -1,31 +1,27 @@
-import React from 'react';
+import React, { useRef, type FocusEvent } from 'react';
 import clsx from 'clsx';
-import { useDocsSidebar } from '@docusaurus/theme-common/internal';
+import { useLocation } from '@docusaurus/router';
 import type { Props } from '@theme/DocRoot/Layout/Main';
 
-import { useSidebar } from '../../../../providers/Sidebar';
-
 export default function DocRootLayoutMain({ children }: Props): JSX.Element {
-  const sidebar = useDocsSidebar();
-  const sidebarContext = useSidebar();
+  const { pathname } = useLocation();
+  const landedOn = useRef(pathname);
+  // "Skip to main content" puts the keyboard on this element. The contents of the page stand before its text here,
+  // so the keyboard is passed on to the text: the next Tab is the first stop inside the article.
+  const toArticle = (event: FocusEvent<HTMLElement>) => {
+    const article = event.target === event.currentTarget ? event.currentTarget.querySelector('article') : null;
+    if (article) {
+      article.setAttribute('tabindex', '-1');
+      article.focus({ preventScroll: true });
+      article.removeAttribute('tabindex');
+    }
+  };
   return (
-    <main
-      className={clsx(
-        'flex flex-col w-full lg:flex-grow',
-        (sidebarContext?.hiddenSidebarContainer || !sidebar) &&
-          'lg:max-w-[calc(100%-30px)]',
-        !sidebarContext?.hiddenSidebarContainer &&
-          'xxl:max-w-[1119px] lg:max-w-[calc(100%-321px)]'
-      )}
-    >
-      <div
-        className={clsx(
-          'container padding-top--md px-1',
-          sidebarContext?.hiddenSidebarContainer &&
-            'lg:max-w-main-content-hidden-sidebar'
-        )}
-      >
-        {children}
+    <main className="z-page__main" onFocus={toArticle}>
+      <div className="container">
+        <div key={pathname} className={clsx(landedOn.current !== pathname && 'z-page-arrives')}>
+          {children}
+        </div>
       </div>
     </main>
   );

@@ -1,35 +1,41 @@
 ---
-title: Advanced Observability
-description: Deploy self-hosted observability solutions with ELK stack or Prometheus & Grafana.
+title: Advanced observability
+description: Deploy your own ELK stack for logs and traces, or Prometheus with Grafana for metrics, with one click.
 ---
 
-Zerops Advanced Observability provides one-click, self-hosted, pre-configured deployments of the **[ELK stack](#elk-stack)** or **[Prometheus with Grafana](#prometheus-with-grafana)**. This enables comprehensive observability for your deployments while maintaining full control over your data and infrastructure.
+You can deploy your own observability stack in Zerops with one click: the **[ELK stack](#elk-stack)** for logs and traces, or **[Prometheus with Grafana](#prometheus-with-grafana)** for metrics. Use one when the built-in [logs](/references/logging) and [resource graphs](/features/scaling#resource-history-graphs) are not enough.
 
-## Deployment Modes
+Both stacks are self-hosted and pre-configured, so you keep full control over your data and infrastructure. You deploy them from the **Advanced observability** section of your project.
+
+## Where the stack runs {#deployment-modes}
 
 Both ELK and Prometheus can be deployed in two ways:
 
 - **Local deployment**: Services are deployed within your target project
 - **Global deployment**: A dedicated project is created specifically for observability
 
-## ELK Stack
+<Diagram name="observe" />
+
+## ELK stack {#elk-stack}
 
 The ELK observability setup deploys and configures two base services:
 
 - **Elasticsearch** (as `elkstorage`)
 - **Kibana** (as `kibana`) - the observability access point
 
-### Logging
+### Logs {#logging}
 
-For log collection with ELK, see the [Log Forwarding](/references/log-forwarding#self-hosted-logstash) guide which covers the Logstash setup and configuration.
+For log collection with ELK, see [Self-hosted Logstash](/references/logging#self-hosted-logstash), which covers the Logstash setup and configuration.
 
-### Tracing
+### Traces {#tracing}
 
-To collect traces in the ELK stack, an APM Server instance (deployed as the `apmserver` service) is required. APM Server listens for incoming traces securely over HTTPS and indexes them to Elasticsearch.
+A trace records the path of one request through your application. To collect traces in the ELK stack, an APM Server instance (deployed as the `apmserver` service) is required. APM Server listens for incoming traces securely over HTTPS and indexes them to Elasticsearch.
 
-First, follow the one-click GUI integration setup to deploy the required infrastructure. Then configure your application to send traces to APM Server.
+First, click the **Deploy self-hosted APM** card in the dashboard. It installs the ELK stack with APM Server. Then configure your application to send traces to APM Server.
 
-#### Setting Up APM Agents
+<Shot name="observability-tracing" alt="The card Deploy self-hosted APM on the Advanced observability page" />
+
+#### Set up APM agents {#setting-up-apm-agents}
 
 1. Update your code according to the [APM documentation](https://www.elastic.co/guide/en/apm/agent/index.html) for your application's language. See this [simple Go application](https://github.com/zerops-recipe-apps/go-hello-world-app/tree/with-apm-and-metrics) using APM libraries for reference.
 
@@ -49,20 +55,20 @@ The `ELASTIC_APM_ACTIVE` variable is set to `false` by default on Zerops, so you
 
 You should start seeing traces appear in Kibana's "Applications > Traces" section.
 
-#### What Happens Behind the Scenes
+#### What happens behind the scenes {#what-happens-behind-the-scenes}
 
 1. The `elkstorage`, `kibana`, and `apmserver` services are deployed and configured in the target project (if not already present)
 2. The `apmserver` is made publicly accessible over HTTPS via a Zerops subdomain and configured with a secret token for secure access
 
-Access information for both Kibana and APM Server can be found in the **Advanced Observability** section of your project in the GUI.
+Access information for both Kibana and APM Server can be found in the **Advanced observability** section of your project in the dashboard.
 
-### Next Steps
+### Next steps {#next-steps}
 
 - **Security**: Set up custom domains for Kibana and APM Server
 - **Optimization**: Connect to APM Server locally via HTTP for improved performance
 - **Customization**: Fork the [ELK recipe](https://github.com/zeropsio/recipe-elk), customize the Logstash configuration, and redeploy the `logstash` service via `zcli`
 
-## Prometheus with Grafana
+## Prometheus with Grafana {#prometheus-with-grafana}
 
 The full Prometheus setup consists of:
 
@@ -75,11 +81,13 @@ Metrics can be forwarded to the target project via a Prometheus exporter (single
 
 Since Prometheus supports only filesystem storage and non-HA (single instance) setup, the `prometheus` service is configured to run a backup cron job that stores metric data snapshots in object storage.
 
-### Metrics
+### Metrics {#metrics}
 
-After deploying the full or forwarder Prometheus setup, metrics are automatically scraped by Prometheus. After setup completes, log in to Grafana using the credentials found in the **Advanced Observability** section of your project in the GUI, then navigate to `/dashboards` to start exploring your metrics.
+After deploying the full or forwarder Prometheus setup with the **Deploy self-hosted Prometheus with Grafana** card, metrics are automatically scraped by Prometheus. After setup completes, log in to Grafana using the credentials found in the **Advanced observability** section of your project in the dashboard, then navigate to `/dashboards` to start exploring your metrics.
 
-Zerops provides several metrics out of the box:
+<Shot name="observability-metrics" alt="The card Deploy self-hosted Prometheus with Grafana on the Advanced observability page" />
+
+Zerops provides these metrics:
 
 - Service scaling and resource metrics
 - PostgreSQL database service metrics (with HAProxy balancer metrics in HA setups)
@@ -90,9 +98,7 @@ Zerops provides several metrics out of the box:
 Some PostgreSQL database metrics are available only after enabling the `pg_stat_statements` extension. Run `CREATE EXTENSION IF NOT EXISTS pg_stat_statements;` as a superuser and restart the database service.
 :::
 
-You can also expose custom metrics from your applications.
-
-#### Exposing Custom Metrics
+#### Expose custom metrics {#exposing-custom-metrics}
 
 1. Configure your application to expose an HTTP `/metrics` endpoint on an arbitrary port. See this [simple Go application using `promauto`](https://github.com/zerops-recipe-apps/go-hello-world-app/tree/with-apm-and-metrics) for reference.
 
@@ -111,7 +117,7 @@ Multiple ports can be defined using commas:
 
 For example: `ZEROPS_PROMETHEUS_PORT=9090`. After setting the environment variable, your service's ports will be automatically added to metrics discovery and scraped by Prometheus.
 
-#### What Happens Behind the Scenes
+#### What happens behind the scenes {#what-happens-behind-the-scenes-1}
 
 **Full setup:**
 
@@ -128,7 +134,7 @@ After that, metrics are scraped and available for visualization in Grafana.
 4. `prometheus` is made publicly accessible over HTTPS via a Zerops zone domain and secured with basic access authentication (username and password)
 5. `prometheuslight` is configured to forward metrics to the target `prometheus` using the generated credentials over secure HTTPS
 
-### Next Steps
+### Next steps {#next-steps-1}
 
 - **Security**: Set up custom domains for Grafana and Prometheus
 - **Customization**: Fork the [Prometheus recipe](https://github.com/zeropsio/recipe-prometheus), customize dashboards and alerting rules, and redeploy via `zcli`

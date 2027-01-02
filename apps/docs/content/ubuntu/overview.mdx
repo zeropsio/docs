@@ -1,140 +1,138 @@
 ---
-title: Ubuntu Overview
-description: Learn about working with Linux Ubuntu containers with ease in Zerops.
+title: Ubuntu
+description: Run any app in a plain Ubuntu container on Zerops. The versions, a complete zerops.yaml, the tools in the container and how to install your own.
 ---
 
-import DocCardList from '@theme/DocCardList';
-import Icons from '@theme/Icon';
-import LargeCardList from '@site/src/components/LargeCardList';
-import LargeCard from '@site/src/components/LargeCard';
-import CustomCard from '@site/src/components/CustomCard';
-import DeployButton from '@site/src/components/DeployButton';
+import data from '@site/static/data.json';
+import UnorderedList from '@site/src/components/UnorderedList';
+import UnorderedCodeList from '@site/src/components/UnorderedCodeList';
 
-[Ubuntu ↗](https://ubuntu.com/) is a popular Linux distribution based on Debian, widely used for servers, cloud computing, and containerized applications.
+[Ubuntu](https://ubuntu.com/) is a popular Linux distribution based on Debian, widely used for servers, cloud computing, and containerized applications.
+An Ubuntu service is a flexible base for apps built with a technology that Zerops has no dedicated service for, and for custom setups that need full control over the runtime. If your language has a service of its own on Zerops, use that: see [All services](/features/services).
 
-Ubuntu services in Zerops provide a flexible base environment for running applications built with technologies that aren't officially supported by Zerops, or for custom setups requiring full control over the runtime environment.
+## Versions {#versions}
 
-:::tip
-Do you have any questions? Check the step-by-step tutorial, browse the documentation and join our **[Discord](https://discord.gg/zeropsio)** community to get help from our team and other members.
-:::
+Zerops runs:
 
-## Feature Highlights
+<UnorderedList data={data.ubuntu.readable} />
 
-<DocCardList
-  colSize={4}
-  items={[
-    {
-      type: 'link',
-      href: '/ubuntu/how-to/create',
-      label: 'Create Ubuntu service',
-      customProps: {
-        icon: Icons['ubuntu'],
-        description: 'Start with creating an Ubuntu service using GUI or zCLI.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/ubuntu/how-to/build-pipeline#add-zeropsyaml-to-your-repository',
-      label: 'zerops.yaml',
-      customProps: {
-        icon: Icons['puzzle'],
-        description:
-          'See a full example of zerops.yaml file to configure your own app.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/ubuntu/how-to/scaling',
-      label: 'Scaling configuration',
-      customProps: {
-        icon: Icons['adjustments'],
-        description:
-          'Set up scaling of your Ubuntu service so that it runs smoothly while using only necessary resources.',
-      },
-    },
-  ]}
-/>
+You write the version as the `base` in `zerops.yaml`, and as the service `type` in an [import YAML](/references/import). Names on one line mean the same version:
 
-{" "}
+<UnorderedCodeList data={data.ubuntu.base} />
 
-<DocCardList
-  colSize={6}
-  items={[
-    {
-      type: 'link',
-      href: '/ubuntu/how-to/build-process#customize-build-environment',
-      label: 'Customize build environment',
-      customProps: {
-        icon: Icons['sparkles'],
-      },
-    },
-    {
-      type: 'link',
-      href: '/ubuntu/how-to/customize-runtime',
-      label: 'Customize runtime environment',
-      customProps: {
-        icon: Icons['sparkles-solid'],
-      },
-    },
-  ]}
-/>
+The version of the operating system is fixed and can't be customized. To move a service to another version, see [Change the version of a runtime](/features/upgrade-runtime).
 
-## When in doubt, reach out
+## zerops.yaml {#zerops-yaml}
 
-Don't know how to start or got stuck during the process? You might not be the first one, visit the FAQ section to find out.
+`zerops.yaml` lies in the root of your repository and tells Zerops how to build and run your app. This is a complete example for Ubuntu:
 
-In case you haven't found an answer (and also if you have), we and our community are looking forward to hearing from you on Discord.
+```yaml
+zerops:
+  # define hostname of your service
+  - setup: app
+    # ==== how to build your application ====
+    build:
+      # REQUIRED. Set the base technology for the build environment:
+      base: ubuntu@26.04
 
-Have you built something that others might find useful? Don't hesitate to share your knowledge!
+      # OPTIONAL. Customize the build environment by installing additional packages
+      # or tools to the base build environment.
+      # prepareCommands:
+      #   - sudo apt-get update
+      #   - sudo apt-get install -y some-package
 
-<DocCardList
-  colSize={6}
-  items={[
-    /* {
-      type: 'link',
-      href: '/ubuntu/faq',
-      label: 'FAQ',
-      customProps: {
-        icon: Icons['chat-bubble-left-right'],
-        description: 'Most common questions in one place.',
-      },
-    }, */
-    {
-      type: 'link',
-      href: 'https://discord.gg/zeropsio',
-      label: 'Discord',
-      customProps: {
-        icon: Icons['discord'],
-        description:
-          'Join our core team and Zerops community on Discord. Ask questions and share your tips with other members.',
-      },
-    },
-  ]}
-/>
+      # OPTIONAL. Build your application
+      buildCommands:
+        - ./build.sh
 
-## Popular Guides
+      # REQUIRED. Select which files / folders to deploy after
+      # the build has successfully finished
+      deployFiles:
+        - app
 
-<DocCardList
-  colSize={6}
-  items={[
-    {
-      type: 'link',
-      href: '/references/cli',
-      label: 'zCLI',
-      customProps: {
-        icon: Icons['command-line'],
-        description:
-          'Get even more out of Zerops with the zCLI command line tool.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/references/networking/vpn',
-      label: 'Zerops VPN',
-      customProps: {
-        icon: Icons['globe-europe'],
-        description: 'Connect to your services easily with Zerops VPN.',
-      },
-    },
-  ]}
-/>
+      # OPTIONAL. Which files / folders you want to cache for the next build.
+      # Next builds will be faster when the cache is used.
+      # cache: some_file
+
+    # ==== how to run your application ====
+    run:
+      # OPTIONAL. Sets the base technology for the runtime environment:
+      base: ubuntu@26.04
+
+      # OPTIONAL. Sets the internal port(s) your app listens on:
+      ports:
+        # port number
+        - port: 8080
+          httpSupport: true
+
+      # OPTIONAL. Customize the runtime environment by installing additional
+      # dependencies to the base runtime environment.
+      # prepareCommands:
+      #   - sudo apt-get update
+      #   - sudo apt-get install -y some-package
+
+      # OPTIONAL. Run one or more commands each time a new runtime container
+      # is started or restarted. These commands are triggered before
+      # your Ubuntu application is started.
+      # initCommands:
+      #  - rm -rf ./cache
+
+      # OPTIONAL. Your Ubuntu application start command
+      start: ./app
+```
+
+Every key is explained in the [zerops.yaml reference](/zerops-yaml/specification).
+
+The build commands depend on the technology that you build with. `./build.sh` and `./app` in the example stand for your own. For real commands, see the page of a language, for example [Node.js](/nodejs/overview#zerops-yaml), [Go](/go/overview#zerops-yaml) or [Python](/python/overview#zerops-yaml).
+
+The example app listens on port `8080`. `run.start` is optional for Ubuntu.
+
+## What the containers hold {#containers}
+
+The build container and the runtime container hold Ubuntu, [zCLI](/references/cli), the Zerops command-line tool, Git and wget. No language is installed.
+
+## Install your language and packages {#extra-packages}
+
+A plain Ubuntu container is a clean operating system. You will most likely install what your app needs:
+
+- **System packages**: Install any packages you need via `apt-get`, such as `imagemagick`, `ffmpeg`, or `chromium`
+- **Specific language versions**: Install versions of Go, Node.js, PHP, Python, or other runtimes that are not available as dedicated Zerops services (e.g., older or cutting-edge versions)
+- **Custom binaries**: Add compiled binaries or tools not available in the default repositories
+- **Development tools**: Include debugging tools, profilers, or other utilities
+- **Specific libraries**: Install dependencies required by your application
+
+Add the commands to `run.prepareCommands`:
+
+```yaml
+run:
+  prepareCommands:
+    - sudo apt-get update
+    - sudo apt-get install -y imagemagick ffmpeg
+```
+
+To use files of your repository in those commands, name them in `build.addToRunPrepare`:
+
+```yaml
+build:
+  addToRunPrepare:
+    - requirements.txt
+run:
+  prepareCommands:
+    - sudo apt-get update
+    - sudo apt-get install -y libpq-dev python3-pip
+    - pip install -r requirements.txt
+```
+
+How this works, and what to keep in mind, is in [Customize the runtime and the web server](/features/customize-runtime). To install into the build container, use `build.prepareCommands` in the same way.
+
+## What works the same for every service {#everything-else}
+
+- [Create a service](/features/create-service): add the service in the dashboard or with zCLI.
+- [zerops.yaml](/zerops-yaml/specification): every key of the file.
+- [How a deploy works](/features/pipeline): deploy from GitHub, GitLab or zCLI, and what a build and a deploy do.
+- [Environment variables](/features/env-variables): set variables and secrets.
+- [Scaling and high availability](/features/scaling): set CPU, RAM, disk and the number of containers.
+- [Logs](/references/logging): read the build and runtime logs.
+- [Public access](/references/networking/public-access): open the app to the internet.
+- [Stop, start, restart and delete a service](/features/manage-service).
+- [Browse the files of a container](/features/file-browser).

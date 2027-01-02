@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import clsx from 'clsx';
 import { useHistory } from '@docusaurus/router';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import {
@@ -11,6 +10,7 @@ import {
   productOfSidebar,
   type Product,
 } from '../../utils/product';
+import { normalizePath, opensInPage } from './opens';
 import styles from './styles.module.css';
 
 type Hit = {
@@ -28,6 +28,8 @@ type Result = {
   title: string;
   text: string | null;
   product: Product;
+  // false where the index still lists an address this build does not have
+  inPage: boolean;
 };
 
 const TITLE_FIELDS = ['hierarchy_lvl1', 'hierarchy_lvl2', 'hierarchy_lvl3'];
@@ -53,6 +55,7 @@ function Highlight({ text }: { text: string }): JSX.Element {
 function toResults(
   hits: Hit[],
   productByPath: Map<string, Product>,
+  pages: Set<string>,
   section: Product | null
 ): Result[] {
   const seen = new Set<string>();
@@ -68,7 +71,7 @@ function toResults(
       .join(' › ');
     const to =
       pathname + (hash.startsWith('#__docusaurus') ? '' : hash);
-    const product = productByPath.get(pathname) ?? 'platform';
+    const product = productByPath.get(pathname) ?? 'blocks';
     const count = perPage.get(pathname) ?? 0;
 
     // Hits without a title only match the breadcrumb of a page.
@@ -82,7 +85,13 @@ function toResults(
     }
     seen.add(to);
     perPage.set(pathname, count + 1);
-    results.push({ to, title, text: f.content, product });
+    results.push({
+      to,
+      title,
+      text: f.content,
+      product,
+      inPage: opensInPage(pathname, pages),
+    });
     if (results.length === MAX_RESULTS) {
       break;
     }
@@ -108,14 +117,23 @@ export default function DocsSearch(): JSX.Element {
     });
     return map;
   }, [versions]);
+  // Every page of this build, with or without a menu
+  const pages = useMemo(
+    () => new Set(versions[0].docs.map(({ path }) => normalizePath(path))),
+    [versions]
+  );
 
   const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
   const [query, setQuery] = useState('');
   const [onlyCurrent, setOnlyCurrent] = useState(false);
   const [results, setResults] = useState<Result[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [active, setActive] = useState(0);
+  const [isMac, setIsMac] = useState(true);
+  // more: the list of results goes on below what the window shows
+  const [more, setMore] = useState(false);
   const section = onlyCurrent ? current : null;
 
   const open = useCallback(() => {
@@ -125,6 +143,20 @@ export default function DocsSearch(): JSX.Element {
     }
   }, []);
   const close = useCallback(() => dialogRef.current?.close(), []);
+
+  useEffect(() => setIsMac(/Mac|iPhone|iPad/.test(navigator.platform)), []);
+
+  const markMore = useCallback(() => {
+    const list = listRef.current;
+    if (list) {
+      setMore(list.scrollHeight - list.scrollTop - list.clientHeight > 1);
+    }
+  }, []);
+  useEffect(() => {
+    markMore();
+    window.addEventListener('resize', markMore);
+    return () => window.removeEventListener('resize', markMore);
+  }, [results, markMore]);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -182,7 +214,7 @@ export default function DocsSearch(): JSX.Element {
           throw new Error(`Search failed: ${response.status}`);
         }
         const { hits } = await response.json();
-        setResults(toResults(hits, productByPath, section));
+        setResults(toResults(hits, productByPath, pages, section));
         setActive(0);
       } catch (error) {
         if (!controller.signal.aborted) {
@@ -196,7 +228,7 @@ export default function DocsSearch(): JSX.Element {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, section, productByPath, customFields]);
+  }, [query, section, productByPath, pages, customFields]);
 
   function onInputKeyDown(e: React.KeyboardEvent) {
     if (!results?.length) {
@@ -213,30 +245,38 @@ export default function DocsSearch(): JSX.Element {
     } else if (e.key === 'Enter') {
       e.preventDefault();
       close();
-      history.push(results[active].to);
+      const result = results[active];
+      if (result.inPage) {
+        history.push(result.to);
+      } else {
+        // An address of the published docs that this build no longer has: the server redirects it
+        window.location.assign(result.to);
+      }
     }
   }
 
-  function onResultClick(e: React.MouseEvent, to: string) {
-    // Leave "open in new tab" clicks to the browser.
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+  function onResultClick(e: React.MouseEvent, result: Result) {
+    // Leave "open in new tab" clicks to the browser, and every address this build does not have: the link then
+    // loads the page, so the server's redirect can answer it.
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !result.inPage) {
       return;
     }
     e.preventDefault();
     close();
-    history.push(to);
+    history.push(result.to);
   }
 
   return (
     <>
       <button
         type="button"
-        className={clsx('docsearch-btn', styles.button)}
+        className={styles.button}
         aria-label="Search docs"
         onClick={open}
       >
         <SearchIcon />
-        <span className={styles.buttonText}>Search</span>
+        <span className={styles.buttonText}>Search docs</span>
+        <kbd className={styles.keys}>{isMac ? '⌘ K' : 'Ctrl K'}</kbd>
       </button>
 
       <dialog
@@ -309,7 +349,14 @@ export default function DocsSearch(): JSX.Element {
               )}
             </p>
           )}
-          <ul id="docs-search-results" role="listbox" className={styles.results}>
+          <ul
+            id="docs-search-results"
+            role="listbox"
+            className={styles.results}
+            ref={listRef}
+            data-more={more || undefined}
+            onScroll={markMore}
+          >
             {results?.map((result, i) => (
               <li
                 key={result.to}
@@ -321,7 +368,7 @@ export default function DocsSearch(): JSX.Element {
                 <a
                   href={result.to}
                   tabIndex={-1}
-                  onClick={(e) => onResultClick(e, result.to)}
+                  onClick={(e) => onResultClick(e, result)}
                 >
                   <span className={styles.text}>
                     <span className={styles.title}>

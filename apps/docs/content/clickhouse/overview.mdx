@@ -1,57 +1,55 @@
 ---
 title: ClickHouse
-desc: Production-ready ClickHouse in Zerops platform with automated scaling and enterprise reliability. Deploy, manage, and scale columnar analytics databases with zero infrastructure overhead.
+description: What is true only for ClickHouse on Zerops, the columnar database for analytics, its version, modes, replication rules, ports, users and backups.
 ---
 
 import UnorderedList from '@site/src/components/UnorderedList';
 import UnorderedCodeList from '@site/src/components/UnorderedCodeList';
 import data from '@site/static/data.json';
 
-Zerops provides a fully managed [ClickHouse](https://clickhouse.com/) columnar database optimized for blazing-fast analytical queries on massive datasets, making it ideal for data warehousing and real-time analytics applications.
+Zerops provides a fully managed [ClickHouse](https://clickhouse.com/) columnar database optimized for fast analytical queries on massive datasets, such as data warehousing and real-time analytics.
 
-## Supported Versions
+To add one to your project, see [Create a ClickHouse service](#create).
 
-Currently supported ClickHouse version:
+## Versions {#versions}
+
+Zerops runs:
+
 <UnorderedList data={data.clickhouse.readable}/>
 
-Import configuration version:
+In an import YAML, write the type as:
+
 <UnorderedCodeList data={data.clickhouse.import}/>
 
-## Service Configuration
+ClickHouse on Zerops runs with default settings optimized for analytical workloads and data warehousing. Zerops allocates resources to the service based on demand, within the limits of your [automatic scaling configuration](/features/scaling).
 
-Our ClickHouse implementation features optimized default settings designed for analytical workloads and data warehousing use cases.
+## Modes {#high-availability-and-deployment-modes}
 
-### Resource Allocation
+<Diagram name="modes" />
 
-Zerops automatically allocates resources to your ClickHouse service based on demand within the limits defined in your [automatic scaling configuration](/features/scaling).
-
-## High Availability and Deployment Modes
-
-:::important
+:::warning
 Deployment mode is selected during service creation and cannot be changed later.
 :::
 
-### High-Availability (HA) Setup
+### Highly available (HA) {#high-availability-ha-setup}
 
-The recommended solution for production workloads and mission-critical analytics:
+The type `clickhouse:ha@25.3`. Recommended for production and for analytics that must not stop:
 
 * **3 data nodes** with automatic monitoring, repairs, and replication factor of 3
-* **Default cluster name:** `zerops` (currently 1 shard with 3 replicas)
+* **Default cluster name:** `zerops` (currently 1 shard with 3 replicas). A shard is one part of the data, and each replica holds a full copy of it.
 
-#### Replication Configuration
+#### Replication rules {#replication-configuration}
 
 The `Replicated` database engine handles replication automatically, but there are specific requirements you need to follow:
 
-**For Database Operations**
-Use this configuration when creating/managing databases:
+**Databases.** Use this configuration when you create or manage databases:
 
 ```sql
 CREATE DATABASE uk ON CLUSTER '{cluster}'
 ENGINE = Replicated('/clickhouse/databases/{uuid}', '{shard}', '{replica}');
 ```
 
-**For Table Operations**
-Use `ENGINE = ReplicatedMergeTree` when creating tables (without the `ON CLUSTER '{cluster}'` clause):
+**Tables.** Use `ENGINE = ReplicatedMergeTree` when you create tables (without the `ON CLUSTER '{cluster}'` clause):
 
 ```sql
 CREATE TABLE uk.uk_price_paid
@@ -88,13 +86,13 @@ You can use other `Replicated*` engines from the MergeTree family. Replication i
 * `ReplicatedVersionedCollapsingMergeTree`
 * `ReplicatedGraphiteMergeTree`
 
-User management (users, grants, etc.) is replicated by Keeper by default. The `ON CLUSTER '{cluster}'` clause is not needed when creating/deleting users or changing grants.
+User management (users, grants, etc.) is replicated by Keeper by default. Keeper is the part of ClickHouse that coordinates the nodes of a cluster. The `ON CLUSTER '{cluster}'` clause is not needed when creating/deleting users or changing grants.
 
-The default `<service-hostname>` database follows these practices. If you don't follow these recommendations, it is possible you will face issues in case of fail and repair scenario.
+The default `<service-hostname>` database follows these practices. If you don't follow these rules, you may run into problems when a node fails and Zerops repairs it.
 
-### Single Container Installation
+### Single container {#single-container-installation}
 
-Suitable for development and testing environments:
+The type `clickhouse:single@25.3`. Suitable for development and testing environments:
 
 * Consists of 1 ClickHouse node
 * Lower resource requirements
@@ -102,29 +100,33 @@ Suitable for development and testing environments:
 * Unavailable during [maintenance](/help/maintenance#who-is-affected) of its server
 
 :::warning
-Use for development purposes or non-critical data only. **Make sure to have backups enabled** if using in production, as you can lose your data due to container volatility.
+Use for development purposes or non-critical data only. **Make sure to have backups enabled** if using in production, as you can lose your data, because it is stored in a single container.
 :::
 
-## Network Access & Protocols
+## Connect {#network-access--protocols}
 
-Zerops automatically configures secure authentication for your ClickHouse service.
+Zerops sets up authentication for your ClickHouse service by itself.
 
-### Default Database
+### Default database {#default-database}
 Zerops creates a default database with the same name as your service hostname (`<service-hostname>`) during service creation.
 
-### Default Users
+### Default users {#default-users}
 
-#### `zerops` User
+#### `zerops` user
 * Created automatically upon service creation
 * Has privileges for the default database
 * Password available as environment variable `password`
 
-#### `super` User
+#### `super` user
 * Administrative user for cluster management
 * Can create new databases, users, and manage permissions
 * Password available as environment variable `superUserPassword`
 
-### Access Methods
+### Variables {#variables}
+
+Besides the passwords and the ports below, the service has the variables `user`, `superUser`, `dbName`, `clusterName` and `connectionString`. The connection string is for the native protocol and doesn't name a database. If your client needs one, append it, for example `${analytics_connectionString}/${analytics_dbName}`. A client that uses HTTP needs `http://${analytics_hostname}:${analytics_portHttp}`, the `user` and the `password`. How to read the variables from another service is in [Environment variables](/features/env-variables#referencing-variables).
+
+### Addresses {#access-methods}
 
 Services within the same project can access ClickHouse directly using:
 ```
@@ -136,46 +138,44 @@ For HA cluster setups, you can also access specific data nodes:
 node-stable-<1..3>.db.<service-hostname>.zerops:<port>
 ```
 
-For external access, use `zcli` VPN to connect using the same connection strings.
+For external access, use the [Zerops VPN](/references/networking/vpn) and connect using the same connection strings.
 
-ClickHouse offers multiple interfaces for different use cases:
-
-#### Native TCP Protocol
+#### Native TCP protocol
 **Port:** `9000` (Environment variable: `port` or `portNative`)
 
 Optimal for high-performance applications and ClickHouse-native clients.
 
 More about it in [official ClickHouse docs](https://clickhouse.com/docs/interfaces/tcp).
 
-#### HTTP/HTTPS Interface
+#### HTTP/HTTPS interface
 **Port:** `8123` (Environment variable: `portHttp`)
 
 Ideal for web applications and REST API integrations.
 
-It is also possible to setup HTTPS domain access or enable subdomain for access from outside the project. Then you can access the database using following URL:
+It is also possible to set up [access on your own domain or enable the Zerops subdomain](/references/networking/public-access) for access from outside the project. Then you can access the database using following URL:
 - `https://clickhouse.my-awesome-domain.tld`
 - JDBC connection string example (use `ssl=true&sslmode=NONE` options):
 `jdbc:clickhouse:https://clickhouse.my-awesome-domain.tld:443/?ssl=true&sslmode=NONE`
 
 More about it in [official ClickHouse docs](https://clickhouse.com/docs/interfaces/http).
 
-#### MySQL Protocol
+#### MySQL protocol
 **Port:** `9004` (Environment variable: `portMysql`)
 
 Enables connectivity from MySQL-compatible tools and applications.
 
 More about it in [official ClickHouse docs](https://clickhouse.com/docs/interfaces/mysql).
 
-#### PostgreSQL Protocol
+#### PostgreSQL protocol
 **Port:** `9005` (Environment variable: `portPostgresql`)
 
 Allows integration with PostgreSQL-compatible clients and ORMs.
 
 More about it in [official ClickHouse docs](https://clickhouse.com/docs/interfaces/postgresql).
 
-## Rotating secrets
+## Rotating secrets {#rotating-secrets}
 
-[Rotating secrets](/features/env-variables#rotating-secrets) describes when and how to rotate, and what to do when it goes wrong. This section covers what is specific to ClickHouse.
+[Rotating secrets](/features/env-variables#rotating-secrets) describes when and how to rotate, and what to do when it goes wrong.
 
 ### What is rotated
 
@@ -186,11 +186,17 @@ Users that you created yourself keep their passwords.
 
 ### During the rotation
 
-| | Single-node | HA |
-|---|---|---|
-| ClickHouse | keeps running and serving queries | keeps running and serving queries, replication keeps running |
-| Open native (TCP) connections | stay open | stay open |
-| New connections and HTTP requests | are refused with the old password | are refused with the old password |
+**Single node**
+
+- ClickHouse: keeps running and serving queries.
+- Open native (TCP) connections: stay open.
+- New connections and HTTP requests: are refused with the old password.
+
+**HA**
+
+- ClickHouse: keeps running and serving queries, replication keeps running.
+- Open native (TCP) connections: stay open.
+- New connections and HTTP requests: are refused with the old password.
 
 ### Good to know
 
@@ -200,22 +206,22 @@ Users that you created yourself keep their passwords.
 - **Passwords stored inside ClickHouse objects are not updated.** This applies to Distributed tables with explicit credentials, dictionaries, named collections and `remote()` calls. Change the password there yourself.
 - **A backup that starts during the rotation can fail.** Run it again.
 
-## Backup and Recovery
+## Backups {#backup-and-recovery}
 
-Zerops provides comprehensive backup functionality using ClickHouse's native backup capabilities.
+Zerops backs up ClickHouse with ClickHouse's native backup capabilities. Scheduling, retention and tags are in [Backups](/features/backup).
 
-### Backup Process
+### How a backup is made {#backup-process}
 
 * Backups are performed using ClickHouse SQL command `BACKUP ALL ...` with `super` user permissions
 * All databases are backed up (excluding system databases)
 * Backup files are stored as `tar.gz` archives
 * Contains the complete folder structure produced by the SQL backup command
 
-### Restore Options
+### Restore a backup {#restore-options}
 
-#### Option 1: Custom S3 Bucket Restore
+#### Option 1: restore from your own S3 bucket
 
-1. Download backup from Zerops GUI or via API
+1. Download the backup from the dashboard or via API
 2. Extract the tar.gz archive and upload to your S3 bucket
 3. Restore using ClickHouse SQL commands:
 
@@ -232,36 +238,40 @@ RESTORE ALL FROM S3('https://storage-prg1.zerops.io/mybucket/path/to/backup',
 -- see https://clickhouse.com/docs/operations/backup#configuring-backuprestore-to-use-an-s3-endpoint
 ```
 
-#### Option 2: Support-Assisted Restore
+#### Option 2: restore with the help of support
 
-Contact Zerops support on Discord, and we'll place the backup on the container's filesystem for restoration using the `File` driver (see [ClickHouse documentation](https://clickhouse.com/docs/operations/backup) for further info).
+Contact [Zerops support](/help/contacts) on Discord, and we'll place the backup on the container's filesystem for restoration using the `File` driver (see [ClickHouse documentation](https://clickhouse.com/docs/operations/backup) for further info).
 
 :::note
-A simple GUI/API action for backup restoration is on our roadmap for future releases.
+Restoring a backup from the dashboard or the API is on our roadmap for future releases.
 :::
 
-## Troubleshooting
+## If something doesn't work {#troubleshooting}
 
-### Common Issues
+**You can't connect**
 
-#### Connection Problems
-* Verify you're using the correct port for your chosen protocol
-* Check that your service is running and healthy in the Zerops dashboard
-* For HA clusters, try connecting to specific nodes if the main endpoint fails
-* Ensure authentication credentials are correct
+* Verify that you use the correct port for your protocol.
+* Check in the dashboard that the service is running and healthy.
+* In an HA cluster, try a specific node if the main address fails.
+* Check that the user and the password are correct.
 
-#### Replication Issues
-* Verify you're using `ON CLUSTER '{cluster}'` for database operations
-* Confirm tables use `ReplicatedMergeTree` engines
+**Data isn't replicated**
 
-## Learn More
+* Verify that you use `ON CLUSTER '{cluster}'` for database operations.
+* Confirm that tables use `ReplicatedMergeTree` engines.
 
-- [Official ClickHouse Documentation](https://clickhouse.com/docs) - Comprehensive guide to ClickHouse features and SQL syntax
-- [ClickHouse Replication Guide](https://clickhouse.com/docs/engines/table-engines/mergetree-family/replication) - Detailed replication concepts
-- [Distributed DDL Reference](https://clickhouse.com/docs/sql-reference/distributed-ddl) - Cluster operations documentation
+## Create a ClickHouse service {#create}
 
-## Support
+Create it [in the dashboard](/features/create-service#managed-service) or [with zCLI](/features/create-service#zcli), as any other managed service. In an import YAML it looks like this:
 
-For advanced configurations or custom requirements:
-- Join our [Discord community](https://discord.gg/zeropsio)
-- Contact support via [email](mailto:support@zerops.io)
+```yaml
+services:
+  - hostname: analytics
+    type: clickhouse:ha@25.3
+```
+
+ClickHouse has no scaling profiles. Set its limits with `verticalAutoscaling`, see the [import reference](/references/import#service-vertical-autoscaling).
+
+To stop, start or delete the service, see [Stop, start, restart and delete a service](/features/manage-service).
+
+The [official ClickHouse documentation](https://clickhouse.com/docs) describes ClickHouse itself and its SQL.

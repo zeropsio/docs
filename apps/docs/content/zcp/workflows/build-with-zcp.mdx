@@ -1,138 +1,183 @@
 ---
-title: 'Build and ship'
-description: 'The practical choices you control when a coding agent works on a Zerops project.'
+title: 'Build, check and deliver'
+description: 'What to tell a coding agent that works on a Zerops project through ZCP: the result, the runtime layout and the delivery, and what its final answer should contain.'
 ---
 
-Use Build and ship for the decisions that shape normal app work. ZCP MCP gives the agent Zerops project state, platform guidance, project-scoped operations, deploy evidence, and recovery rules. You still decide what should be built, where it should run, how strict the acceptance criteria are, and what happens after proof.
+When you give work to a coding agent connected through ZCP, you ask for a result, choose the runtime layout and the delivery where they matter, and get a final answer with proof or a blocker.
+
+## Ask for a result {#ask}
 
 ```text
 Build a task board.
 Tasks should stay saved after refresh.
 ```
 
-A prompt can be that short when the outcome is enough. Add detail when it changes behavior, architecture, stack, runtime layout, acceptance criteria, credentials, delivery, packaging, or the production release.
+A prompt can be that short when the outcome is enough. ZCP gives the agent the project state, the Zerops knowledge, the operations, the deploy evidence and the rules for recovering from a failed step, so you don't paste a service inventory, the wiring of environment variables, deploy logs or a "deploy and verify" checklist.
 
-The expected output is a verified running change, not only generated files. The agent should prove the request against a real runtime, real managed services when used, and the logs, events, and checks that explain what happened.
-
-## The decisions
-
-<div className="zcp-lifecycle-diagram">
-  <div className="zcp-lifecycle-prompt">
-    <span>Product prompt</span>
-    <code>Build a task board...</code>
-  </div>
-  <div className="zcp-lifecycle-down" aria-hidden="true" />
-  <div className="zcp-lifecycle-flow">
-    <section className="zcp-lifecycle-stage zcp-lifecycle-stage--infra">
-      <h3>1. Runtime layout</h3>
-      <p>Choose where app work should land.</p>
-      <ul>
-        <li>Use existing services</li>
-        <li>Create missing services</li>
-        <li>Pick dev, stage, or linked target</li>
-      </ul>
-    </section>
-    <section className="zcp-lifecycle-stage zcp-lifecycle-stage--dev">
-      <h3>2. Development</h3>
-      <p>The agent gets current state, Zerops knowledge, deploy evidence, and your product instructions.</p>
-    </section>
-    <section className="zcp-lifecycle-stage zcp-lifecycle-stage--delivery">
-      <h3>3. After proof</h3>
-      <p>Decide what happens to verified work.</p>
-      <ul>
-        <li>Direct deploy, git, or CI</li>
-        <li>Optional package bundle</li>
-        <li>Production release</li>
-      </ul>
-    </section>
-  </div>
-</div>
-
-You do not run these steps by hand. They are the parts where your intent changes what the agent should do. If you do not specify a choice, the agent should infer from current project state and ask only when the decision changes cost, credentials, runtime layout, delivery, production risk, or destructive behavior.
-
-## 1. Choose the runtime layout {#choose-the-runtime-layout}
-
-When the app runtime and dependencies are unclear, the workflow prepares the layout before feature work starts. It reads current state, uses existing services when they fit, creates missing runtimes or managed services when needed, and stops when the agent knows where app code belongs.
-
-The main user-facing choice is runtime layout. Let the agent infer it from the project, or name it in the prompt when it matters.
-
-| Runtime layout            | Use when                                                                                  | What to tell the agent                                  |
-| ------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| **Dev**                   | You want one mutable runtime for fast iteration, experiments, or early app work.          | `Build a small Node.js API on dev.`                     |
-| **Dev + stage**           | You want a development runtime plus a separate runtime for review or release rehearsal.  | `Build a Node.js API with PostgreSQL on dev+stage.`     |
-| **Stage / linked target** | You work from local files or a single target runtime and want the workflow to use that target. | `Use appstage as the deploy target for this local app.` |
-
-The layout is about app runtimes, not where the `zcp` binary runs. Remote setup can use any of these layouts from the `zcp@1` workspace. Local setup usually works from local files into a linked stage or app runtime.
-
-Managed services such as PostgreSQL, Valkey, queues, search, storage, or mail are dependencies. The agent gets their state and wiring patterns, but app code deploys to runtime services.
-
-## 2. Development {#develop-with-live-project-context}
-
-Development is still a normal coding conversation with the agent. You describe the product behavior, stack constraints, acceptance criteria, and anything the agent must not guess.
-
-MCP adds the Zerops side of that conversation: current project state, platform knowledge, project-scoped operations, deploy/log evidence, verification checks, recovery rules, and saved work state. Because of that, you usually do not paste service inventory, env wiring, deploy logs, or a "deploy and verify" checklist into the prompt.
-
-The useful things to name are:
+Longer, detailed prompts are fine for larger engineering work. Add detail when it changes behavior, architecture, stack, runtime layout, acceptance criteria, credentials, delivery, packaging, or the production release. The useful things to name are:
 
 - the behavior you want and how it should be verified,
 - stack, framework, managed-service, or runtime target preferences,
 - whether the agent should inspect or continue existing work first,
 - approval boundaries for cost, credentials, data, production, or destructive actions.
 
-Expect the agent to ask when one of those choices is missing. Otherwise, it should use project context while it works and finish with proof or a blocker.
-
-## 3. Choose delivery after proof {#choose-delivery-after-proof}
-
-Delivery preference is how app work closes after there is a verified result. Include it in the original prompt or set it later.
-
-The first functional deploy is still direct so the agent can prove the app runs. Delivery preference decides what happens after that proof and how later sessions should finish similar work.
-
-| Delivery preference    | What it means                                                                                      | What to tell the agent                                                      |
-| ---------------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| **Keep direct deploy** | The agent keeps deploying directly to the target runtime for fast dev/stage iteration.             | `Keep direct deploy for now.`                                               |
-| **Push to git**        | The agent commits and pushes working changes to the configured repository.                         | `When the app works, push changes to git@github.com:my-org/task-board.git.` |
-| **CI / handoff**       | A repository integration, GitHub Actions workflow, release process, or human owns the next deploy. | `Set up GitHub Actions delivery for future deploys after the app works.`    |
-
-The workflow records the delivery choice so later work can follow it. Git credentials, CI secrets, and production credentials are separate from `ZCP_API_KEY`; see [Tokens and credentials](/zcp/security/tokens-and-project-access).
-
-## 4. Package a verified runtime {#package-a-verified-runtime}
-
-After a runtime is verified, you can ask the agent to prepare it as a re-importable Zerops project bundle. Use this when the app should become a reusable starter, customer handoff, demo project, or clean staging project.
-
-The prompt can be one sentence:
+For example:
 
 ```text
-Package appstage as a buildFromGit import bundle, commit it, and push it to git so I can import it into a fresh Zerops project.
+In this Laravel app, add a task board backed by the existing PostgreSQL service.
+A user can create a task, refresh the page, and still see it.
 ```
 
-The export workflow prepares `zerops-project-import.yaml` and `zerops.yaml` in the same git repo as the app. The import file contains one runtime with `buildFromGit:` pointing back to that repo, plus managed services needed for Zerops env references to resolve when the bundle is imported into a fresh project.
+If you do not specify a choice, the agent should infer it from the current project state. It should ask only when the decision changes cost, credentials, runtime layout, delivery, production risk, or destructive behavior. Otherwise it finishes with proof or a blocker.
 
-The agent may still ask which runtime to package, which half of a dev+stage pair to use, how to classify project env vars, or how to configure git push. Once pushed, the target project can import the bundle from the dashboard or with `zcli project project-import zerops-project-import.yaml`.
+When the app needs a credential from someone else, such as a key for Stripe, OpenAI or Mailgun, the agent can prepare the environment variables with placeholders. You supply the values.
 
-Packaging is not the next deploy of the same app. For the next app change, keep using the normal build/deploy/verify loop. Use packaging when the output you want is a git-backed import bundle; see [Package a running service](/zcp/workflows/package-running-service).
+<a id="develop-with-live-project-context"></a>
 
-## 5. Prepare the production release {#prepare-production-release}
+The expected output is a verified running change, not only generated files. The agent should prove the request against a real runtime, real managed services when used, and the logs, events, and checks that explain what happened.
 
-The production release is where authority changes. The agent prepares verified work and release evidence; production execution belongs to Zerops project settings, CI, release tooling, or a deliberate human action with production credentials.
+App work often changes source code and Zerops wiring together: app files, `zerops.yaml`, references to the environment variables of managed services, migrations, seeds, framework config, start commands, ports and public access. The guidance matters because service references, build and deploy behavior, public access, scaling, and the way environment variables resolve on Zerops do not follow Docker Compose or Kubernetes conventions.
 
-The useful split is:
+## Runtime layout {#choose-the-runtime-layout}
 
-| Job | How often | What happens |
-| --- | --- | --- |
-| **Production infrastructure** | Once per production project | Export the verified project as YAML in the GUI, edit it for production, then import it as a new project. |
-| **Production deploy trigger** | Once per production runtime | Connect the production runtime to git, usually with a tag trigger. |
-| **Production release** | Every release | Verify in dev/stage, push source to git, then trigger production through your tag or release process. |
+The runtime layout says which app runtime services the work uses. When the app runtime and its dependencies are unclear, the agent settles them in [Bootstrap](/zcp/overview#the-work-loop), the first phase of a run, before feature work starts. It reads the current state, uses existing services when they fit, creates missing runtimes or managed services when needed, and stops when it knows where app code belongs.
 
-Production should be a separate Zerops project without a `zcp` service. Production credentials are not `ZCP_API_KEY`; keep them in CI or release tooling. For the full release guide, see [Promote to production](/zcp/workflows/promote-to-production).
+Let the agent infer the layout from the project, or name it in the prompt when it matters.
 
-## What the final answer should contain
+- **Dev.** Use it when you want one mutable runtime for fast iteration, experiments, or early app work. Tell the agent: `Build a small Node.js API on dev.`
+- **Dev + stage.** Use it when you want a development runtime plus a separate runtime for review or release rehearsal. Tell the agent: `Build a Node.js API with PostgreSQL on dev+stage.`
+- **Stage / linked target.** Use it when you work from files on your computer or a single target runtime and want the workflow to use that target. Tell the agent: `Use appstage as the deploy target for this local app.`
+
+In workflow status and handoffs, the layouts have exact labels:
+
+- `standard`: a dev runtime plus an explicit stage runtime.
+- `dev`: one mutable development runtime.
+- `simple`: one runtime with no dev and stage split.
+- `local-stage`: a source directory on your computer linked to one Zerops runtime as deploy target.
+- `local-only`: a source directory on your computer with no linked runtime yet.
+
+In `standard`, stage is explicit. Work scoped to `appdev` does not silently touch `appstage`. A release or stage verification happens when you ask for it.
+
+The layout is about app runtimes, not where the `zcp` binary runs. The hosted workspace can use any of these layouts. Local setup usually works from the files on your computer into a linked stage or app runtime.
+
+A service’s scaling mode is a different thing. It is the deployment mode of a managed service, highly available or not. You choose it with the variant of the service type, before the version: `postgresql:ha@17` or `postgresql:single@17`, in ZCP and in an [import file](/references/import) alike. Older workflows call the two modes `HA` and `NON_HA`. The mode doesn’t change the runtime layout.
+
+Managed services such as PostgreSQL, Valkey, queues, search or storage are dependencies. The agent gets their state and wiring patterns, but app code deploys to runtime services. Stage is not production: keep production in [a project of its own](/cloud/production#own-project).
+
+## Delivery {#choose-delivery-after-proof}
+
+Delivery is how app work closes after there is a verified result. Include it in the original prompt or set it later.
+
+The first functional deploy is always a direct deploy: the agent deploys with ZCP’s tools, with no repository or CI in between. That way the agent has a running result to verify. A repository push or CI handoff can follow, but it should not replace the first proof.
+
+- **Keep direct deploy** (label `auto`). The agent keeps deploying directly to the target runtime for fast dev and stage iteration. Tell the agent: `Keep direct deploy for now.`
+- **Push to git** (label `git-push`). The agent commits and pushes working changes to the configured repository. Any resulting build still needs observation and verification. Tell the agent: `When the app works, push changes to git@github.com:my-org/task-board.git.`
+- **CI or handoff** (label `manual`). A repository integration, GitHub Actions workflow, release process, or person owns the next deploy. The workflow records evidence but does not start the next deploy. Tell the agent: `Set up GitHub Actions delivery for future deploys after the app works.`
+
+The workflow records the delivery choice so later work can follow it. Git credentials, CI secrets, and production credentials are separate from `ZCP_API_KEY`. See [which credential does what](/zcp/security/tokens-and-project-access#credential-map).
+
+Some development runtimes need an explicit start or restart after a deploy. Runtimes with a built-in web server do not need a separate dev-server step unless the framework requires one.
+
+## What the final answer should contain {#completion-evidence}
 
 For a completed app task, the agent should report:
 
 - the runtime service it changed,
 - the deploy or verification target,
+- the deploy and the reachability check that passed,
+- the [Bootstrap route](/zcp/reference/troubleshooting#labels), if services had to be set up,
 - the URL, endpoint, UI state, job result, or stored data that proves the requested behavior,
-- managed services, env vars, or delivery settings it touched,
+- managed services, environment variables, or delivery settings it touched,
 - the delivery preference, packaging output, or production release state that now applies.
 
-If the task is incomplete, the final answer should name the blocker, the evidence read, what was tried, and the decision or credential needed from you.
+What counts as proof depends on the task:
+
+- **An API:** a JSON response from the requested endpoint and stored data behind it.
+- **A worker:** a processed job and the resulting database or object-storage state.
+- **A staging request:** proof on the stage runtime, not only on dev.
+
+Reachability and requested behavior are separate. A green deploy with a broken route is not done.
+
+If the task is incomplete, the final answer should name the blocker, the evidence read, what was tried, and the decision or credential needed from you. Useful blockers are a missing credential, a missing decision, an unsupported runtime choice, or a repeated failure the agent could not recover from.
+
+## Package a running service {#package-a-verified-runtime}
+
+Packaging turns a verified runtime into a bundle that another Zerops project can import. It is a handoff or reuse task after the app already works, not the way to deploy the next change.
+
+```text
+Package appstage as a buildFromGit import bundle, commit it, and push it to git so I can import it into a fresh Zerops project.
+```
+
+The result is a single git repository that contains the app source, [`zerops.yaml`](/zerops-yaml/specification), and a project [import file](/references/import) named `zerops-project-import.yaml`. The import file uses `buildFromGit:` so a fresh Zerops project can rebuild the app from the repository instead of carrying source code inside YAML.
+
+:::caution The repository must be public
+An import with `buildFromGit` clones the repository without credentials. A private repository [fails at clone time](/references/import).
+:::
+
+Packaging starts from a deployed Zerops runtime. If important source changes exist only on your computer, deploy or push them first so the runtime and the repository match what you want to package.
+
+### When to package {#when-to-package}
+
+Package a runtime when you need:
+
+- a running runtime and its managed dependencies reproduced in another Zerops project,
+- a reusable starter, demo, handoff, customer project, or clean staging baseline,
+- a repo commit that carries the Zerops import shape next to the app source,
+- the destination project to build from git.
+
+Do not use packaging for:
+
+- the next app deploy. Use the normal build, deploy, and verify loop.
+- the production release. Production needs its own infrastructure, credentials, domains, and release trigger. Packaging does not decide production infrastructure or release policy.
+- moving managed-service data. Backups and restores are separate.
+
+### What the agent prepares {#what-the-agent-prepares}
+
+The agent packages **one** runtime. If the project has dev and stage runtimes, it asks which one to use, because they can have different values of environment variables, start commands, or `setup:` blocks.
+
+Managed services come along as dependencies when the runtime's `zerops.yaml` refers to their environment variables. You do not pick databases, caches, queues, or search services one by one.
+
+The workflow then prepares:
+
+- `zerops-project-import.yaml`: the project and service shape for the destination project. It contains one runtime with `buildFromGit:` pointing back to the repository, plus the managed services needed for those references to resolve.
+- `zerops.yaml`: the runtime build and run configuration.
+- a git commit and push when git delivery is configured or explicitly requested.
+
+If the runtime has no usable `zerops.yaml` or git remote, the agent has to fix that first. The agent may also ask how to classify the project’s environment variables or how to configure git push.
+
+### Review the environment variables {#env-vars-need-review}
+
+The project’s environment variables are the main place where the agent may ask you to decide. Each value gets one bucket:
+
+- **`infrastructure`.** For values derived from managed services, such as database or cache references. In the bundle: omitted from the project’s variables. The new managed service provides fresh values.
+- **`auto-secret`.** For app-owned signing or encryption keys that can be regenerated. In the bundle: a fresh generated secret on import.
+- **`external-secret`.** For third-party credentials such as Stripe, OpenAI, Mailgun, or GitHub. In the bundle: a `REPLACE_ME` placeholder.
+- **`plain-config`.** For literal non-secret configuration such as log level, feature flags, or public app settings. In the bundle: copied as-is.
+
+A variable’s name alone doesn’t say which bucket it belongs to. The agent should inspect source code and ask when classification changes behavior.
+
+:::warning Keys that protect existing data
+Regenerating a Laravel `APP_KEY`, Django `SECRET_KEY`, or session secret can break existing encrypted state. If state continuity matters, carry the existing value instead of generating a new one.
+:::
+
+### What isn't included {#what-is-not-included}
+
+- **Managed-service data:** restore from a [backup](/features/backup) or another migration path.
+- **Real third-party secrets:** fill the placeholders in the destination project before deploying.
+- **Production domains, scaling, backups, and release triggers:** configure them in the destination project.
+- **A repeatable production release process:** use your CI or release workflow.
+
+### Use the bundle {#use-the-bundle}
+
+After the bundle is pushed, import `zerops-project-import.yaml` in the destination project through the dashboard or with `zcli project project-import zerops-project-import.yaml`.
+
+Before opening the new project to users:
+
+- fill `REPLACE_ME` values,
+- restore or seed data when needed,
+- review service scaling and public access,
+- run a normal deploy and verification pass in the destination project.
+
+## Release to production {#prepare-production-release}
+
+The agent prepares verified work and release evidence. The release itself belongs to a separate production project and to a person or a pipeline with production credentials. [Take your app to production](/cloud/production) has the steps.

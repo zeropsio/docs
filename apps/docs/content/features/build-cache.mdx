@@ -1,11 +1,11 @@
 ---
-title: Understanding Zerops Build Cache
-description: Speed up your CI/CD pipeline with Zerops build cache - learn configuration, invalidation triggers, and optimization techniques for faster builds.
+title: Build cache
+description: What Zerops keeps between two builds, how to choose it with build.cache in zerops.yaml, and when the cache is cleared.
 ---
 
-The build cache keeps parts of a build for the next one, so that your build commands don't download or compile everything again.
+The build cache keeps parts of a build for the next one, so that your build commands don't download or compile everything again. You set it with `build.cache` in [zerops.yaml](/zerops-yaml/specification#cache-).
 
-## Architecture Overview
+## What is kept {#architecture-overview}
 
 Two things can survive a build:
 
@@ -14,49 +14,37 @@ Two things can survive a build:
 
 What Zerops keeps depends on `build.cache` and on whether the build has `prepareCommands`:
 
-| `build.cache` | Build container | Files in `/build/source` |
-|---|---|---|
-| A path or a list of paths | Kept | Only the listed paths are kept |
-| `true` | Kept | Removed |
-| `false` or not set, with `build.prepareCommands` | Kept | Removed |
-| `false` or not set, without `build.prepareCommands` | Deleted | Removed |
+- **A path or a list of paths:** the build container is kept. In `/build/source`, only the listed paths are kept.
+- **`true`:** the build container is kept. The files in `/build/source` are removed.
+- **`false` or not set, with `build.prepareCommands`:** the build container is kept. The files in `/build/source` are removed.
+- **`false` or not set, without `build.prepareCommands`:** the build container is deleted, and the files in `/build/source` are removed.
 
 While Zerops keeps the build container, it doesn't run `build.prepareCommands` again.
 When the cache is [invalidated](#cache-invalidation-reference), both the container and the cached paths are lost.
 
-### Cache Implementation
+### How the cache is stored {#cache-implementation}
 
-The caching mechanism is implemented through an efficient file movement strategy. This approach ensures near-instantaneous cache operations through simple directory relocation within the container, implementing the following characteristics:
+Zerops caches files by moving them inside the build container, which makes cache operations nearly instant:
 
-- Files are moved between `/build/source` and `/build/cache` using container-level rename operations
-- No packaging, compression, or network transfer is involved
-- Cache preservation is achieved through simple directory relocation within the container
-- Files maintain their original state and permissions throughout the process
+- Files are moved between `/build/source` and `/build/cache` with rename operations inside the container.
+- No packaging, compression or network transfer is involved.
+- Files keep their original state and permissions throughout the process.
 
-:::note
-See detailed [build process lifecycle](#build-process-lifecycle).
-:::
+See [what happens during a build](#build-process-lifecycle) for the order of the steps.
 
-## Configuration Guide
+## The fields in zerops.yaml {#configuration-guide}
 
-### Essential zerops.yaml Fields
+### Fields that matter {#essential-zeropsyaml-fields}
 
-The following fields in `zerops.yaml` affect build cache behavior:
+These fields of `zerops.yaml` affect the build cache:
 
-**Direct Cache Configuration**:
-- `build.cache`: Explicitly defines what should be cached through paths or patterns
+- `build.cache` defines what is cached, as paths or patterns.
+- `build.base` (the operating system and the preinstalled runtimes) and `build.prepareCommands` (system preparation and installation of dependencies) clear the cache when you change them.
+- `build.buildCommands` produce the build artifact that is deployed.
 
-**Cache Invalidation Triggers**:
-These parameters trigger cache invalidation when modified:
-- `build.base`: Operating system, pre-installed software stacks and runtimes
-- `build.prepareCommands`: System preparation and dependency installation
+## Two ways to set the cache {#cache-configuration-patterns}
 
-**Build Artifact Generation**:
-- `build.buildCommands`: Generates the build artifact that will be deployed.
-
-## Cache Configuration Patterns
-
-### Pattern 1: Keep the build container
+### Keep the build container {#pattern-1-keep-the-build-container}
 
 ```yaml
 build:
@@ -68,7 +56,8 @@ It doesn't keep anything inside `/build/source`, so it doesn't cache `node_modul
 
 `cache: false` is the same as leaving `cache` out. It doesn't turn the cache off when the build has `prepareCommands`, see [current pitfalls](#current-pitfalls).
 
-### Pattern 2: Path-Specific Caching
+### Cache paths {#pattern-2-path-specific-caching}
+
 ```yaml
 # Single path
 build:
@@ -84,19 +73,20 @@ build:
 
 Listed paths are kept in addition to the build container, so everything outside `/build/source` is cached as well.
 
-Execution flow:
-1. Source code extraction to `/build/source`
-2. Cached content restoration from the previous build (no-clobber mode - source files take precedence)
-3. Build command execution
-4. Specified path preservation in `/build/cache`
+What happens:
+
+1. The source code is extracted to `/build/source`.
+2. The cached content of the previous build is restored. It never overwrites a file: where both exist, the source file takes precedence.
+3. The build commands run.
+4. The listed paths are kept in `/build/cache`.
 
 :::tip
-Ideal for non-versioned dependencies in your working directory (e.g., `node_modules`, `vendor`, `.venv`).
+This is ideal for dependencies in your working directory that aren't in the repository, for example `node_modules`, `vendor` or `.venv`.
 :::
 
-## Path Pattern Reference
+## Path patterns {#path-pattern-reference}
 
-Zerops supports [Go's filepath.Match](https://pkg.go.dev/path/filepath#Match) syntax. Consider this example structure:
+Zerops supports the syntax of [Go's filepath.Match](https://pkg.go.dev/path/filepath#Match). Consider this example structure:
 
 ```
 ├── node_modules/
@@ -108,7 +98,7 @@ Zerops supports [Go's filepath.Match](https://pkg.go.dev/path/filepath#Match) sy
     └── file3.md
 ```
 
-Pattern examples and matches:
+Patterns and what they match:
 ```yaml
 build:
   cache:
@@ -118,44 +108,45 @@ build:
 ```
 
 :::note
-All patterns resolve relative to `/build/source`. Path variations like `./node_modules`, `node_modules`, and `node_modules/` are treated identically.
+All patterns are relative to `/build/source`. The variations `./node_modules`, `node_modules` and `node_modules/` are treated identically.
 :::
 
-## Build Process Lifecycle
+## What happens during a build {#build-process-lifecycle}
 
-1. **Initialization Phase**
-   - Build container startup
-   - Builder process launch
-   - Source code loading into `/build/source`
+<Diagram name="cache" />
 
-2. **Cache Restoration Phase**
-   - Cached file movement to `/build/source` (no-clobber mode)
-   - Source file precedence handling
-   - Conflict logging (no build interruption)
-   - Cache directory cleanup
+1. **Initialization**
+   - The build container starts.
+   - The builder process launches.
+   - The source code is loaded into `/build/source`.
+2. **Cache restoration**
+   - Cached files are moved to `/build/source`, without overwriting anything.
+   - Where a cached file and a source file collide, the source file takes precedence.
+   - Conflicts are logged and don't interrupt the build.
+   - The cache directory is cleaned up.
+3. **Build**
+   - The build commands run.
+   - The artifact is packaged (`build.deployFiles`).
+4. **Cache preservation**
+   - The files to cache are moved outside `/build/source`.
+   - The `/build/source` directory is cleaned up.
+   - The build container is stopped and kept, or deleted when [nothing is cached](#architecture-overview).
 
-3. **Build Execution Phase**
-   - Build command processing
-   - Artifact packaging (`build.deployFiles`)
+## When the cache is cleared {#cache-invalidation-reference}
 
-4. **Cache Preservation Phase**
-   - Specific cache files movement outside `/build/source`
-   - `/build/source` directory cleanup
-   - Build container is stopped and kept, or deleted when [nothing is cached](#architecture-overview)
+The build cache is cleared, or invalidated, in these cases:
 
-## Cache Invalidation Reference
-
-The build cache invalidates under these conditions:
-
-1. **Manual Triggers**
+1. **You clear it**
    - API call: `DELETE /service-stack/{id}/build-cache`
-   - GUI: open the service, choose **Pipelines & CI / CD settings** and click **Clear build cache** in the **Pipeline history** section. The button is shown only when the service has a build cache.
+   - Dashboard: open the service, choose **Pipelines & CI / CD settings** and click **Clear build cache** in the **Pipeline history** section. The button is shown only when the service has a build cache.
 
-2. **Version Management**
-   - Backup app version activation via `PUT /app-version/{id}/deploy`
+   <Shot name="pipeline-history" alt="The Pipeline history section with the Clear build cache button" />
 
-3. **Configuration Changes**
-   Any modifications to:
+2. **You activate an archived version**
+   - Activation of a backup app version via `PUT /app-version/{id}/deploy`, see [Restore an archived version](/features/pipeline#restore-an-archived-version)
+
+3. **The configuration changes**
+   Any change of:
    ```yaml
    build.base
    build.prepareCommands
@@ -163,16 +154,16 @@ The build cache invalidates under these conditions:
 
 After Zerops updates a base image, clear the build cache to make sure that the next build uses the updated image.
 
-### Build cache vs runtime prepare cache
+### Build cache and runtime prepare cache {#build-cache-vs-runtime-prepare-cache}
 
 The build cache holds the build environment.
 The runtime prepare cache is a separate cache. It holds the [custom runtime image](/features/pipeline#custom-runtime-image-caching) that Zerops creates from `run.prepareCommands`.
 Clearing one cache doesn't clear the other.
 To clear the runtime prepare cache, follow the steps in [manual cache invalidation](/features/pipeline#manual-cache-invalidation).
 
-### Current Pitfalls
+### Current pitfalls {#current-pitfalls}
 
-The current implementation has some important characteristics:
+Two things in the current implementation can surprise you:
 
 1. **`cache: false` with `prepareCommands`**
    ```yaml
@@ -188,7 +179,7 @@ The current implementation has some important characteristics:
    Zerops keeps the build container because of the `prepareCommands`, so the Go modules outside `/build/source` stay cached even with `cache: false`.
    For a build without any cache, [clear the build cache](#cache-invalidation-reference) first.
 
-2. **Cascade Invalidation**
+2. **A change of `prepareCommands` clears everything**
    ```yaml
    build:
      base: alpine/nodejs@22
@@ -201,11 +192,11 @@ The current implementation has some important characteristics:
      cache:
        - node_modules
    ```
-   Modifying `prepareCommands` invalidates the whole cache, including the cached `node_modules`.
+   Changing `prepareCommands` clears the whole cache, including the cached `node_modules`.
 
-## Real-World Implementation Examples
+## Examples {#real-world-implementation-examples}
 
-### Node.js Project with TypeScript
+### Node.js project with TypeScript {#nodejs-project-with-typescript}
 ```yaml
 build:
   base: alpine/nodejs@22
@@ -219,7 +210,7 @@ build:
     - package-lock.json
 ```
 
-### Go Project with Multiple Dependencies
+### Go project with multiple dependencies {#go-project-with-multiple-dependencies}
 ```yaml
 build:
   base: alpine/go@1
@@ -231,7 +222,7 @@ build:
   cache: true  # Go stores its modules outside /build/source
 ```
 
-### PHP/Laravel Project
+### PHP/Laravel project {#phplaravel-project}
 ```yaml
 build:
   base: alpine/php@8.3
@@ -243,26 +234,27 @@ build:
     - composer.lock
 ```
 
-## Debugging and Monitoring
+## Check what the cache did {#debugging-and-monitoring}
 
-* **Build Logs**
-   - Cache operations are detailed in build logs
-   - File conflicts during restoration are logged
-   - Cache preservation status is visible
+The [build log](/references/logging#build-logs) shows:
 
-## Implementation Best Practices
+- the cache operations in detail,
+- file conflicts during restoration,
+- whether the cache was preserved.
 
-### Cache Strategy Optimization
+If a build behaves strangely or uses wrong versions of dependencies, old data in the cache can be the cause. [Clear the build cache](#cache-invalidation-reference) and build again. The next build starts clean and runs the `prepareCommands` again.
 
-1. **Stable Prepare Commands**
-   - Maintain stable `prepareCommands` to prevent cache invalidation
-   - Group related prepare commands logically
+## Good practice {#implementation-best-practices}
 
-2. **Performance Optimization**:
-   - Cache package manager lock files alongside dependency directories
-   - Use `cache: true` for languages with global package managers, and paths for dependencies in your working directory
+### Choose what to cache {#cache-strategy-optimization}
 
-3. **Performance Tuning**
-   - Monitor build logs for cache operations and potential conflicts
-   - Use explicit patterns for precise control
-   - Don't over-optimize – the system handles large caches efficiently
+1. **Keep `prepareCommands` stable**
+   - A change clears the cache, so change them rarely.
+   - Group related prepare commands logically.
+2. **Cache the right things**
+   - Cache the lock files of the package manager alongside the dependency directories.
+   - Use `cache: true` for languages with global package managers, and paths for dependencies in your working directory.
+3. **Tune**
+   - Watch the build logs for cache operations and potential conflicts.
+   - Use explicit patterns for precise control.
+   - Don't over-optimize. The system handles large caches efficiently.

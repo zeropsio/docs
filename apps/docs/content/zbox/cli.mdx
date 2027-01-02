@@ -1,0 +1,118 @@
+---
+title: zbox CLI and MCP server
+description: The zbox command line of Zerops Box - ways to install and log in, output and exit codes, several workspaces, use in scripts and CI, and the MCP server for AI agents.
+---
+
+With the `zbox` command line you work with sandboxes from a terminal and in scripts and CI, and its MCP server hands sandboxes to an AI agent.
+
+[Your first sandbox](/zbox/getting-started) has the shortest way to install the CLI and log in. Every command explains itself with `--help`, and `zbox --help` lists the commands by task. The rules below hold for all of them.
+
+## Install {#install}
+
+The install scripts are in [Your first sandbox](/zbox/getting-started#install-the-zbox-cli). Both scripts accept two environment variables: `ZBOX_VERSION` installs a specific release (for example `v0.24`) instead of the latest one, and `ZBOX_INSTALL_DIR` sets the install directory. Pre-releases (tags with a hyphen, like `v0.24-rc1`) are only installed when `ZBOX_VERSION` names them.
+
+You can also download a binary and `checksums.txt` from the [releases page](https://github.com/zeropsio/zbox-cli/releases) by hand, or install from source with Go 1.25 or newer:
+
+```bash
+go install github.com/zeropsio/zbox-cli/cmd/zbox@latest
+```
+
+Run `zbox --version` to check the installed version.
+
+## Log in {#log-in}
+
+`zbox login` signs you in through the browser. Two other ways suit machines without one:
+
+```bash
+zbox login
+# or store a personal access token created in the Zerops dashboard
+zbox login --token <personal-access-token>
+# or log in from the terminal with your email, the password is asked for
+zbox login --email you@example.com
+```
+
+See [Personal access tokens](/references/cli#personal-access-tokens) for how to create a token. The token and the email login suit machines without a browser. The email login can't answer two-factor authentication, so with 2FA on use the browser or a token. `zbox register --email` creates the account from the terminal in the same way.
+
+## Output and exit codes
+
+On a terminal the CLI prints tables. When stdout is a pipe or a file, it prints tab-separated values with one header line. `--json` prints the API objects as they are, and `-q` (`--quiet`) prints only ids, one per line. Progress and hints go to stderr. Under `--json`, an error is one JSON object on stderr, `{"error": {"code", "message", "status", "meta", "exitCode"}}`, with the API's [error code](/zbox/api#errors) and HTTP status when the API answered.
+
+```bash
+id=$(zbox new -q --template dev)
+zbox get "$id" --json
+```
+
+| Exit code | Meaning |
+|---|---|
+| 0 | OK |
+| 1 | Failed, for example a failed operation |
+| 2 | Wrong usage: bad flags or arguments, a request the API refused as invalid, a missing `--yes` |
+| 3 | Not found |
+| 4 | Conflict: the sandbox's state does not allow it, a name is taken, an operation is in progress |
+| 5 | Timed out waiting, the work may go on |
+| 6 | Not authorized: no login, no workspace, a rejected key or token, a token whose scopes don't cover the command |
+| 7 | Unavailable: the workspace is not reachable or is full, retry later |
+| 125 | `zbox exec` itself failed |
+| 130 | Interrupted |
+
+`zbox exec` exits with the command's own exit code, see [run a command](/zbox/commands#run-a-command).
+
+Commands that delete something (`remove`, `base remove`, `workspace teardown`, and so on) ask for confirmation on a terminal. Without a terminal they refuse with exit code 2 unless you pass `--yes` (`-y`).
+
+## Several workspaces
+
+The CLI remembers the workspaces you have used and keeps one as current. Commands work on the current one.
+
+```bash
+# the Box Workspace services in every organization of your Zerops account, and the ones stored here
+zbox workspace list
+# store a workspace of your account; it is reached through Zerops, no key is stored
+zbox workspace authorize <service-id>
+# store a workspace outside your account by its API URL and its key or a token
+zbox workspace use https://box-1a2-8080.prg1.zerops.app --api-key <key-or-token>
+# make another stored workspace the current one
+zbox workspace switch <name>
+# work on another stored workspace for one command only
+zbox list --workspace <name>
+# drop the current workspace from the CLI, nothing is deleted
+zbox workspace forget
+```
+
+`zbox workspace use` stores the key or token in the CLI's configuration file. `ZBOX_WORKSPACE=<name>` in the environment does the same as `--workspace`.
+
+## Scripts, CI and sandboxes
+
+These environment variables override what the CLI has stored, for scripts and CI:
+
+| Variable | What it does |
+|---|---|
+| `ZBOX_WORKSPACE_URL` and `ZBOX_API_KEY` | Work on the workspace at this API URL with this key or [token](/zbox/access#scoped-tokens), ignoring the stored ones. Set both or neither. |
+| `ZBOX_TOKEN` | A Zerops [personal access token](/references/cli#personal-access-tokens) used instead of the stored login, for commands such as `zbox setup` and `zbox workspace teardown` |
+| `ZBOX_CONFIG` | Path of the configuration file, `~/.config/zbox/config.json` by default |
+
+The URL and key pair is the simplest way for CI, and for a sandbox that should manage its own workspace. Give them a [scoped token](/zbox/access#scoped-tokens) rather than the API key. A sandbox reaches its workspace's API only through the public API URL, so it needs a [network mode](/zbox/networking#egress) with internet access.
+
+```bash
+ZBOX_WORKSPACE_URL=https://zbox-6da-8080.prg1.zerops.app ZBOX_API_KEY=<key> zbox list
+```
+
+## MCP server
+
+`zbox mcp` serves the current workspace as an MCP server on stdio, so an AI agent can run code in sandboxes. Register it in Claude Code:
+
+```bash
+claude mcp add zbox -- zbox mcp
+# spawn the sandboxes from the template "dev"
+claude mcp add zbox -- zbox mcp --template dev
+```
+
+Any MCP client that starts a stdio server can run the same command. It has two tools:
+
+- `run_code` runs `code` in `python` (the default), `javascript` or `bash`, in `/workspace`, and answers its stdout, stderr and exit code. The image needs `python3`, `node` or `bash` for that. Without `sandbox_id`, every call creates a fresh sandbox named `mcp-<time>` and terminates it afterwards. With `keep: true` the sandbox stays and the answer carries its id, which later calls pass as `sandbox_id` to continue in it. `timeout_seconds` is at most 50.
+- `kill_sandbox` terminates a sandbox kept by `run_code`.
+
+Sandboxes come from `--template` or `--base`. Without either, they come from the first ready template, or from the only ready base when there is no template. Their network mode is `project_internet` unless you pass `--network`. The server uses the CLI's current workspace, or the one `--workspace` or the environment variables above name.
+
+:::caution Kept sandboxes outlive the session
+A sandbox kept with `keep: true` keeps running after the agent session ends and holds its share of the workspace until `kill_sandbox` or `zbox remove` terminates it. Check with `zbox list`.
+:::

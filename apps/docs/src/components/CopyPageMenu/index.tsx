@@ -1,9 +1,13 @@
 import React, { useState } from "react"
 import { useLocation } from "@docusaurus/router"
+import { useDoc } from "@docusaurus/theme-common/internal"
 
+/** What can be done with the page as a whole: copy it, read its source, edit it. */
 export function CopyPageMenu() {
   const [copyFeedback, setCopyFeedback] = useState(false)
   const location = useLocation()
+  const { metadata, frontMatter } = useDoc()
+  const editUrl = frontMatter.hide_footer ? undefined : metadata.editUrl
 
   const mdPath = `${location.pathname}.md`
 
@@ -78,6 +82,14 @@ export function CopyPageMenu() {
         </svg>
         View as Markdown
       </button>
+      {editUrl && (
+        <a className="copy-page-menu__item" href={editUrl} target="_blank" rel="noreferrer noopener">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M9.5 3.5l3 3M2.5 13.5l.7-3.2 7.6-7.6a1.4 1.4 0 0 1 2 0l.5.5a1.4 1.4 0 0 1 0 2l-7.6 7.6-3.2.7Z" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          Edit this page
+        </a>
+      )}
     </div>
   )
 }

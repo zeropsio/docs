@@ -2073,7 +2073,7 @@ function workspace(surface, prints, compact) {
             412,
             385,
             [
-              'Each Draft has its own sandbox,',
+              'Each Draft has its own container,',
               'Git branch and dev server. Drafts',
               'can run side by side.',
             ],

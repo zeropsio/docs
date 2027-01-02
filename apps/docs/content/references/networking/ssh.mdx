@@ -1,63 +1,45 @@
 ---
-title: Connecting to Your Service via SSH
-description: Learn how to establish SSH connections to your services using VPN and configure access controls
+title: SSH
+description: Open a shell in a running container of a Zerops service, through the web terminal or over SSH, and control who may connect.
 ---
 
-import { Dropdown, DropdownItem } from '/src/components/Dropdown';
+You can open a shell in a running container when you need to look inside a service to debug it, and control who may do that.
 
-:::important
+:::important Which services
 SSH access is available only for runtime services and web servers.
-
 Database services, message brokers, and object storage are **not accessible** via SSH.
 :::
 
-:::warning Non-Persistent Changes
-SSH connections should not be used for making persistent changes to your service:
+## Two ways in {#connection-methods}
 
-- In a service with [several containers](/features/scaling#horizontal-scaling-runtime-services-and-linux-containers), changes via SSH affect only the current container
-- Container replacements or scaling events will deploy the original application version
-- For persistent changes across all containers, use:
-  - [`run.prepareCommands`](/zerops-yaml/specification#preparecommands--1)
-  - [`run.initCommands`](/zerops-yaml/specification#initcommands-)
-:::
+- **Web terminal.** It runs in the dashboard, in your browser, and needs nothing. It is best for quick debugging and emergency access. [SSH isolation](#ssh-access-control) can't block it: it's always available.
+- **SSH.** It runs in your own terminal and needs [zCLI](/references/cli) and the [VPN](/references/networking/vpn). It is best for full SSH and long sessions. [SSH isolation](#ssh-access-control) can block it.
 
-## Connection Methods
+<Diagram name="ssh" />
 
-You can connect to your services using two methods:
+### Web terminal {#web-terminal-always-available}
 
-### Web Terminal (Always Available)
-For quick debugging and inspection, use the **Remote Web Terminal** available in each service's detail page. This browser-based terminal:
-- **Always accessible** regardless of [SSH isolation](#ssh-access-control) settings
-- Requires no VPN setup
-- Provides instant access to your containers
-- Perfect for quick debugging sessions and emergency access
+Open the detail page of a service and choose **Remote Web Terminal**. A shell in one of its containers opens right in the browser.
 
-### SSH via VPN (Full Access)
-For full SSH capabilities and persistent connections, connect through the [Zerops VPN](/references/networking/vpn).
+<Shot name="service-terminal" alt="The web terminal of a container" />
 
-## Setting Up SSH Access
+### SSH over the VPN {#setting-up-ssh-access}
 
-### 1. Configure VPN Connection (For SSH Access)
-
-The [Zerops CLI (zCLI)](/references/cli) comes bundled with the [Zerops VPN](/references/networking/vpn) client. To connect to your [Zerops project](/features/infrastructure#projects):
-
-1. [Install and configure zCLI](/references/cli)
-2. [Initialize the Zerops VPN connection](/references/networking/vpn#start-vpn)
-
-### 2. Establish SSH Connection via VPN
-
-Once your VPN session is active, you can connect to any [service](/features/infrastructure#services) using its hostname via SSH:
+1. [Install zCLI and sign in](/references/cli).
+2. [Start the VPN](/references/networking/vpn#start-vpn) to your project.
+3. Connect to a service by its hostname:
 
 ```sh
 ssh <service hostname>
 ```
 
-Example:
+For example:
+
 ```sh
 ssh app
 ```
 
-When connecting for the first time, you may receive this security prompt:
+The first time, SSH asks whether to trust the host:
 
 ```sh title="bash"
 The authenticity of host 'app (x.x.x.x)' can't be established.
@@ -66,37 +48,36 @@ This key is not known by any other names
 Are you sure you want to continue connecting (yes/no/[fingerprint])?
 ```
 
-Type `yes` to trust the host and prevent future prompts.
+Type `yes`, and SSH won't ask again.
 
-#### Connecting to Specific Containers
+When a service has [several containers](/features/scaling#horizontal-scaling-runtime-services-and-linux-containers), the service hostname leads to a random one of them. To reach a specific container, use the container's hostname:
 
-To access a specific container instead of the service as a whole, use the container's hostname:
-
-```sh
-ssh <container hostname>
-```
-
-Example:
 ```sh
 ssh node-id-1.runtime.app.zerops
 ```
 
-:::note
-When a service has [several containers](/features/scaling#horizontal-scaling-runtime-services-and-linux-containers), connecting to the service hostname will route you to a random container within that service.
-:::
+## What you change doesn't last {#non-persistent-changes}
 
-#### Container Naming Conventions
+Don't use a shell to make lasting changes to a service:
 
-Each container in your project has a unique hostname following these patterns:
+- In a service with [several containers](/features/scaling#horizontal-scaling-runtime-services-and-linux-containers), your changes affect only the container you are in.
+- When a container is replaced or the service scales, the new container starts from the version you deployed, without your changes.
 
-- Format 1: `node-id-<number>.runtime.app.zerops`
-- Format 2: `node<number>.runtime.app.zerops`
+For changes that should be in every container, use [`run.prepareCommands`](/zerops-yaml/specification#preparecommands--1) or [`run.initCommands`](/zerops-yaml/specification#initcommands-) in `zerops.yaml`.
 
-When your application [scales horizontally](/features/scaling#horizontal-scaling-runtime-services-and-linux-containers):
-- New containers receive incremental hostnames
-- Decommissioned container hostnames are not recycled
-- You might see non-sequential container numbers (e.g., `node-id-5` and `node-id-12`)
-- Container hostnames may change as your service scales
+## Container hostnames {#container-naming-conventions}
+
+Each container in a project has its own hostname, in one of two forms. For a service named `app`:
+
+- `node-id-<number>.runtime.app.zerops`
+- `node<number>.runtime.app.zerops`
+
+When a service [scales horizontally](/features/scaling#horizontal-scaling-runtime-services-and-linux-containers):
+
+- New containers get the next numbers.
+- The hostname of a removed container isn't used again.
+- The numbers can have gaps, for example `node-id-5` and `node-id-12`.
+- So the container hostnames of a service change as it scales.
 
 The number in `node-id-<number>` is a counter of the service's containers. It doesn't identify the physical server that runs the container.
 Zerops doesn't show which physical server runs a container, and you shouldn't rely on it. A replacement container can start on a different server.
@@ -105,189 +86,134 @@ Zerops doesn't show which physical server runs a container, and you shouldn't re
 Never connect to containers using their local IP addresses, as these addresses are dynamic and may change.
 :::
 
-## SSH Access Control
+## Control who may connect {#ssh-access-control}
 
-Zerops provides fine-grained control over SSH access through SSH Isolation. It is configured with the `sshIsolation` project variable. This security feature determines who can connect to your services via SSH, controlling both VPN connections and service-to-service SSH access.
+SSH isolation decides who may open an SSH connection to your services: people over the VPN, and other services of the project. You set it with `sshIsolation`.
 
-### Default Behavior
+The web terminal is never affected. It stays available whatever you set, so you always have a way into your containers.
 
-By default, `sshIsolation` is set to `vpn`, which means:
+### The default {#default-behavior}
 
-- ✅ VPN users can SSH to any service
-- ✅ **Web Terminal is always accessible** (unaffected by isolation settings)
-- ❌ Services cannot SSH to each other
+By default, `sshIsolation` is `vpn`:
 
-*This configuration maintains maximum security for production environments.*
+- <Yes /> People connected over the VPN can SSH to any service.
+- <Yes /> The web terminal works.
+- <No /> Services can't SSH to each other.
 
-### Configuring SSH Isolation
+This is the safest setting, and the right one for production.
 
-SSH isolation can be configured at two levels:
+### Where to set it {#configuring-ssh-isolation}
 
-#### Project-Level Configuration
+**For the whole project**, set the `sshIsolation` project variable:
 
-Set the `sshIsolation` project variable through:
-- **GUI**: Navigate to **Project Environment Variables**
-- **Import**: Add to your `import.yaml`:
+- In the dashboard, open **Project Environment variables** in the project's left menu. The last section, **Generated variables**, has the row `sshIsolation`. Open the menu at the end of the row, click **Edit**, change **Content** and click **Update generated project variable**.
+- In [import YAML](/references/import):
 
-```yaml title="import.yaml"
+```yaml title="zerops-import.yaml"
 project:
   sshIsolation: "vpn project"
 ```
 
-#### Service-Level Override
+**For one service**, which overrides the project setting:
 
-Individual services can override the project setting:
-
-```yaml title="import.yaml"
+```yaml title="zerops-import.yaml"
 services:
   - hostname: api
     sshIsolation: "vpn service@admin"
 ```
 
 :::note
-In import YAML, `sshIsolation` can be also defined in `envVariables`/`envSecrets`.  (If both are present, the nested version takes precedence).
+In import YAML, `sshIsolation` can be also defined in `envVariables`/`envSecrets`, two keys that [import YAML](/references/import#project-configuration) marks as deprecated. If it is given both ways, the one inside `envVariables` or `envSecrets` takes precedence.
 :::
 
 A change of `sshIsolation` applies to every new SSH session, without a restart of the service. Open sessions continue.
 
-### Isolation Modes
+### The rules {#isolation-modes}
 
-#### Rule Types
+The value of `sshIsolation` is one or more rules. A rule allows a source of SSH connections. With a `-` in front, it blocks that source.
 
-**Allow Rules**: Grant SSH access
-- `vpn` *(default)* - VPN SSH connections
-- `project` - Any service in the project
-- `service` - Containers within the same service
-- `service@name` - Specific service named "name"
+| Rule | Allows | With `-` in front, blocks |
+|---|---|---|
+| `vpn` *(default)* | VPN SSH connections | VPN SSH connections |
+| `project` | Any service in the project | All services |
+| `service` | Containers within the same service | All services |
+| `service@name` | The service named `name` | The service named `name` |
 
-**Block Rules**: Deny SSH access (use `-` prefix)
-- `-vpn` - Block VPN SSH connections
-- `-project` - Block all services
-- `-service` - Block all services
-- `-service@name` - Block specific service named "name"
-
-:::info
-**Web Terminal access is never blocked** by these rules and remains available as an emergency access method.
-:::
-
-### Combining Rules
+### How the rules are evaluated {#rule-evaluation-order}
 
 You can combine multiple rules using spaces. The system evaluates rules by checking the most specific matches first.
 
-#### Rule Evaluation Order
-
 The system checks SSH connection rules in this priority:
+
 1. **Specific service rules**: `service@name` or `-service@name`
 2. **General service rules**: `service` or `-service`
 3. **Project rules**: `project` or `-project`
 4. **VPN rules**: `vpn` or `-vpn`
 
 :::note Important
-- Block rules (`-`) always take priority over allow rules when both apply to the same source
-- **Web Terminal access bypasses all these rules** and is always available
+- Block rules (`-`) always take priority over allow rules when both apply to the same source.
+- The web terminal bypasses all these rules and is always available.
 :::
 
 When a service tries to connect, the system:
 
-1. **Identifies the connecting source** (VPN user, Web Terminal, or specific service name)
-2. **Checks for specific rules** first (like `service@admin` or `-service@api`)
-3. **Falls back to general rules** (like `project` or `-service`)
-4. **Allows or blocks** based on the first matching rule
+1. **Identifies the connecting source**: a VPN user, the web terminal, or a specific service name.
+2. **Checks for specific rules** first, like `service@admin` or `-service@api`.
+3. **Falls back to general rules**, like `project` or `-service`.
+4. **Allows or blocks** based on the first matching rule.
 
-#### Rule Evaluation Examples
+#### Example: `project -service@untrusted`
 
-<Dropdown>
-<DropdownItem title="Simple Rule">
-**Rule**: `project -service@untrusted`
+- **Web terminal:** always **allowed**.
+- **The `untrusted` service connects:** matches `-service@untrusted` → **blocked**.
+- **Any other service connects:** matches `project` → **allowed**.
+- **Someone on the VPN connects:** no `vpn` rule → **blocked**.
 
-1. When **Web Terminal** is used:
-- Always allowed → **ALLOWED**
-2. When **`untrusted` service** connects:
-- Matches `-service@untrusted` rule → **BLOCKED**
-3. When **any other service** connects:
-- Matches `project` rule → **ALLOWED**
+The result:
+- <Yes /> All services can SSH to each other, except `untrusted`, which can't SSH anywhere.
+- <Yes /> The web terminal works.
+- <No /> No SSH over the VPN.
 
-**Effective behavior**:
-- ✅ All services can SSH to each other
-- ✅ Web Terminal always accessible
-- ❌ Except the `untrusted` service cannot SSH anywhere
-- ❌ No VPN SSH access (no `vpn` rule present)
-</DropdownItem>
-<DropdownItem title="Complex Rule">
-**Rule**: `vpn project -service service@admin`
+#### Example: `vpn project -service service@admin`
 
-1. When **VPN user** connects via SSH:
-  - Matches `vpn` rule → **ALLOWED**
-2. When **Web Terminal** is used:
-  - Always allowed regardless of rules → **ALLOWED**
-3. When **`admin` service** connects:
-- Matches `service@admin` rule → **ALLOWED**
-4. When **any other service** (like `api`) connects:
-- Matches `-service` rule → **BLOCKED**
-- Never reaches the `project` rule
+- **Someone on the VPN connects:** matches `vpn` → **allowed**.
+- **Web terminal:** always **allowed**.
+- **The `admin` service connects:** matches `service@admin` → **allowed**.
+- **Any other service connects**, such as `api`: matches `-service` → **blocked**. The check never reaches the `project` rule.
 
-**Effective behavior**:
-- ✅ VPN SSH connections can access all services
-- ✅ Web Terminal always accessible
-- ✅ Only the `admin` service can SSH to other services
-- ❌ All other services are blocked from SSH connections
+The result:
+- <Yes /> People on the VPN can SSH to all services.
+- <Yes /> The web terminal works.
+- <Yes /> Only the `admin` service can SSH to other services.
+- <No /> All other services can't SSH anywhere.
 
-:::note
-The `project` rule remains in the configuration but becomes unreachable for most services because they get blocked by `-service` first.
-:::
-</DropdownItem>
-</Dropdown>
+The `project` rule stays in the value but has no effect for most services, because `-service` blocks them first.
 
-#### Common Combinations
+### Common settings {#common-combinations}
 
-**Development Setup** *(ideal for microservices debugging)*:
-```yaml
-sshIsolation: "vpn project"
-```
-- ✅ VPN SSH connections can access all services
-- ✅ Services can SSH to each other
-- ✅ Web Terminal always accessible
+| Value | VPN | Between services | Use it for |
+|---|---|---|---|
+| `vpn` | <Yes /> | <No /> | Production. The default. |
+| `vpn project` | <Yes /> | <Yes /> All services can SSH to each other | Development and debugging of several services |
+| `vpn service@gateway` | <Yes /> | Only the `gateway` service can SSH to other services | One service as the way in |
+| `project -service@untrusted` | <No /> | <Yes /> All services, except `untrusted`, which can't SSH anywhere | Shutting one service out |
 
-**Gateway Pattern**:
-```yaml
-sshIsolation: "vpn service@gateway"
-```
-- ✅ VPN SSH connections can access all services
-- ✅ Only the `gateway` service can SSH to other services
-- ✅ Web Terminal always accessible
-- ❌ Other services cannot SSH anywhere
+The web terminal works with every one of them.
 
-**Selective Exclusion**:
-```yaml
-sshIsolation: "project -service@untrusted"
-```
-- ✅ All services can SSH to each other
-- ✅ Web Terminal always accessible
-- ❌ The `untrusted` service cannot SSH anywhere
-- ❌ No VPN SSH access (not included in rules)
+### Mistakes to avoid {#security-considerations}
 
-### Security Considerations
+A block rule can stop access that an allow rule seems to grant:
 
-:::warning
-Be careful with block rules - they can prevent expected SSH access even when allow rules are present.
+- `project -service` blocks all services from SSH, which makes the `project` rule useless for connections between services.
+- `project -service` allows VPN SSH access but blocks all service-to-service SSH.
+- `service -service@api` blocks the `api` service from SSH, but lets the other services connect within their own service.
+- `-vpn -project -service` blocks all SSH connections. The web terminal still works.
+- A value without `vpn` blocks SSH over the VPN. The web terminal still works.
 
-**Example**: `project -service` would block all services from SSH, making the `project` rule ineffective for service-to-service connections.
-:::
+Good habits:
 
-**Safety Mechanism**: Web Terminal access is never blocked by SSH isolation rules, ensuring you always have a way to access your containers for debugging or emergency fixes.
-
-**Common Gotchas**:
-- `service -service@api` blocks the `api` service from SSH but allows others within their own service
-- `project -service` allows VPN SSH access but blocks all service-to-service SSH
-- `-vpn -project -service` blocks all SSH connections but Web Terminal remains accessible
-- Missing `vpn` in rules blocks VPN SSH access but Web Terminal still works
-
-### Best Practices
-- Start with `vpn` for production environments
-- Use `vpn project` for development and debugging
-- Test isolation changes in development environments first
-- Be explicit about what you want to allow rather than relying on complex combinations
-- Remember that Web Terminal provides emergency access when SSH rules are too restrictive
-- Document your isolation strategy for team members
-
-*Need help? Join our [Discord community](https://discord.gg/zeropsio).*
+- Start with `vpn` for production, and use `vpn project` for development and debugging.
+- Say what you want to allow, instead of building it from several block rules.
+- Try a change in a development project first.
+- Write your setting down for your team.
+- If a rule locks you out, use the web terminal.

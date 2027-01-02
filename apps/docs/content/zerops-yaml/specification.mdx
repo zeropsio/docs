@@ -1,6 +1,6 @@
 ---
-title: Zerops YAML Configuration
-description: Learn how you can configure your Zerops.yaml and use the available parameters.
+title: zerops.yaml reference
+description: Every key of zerops.yaml, the file that tells Zerops how to build, deploy and run your application.
 ---
 
 import data from '@site/static/data.json';
@@ -9,32 +9,36 @@ import Badge from 'docs/src/components/Badge';
 import GroupCards from '@site/src/components/GroupCards';
 
 export const languages = [
-    { name: "Node.js", link: "/nodejs/how-to/build-pipeline" },
-    { name: "PHP", link: "/php/how-to/build-pipeline" },
-    { name: "Python", link: "/python/how-to/build-pipeline" },
-    { name: "Go", link: "/go/how-to/build-pipeline" },
-    { name: ".NET", link: "/dotnet/how-to/build-pipeline" },
-    { name: "Rust", link: "/rust/how-to/build-pipeline" },
-    { name: "Java", link: "/java/how-to/build-pipeline" },
-    { name: "Deno", link: "/deno/how-to/build-pipeline" },
-    { name: "Bun", link: "/bun/how-to/build-pipeline" },
-    { name: "Elixir", link: "/elixir/how-to/build-pipeline" },
-    { name: "Gleam", link: "/gleam/how-to/build-pipeline" },
-    { name: "Nginx", link: "/nginx/how-to/build-pipeline" }
+    { name: "Node.js", link: "/nodejs/overview#zerops-yaml" },
+    { name: "PHP", link: "/php/overview#zerops-yaml" },
+    { name: "Python", link: "/python/overview#zerops-yaml" },
+    { name: "Go", link: "/go/overview#zerops-yaml" },
+    { name: ".NET", link: "/dotnet/overview#zerops-yaml" },
+    { name: "Rust", link: "/rust/overview#zerops-yaml" },
+    { name: "Java", link: "/java/overview#zerops-yaml" },
+    { name: "Deno", link: "/deno/overview#zerops-yaml" },
+    { name: "Bun", link: "/bun/overview#zerops-yaml" },
+    { name: "Elixir", link: "/elixir/overview#zerops-yaml" },
+    { name: "Gleam", link: "/gleam/overview#zerops-yaml" },
+    { name: "Ruby", link: "/ruby/overview#zerops-yaml" },
+    { name: "Alpine", link: "/alpine/overview#zerops-yaml" },
+    { name: "Ubuntu", link: "/ubuntu/overview#zerops-yaml" },
+    { name: "Nginx", link: "/nginx/overview#zerops-yaml" }
 ]
 
-The `zerops.yaml` file is crucial for defining how Zerops should [build and deploy](/features/pipeline) your application.
-Add the `zerops.yaml` file to the **root of your repository** and customize it to suit your application's needs.
+Every key of `zerops.yaml`, the file that tells Zerops how to [build and deploy](/features/pipeline) your application, is described here. If you write your first `zerops.yaml`, start with the example for your language instead, linked below.
 
-:::note Parameter Availability
-Not all parameters are available for every service type. Most parameters work across different runtime services, but some are specific to certain service types (e.g., documentRoot for webserver services, routing for Static services). This documentation covers zerops.yaml configuration for runtime services.
+Add the `zerops.yaml` file to the **root of your repository** and adapt it to your application.
+
+:::note Where each key works
+Not every key is available for every service type. Most keys work across the runtime services, but some are specific to certain service types, for example `documentRoot` for web server services and `routing` for Static services. The keys described here are for runtime services.
 :::
 
----
+<GroupCards heading="zerops.yaml for your language" items={languages} />
 
-<GroupCards emoji="🙌" heading="Quick Links to Runtime-Specific Guides" items={languages} />
+An AI agent that writes this file finds its rules, together with those of the import YAML, in the [configuration reference for AI agents](/agents/configuration).
 
-## Basic Structure
+## Basic structure {#basic-structure}
 
 ```yaml title="zerops.yaml"
 zerops:
@@ -47,7 +51,7 @@ zerops:
     run: ...
 ```
 
-Multiple services can be defined in a single `zerops.yaml` (useful for monorepos):
+One `zerops.yaml` can define several services, which is useful for a monorepo, a repository that holds several applications:
 
 ```yaml
 zerops:
@@ -68,13 +72,30 @@ zerops:
     run: ...
 ```
 
-Each service configuration requires a `run` section. Optional `build` and `deploy` sections can be added to further customize your process.
+Each service configuration requires a `run` section. The `build` and `deploy` sections are optional.
+
+### How commands run {#how-commands-run}
+
+Several keys take a list of commands: `prepareCommands`, `buildCommands` and `initCommands`. For all of them:
+
+- Zerops runs the commands in the order in which you list them.
+- A command fails when it returns an exit code other than 0. The following commands then don't run. What a failure means for the deploy is described with each key.
+- Each item of the list runs in a separate shell. Each shell starts anew, so a `cd` doesn't carry over to the next command. When one command creates an environment variable, it isn't available to the next command.
+
+To run several commands in a single shell, write them as one item:
+
+```yaml
+buildCommands:
+  - |
+    npm install
+    npm run build
+```
 
 :::note Size limit
 A `zerops.yaml` can be at most 50 KiB. Comments don't count towards the limit, except when the service is built with `buildFromGit`. A larger file is rejected with `build file too large, over 50kB`.
 :::
 
-## Service Configuration
+## Service configuration {#service-configuration}
 
 ### setup <Badge type="required" />
 
@@ -88,7 +109,7 @@ setup: app
 The name doesn't have to match the hostname. You can choose a setup explicitly:
 
 - with zCLI, use the `--setup` flag, for example `zcli push app --setup production`
-- with a [GitHub](/references/github-integration) or [GitLab](/references/gitlab-integration) integration, enter the setup name in the integration settings
+- with a [GitHub or GitLab](/references/github-integration) integration, enter the setup name in the integration settings
 - in [import YAML](/references/import#service-zeropsyaml-configuration), use `zeropsSetup`
 
 If no setup matches, the build fails with `The setup was not found.`
@@ -197,7 +218,7 @@ run:
 Create a base service with common configuration and extend it for environment-specific services to keep your `zerops.yaml` file DRY (Don't Repeat Yourself).
 :::
 
-## Build Configuration <Badge type="optional" />
+## Build configuration <Badge type="optional" />
 
 ### base <Badge type="required" />
 
@@ -246,9 +267,15 @@ build:
 `build.prepareCommands` run in the `/home/zerops` directory.
 :::
 
+The application code is available in `/build/source` before the prepare commands run, so you can use any file of your repository in them, for example a configuration file.
+
+If a command fails, the build is canceled, and the active version of your application keeps running. Read the [build log](/references/logging#build-logs) to troubleshoot the error. See [how commands run](#how-commands-run) for single and separate shells.
+
+These commands are skipped when the cached build environment is used. Changing `prepareCommands` clears your [build cache](/features/build-cache#cache-invalidation-reference).
+
 ### buildCommands <Badge type="optional" />
 
-Defines the commands to build your application.
+Defines the commands to build your application. Build commands are optional. Zerops runs each command in the defined order in a dedicated build container.
 
 ```yaml
 build:
@@ -267,7 +294,11 @@ Build commands run in a temporary build container that Zerops deletes after the 
 A server or a watcher, such as `npm run dev` or `npm start`, never exits, so the build hangs until the [build time limit](/features/pipeline#build-time-limit) ends it.
 :::
 
-#### Running commands in a single shell instance:
+If a command fails, the build is canceled, and the active version of your application keeps running. Read the [build log](/references/logging#build-logs) to troubleshoot the error. If the log doesn't contain a specific error message, run your build tool in its verbose mode, see the page of your language.
+
+#### Running commands in a single shell instance: {#running-commands-in-a-single-shell-instance}
+
+Each item of the list runs in a separate shell, see [how commands run](#how-commands-run). To run commands in one shell, write them as one item:
 
 ```yaml
 buildCommands:
@@ -291,9 +322,11 @@ build:
     - node_modules
 ```
 
-The files/folders will be placed into `/var/www` folder in runtime, e.g. `./src/assets/fonts` would result in `/var/www/src/assets/fonts`.
+The path starts from the **root directory** of your project, where `zerops.yaml` is. If the name of a folder or a file contains a space, enclose it in quotes.
 
-#### Using wildcards:
+The files and folders are placed into the `/var/www` folder of the runtime container. For example, `./src/assets/fonts` results in `/var/www/src/assets/fonts`.
+
+#### Using wildcards: {#using-wildcards}
 
 Zerops supports the `~` character as a wildcard for one or more folders in the path.
 
@@ -303,7 +336,19 @@ Deploys all `file.txt` files that are located in any path that begins with `/pat
 deployFiles: ./path/~/to/file.txt
 ```
 
-By default, `./src/assets/fonts` deploys to `/var/www/src/assets/fonts`, keeping the full path. Adding `~`, like `./src/assets/~fonts`, shortens it to `/var/www/fonts`
+Deploys all folders that are located in any path that begins with `/path/to/`.
+
+```yaml
+deployFiles: ./path/to/~/
+```
+
+Deploys all folders that are located in any path that begins with `/path/` and ends with `/to/`.
+
+```yaml
+deployFiles: ./path/~/to/
+```
+
+By default, `./src/assets/fonts` deploys to `/var/www/src/assets/fonts`, keeping the full path. Adding `~`, like `./src/assets/~fonts`, shortens it to `/var/www/fonts`.
 
 #### .deployignore
 
@@ -337,7 +382,7 @@ This example above ignores `file.txt` in ANY directory named `src`, such as:
 - `/src/src/file.txt`
 
 :::note
-`.deployignore` file also works with <a href="/references/zcli/commands#deploy">`zcli service deploy`</a> command.
+`.deployignore` file also works with <a href="/references/zcli/commands#service-deploy">`zcli service deploy`</a> command.
 :::
 
 ### cache <Badge type="optional" />
@@ -349,11 +394,21 @@ build:
   cache: node_modules
 ```
 
-For more information, see our detailed [guide on build cache](/features/build-cache), complete with extensive examples.
+The cache attribute supports the [~ wildcard character](#using-wildcards).
+
+For what is kept, the path patterns and examples, see [Build cache](/features/build-cache).
 
 ### addToRunPrepare <Badge type="optional" />
 
 Defines files or folders to be copied from the build container to the prepare runtime container.
+
+```yaml
+build:
+  addToRunPrepare:
+    - package.json
+```
+
+Zerops copies them **after the build has finished**. They are available in the `/home/zerops` folder of the prepare runtime container before [run.prepareCommands](#preparecommands--1) run. See the [runtime prepare phase](/features/pipeline#runtime-prepare-phase-optional).
 
 ### envVariables <Badge type="optional" />
 
@@ -372,7 +427,7 @@ build:
 The `yamlPreprocessor` option in your project & service import YAML allows you to generate random secret values, passwords, and public/private key pairs. For more information, see the [yamlPreprocessor](/references/import-yaml/pre-processor) page.
 :::
 
-## Deploy Configuration <Badge type="optional" />
+## Deploy configuration <Badge type="optional" />
 
 ### temporaryShutdown <Badge type="optional" />
 
@@ -417,6 +472,7 @@ Available parameters:
 The `httpGet` and `exec` options work the same way as in [health checks](#healthcheck-). See that section for detailed parameter descriptions.
 
 #### Common parameters <Badge type="optional" />
+
 The following parameters can be used with either `httpGet` or `exec` readiness checks:
 
 - **failureTimeout** - Time until container is marked as failed. Default `5m`.
@@ -432,7 +488,7 @@ Unlike health checks which run continuously, readiness checks run once after eac
 :::
 
 
-## Runtime Configuration <Badge type="required" />
+## Runtime configuration <Badge type="required" />
 
 ### base <Badge type="optional" />
 
@@ -475,15 +531,19 @@ Indicates whether the port is running a web server:
 - Default value: `false`
 - Set to `true` if a web server is running on the port
 - Only available with TCP protocol
-- Used by Zerops for [public access](/features/access) configuration
+- Used by Zerops for [public access](/references/networking/public-access) configuration
 
 ### prepareCommands <Badge type="optional" />
 
-Customizes the runtime environment by installing additional dependencies or tools.
+Customizes the runtime environment by installing additional dependencies or tools. Zerops creates a [custom runtime image](/features/pipeline#runtime-prepare-phase-optional) from the result.
 
 :::note
 `run.prepareCommands` run in the `/home/zerops` directory.
 :::
+
+The prepare runtime container contains neither your application code nor the built application. To use a file of the build there, for example a configuration file, list it in [build.addToRunPrepare](#addtorunprepare-).
+
+If a command fails, the deploy is canceled. Read the [prepare runtime log](/references/logging#prepare-runtime-logs) to troubleshoot the error. See [how commands run](#how-commands-run) for single and separate shells.
 
 ### initCommands <Badge type="optional" />
 
@@ -499,9 +559,8 @@ run:
 `run.initCommands` run in the `/var/www` directory.
 :::
 
-Init commands run on every start of a container.
-That includes a restart after a failed [health check](#healthcheck-) and a restart during [platform maintenance](/help/maintenance#what-happens-to-a-container).
-If an init command fails, the start fails and the container doesn't receive traffic.
+Init commands run on every start of a container, and they delay the start of your application each time. That includes a new container added by horizontal [scaling](/features/scaling#horizontal-scaling-runtime-services-and-linux-containers), a restart after a failed [health check](#healthcheck-) and a restart during [platform maintenance](/help/maintenance#what-happens-to-a-container).
+If an init command fails, the start fails. Zerops doesn't start your application in that container, and the container doesn't receive traffic. Read the [runtime log](/references/logging#runtimedatabase-logs) to troubleshoot the error.
 For example, if a migration can't reach a database that is down, the restart fails. The container stays failed after the database recovers.
 See [a service that won't start](/help/troubleshooting#service-does-not-start).
 
@@ -529,7 +588,7 @@ When Zerops stops the container, the command gets `SIGTERM` and has 5 seconds to
 
 ### startCommands <Badge type="optional" />
 
-Defines start commands.
+Defines several start commands.
 
 Unlike `start`, you can define multiple commands that start their own processes.
 Zerops starts the command of `start` first, if you set it, and then the `startCommands` in the order in which you list them. It doesn't wait until a command is ready before it starts the next one.
@@ -570,7 +629,7 @@ See [start-commands-example](https://github.com/zeropsio/start-commands-example)
 
 ### documentRoot <Badge type="optional" />
 
-Customizes the root folder for publicly accessible web server content. The path is relative to `/var/www`. Available for the [Nginx](/nginx/how-to/build-pipeline#documentroot) and [PHP](/php/how-to/build-pipeline#documentroot) services. The [Static service](/static/overview#document-root) ignores it, use `routing.root` there.
+Customizes the root folder for publicly accessible web server content. The path is relative to `/var/www`. Available for the [Nginx](/nginx/overview#zerops-yaml) and [PHP](/php/overview#web-server) services. The [Static service](/static/overview#document-root) ignores it, use `routing.root` there.
 
 ```yaml
 run:
@@ -580,7 +639,7 @@ run:
 
 ### siteConfigPath <Badge type="optional" />
 
-Sets the custom webserver configuration for the [Nginx](/nginx/how-to/customize-web-server), [PHP](/php/how-to/customize-web-server) and [Static](/static/overview#custom-nginx-configuration) services. The path is relative to `/var/www` and the file must be part of the deployed files. A `.tmpl` file is rendered as a template with `{{.DocumentRoot}}` and `{{.Environment.NAME}}`, any other file is used verbatim. On the Static service `routing` takes precedence: when both are set, `siteConfigPath` is ignored.
+Sets the custom webserver configuration for the [Nginx](/nginx/overview#own-configuration), [PHP](/php/overview#web-server) and [Static](/static/overview#custom-nginx-configuration) services. The path is relative to `/var/www` and the file must be part of the deployed files. A `.tmpl` file is rendered as a template with `{{.DocumentRoot}}` and `{{.Environment.NAME}}`, any other file is used verbatim. On the Static service `routing` takes precedence: when both are set, `siteConfigPath` is ignored.
 
 ```yaml
 run:
@@ -825,11 +884,11 @@ run:
       allContainers: false
 ```
 
-Setup cron jobs. See [examples](/zerops-yaml/cron).
+For the parameters and examples, see [Cron jobs](/zerops-yaml/cron).
 
 ### volume <Badge type="optional" />
 
-Mounts a [Local Storage](/local-storage/overview) service's volume into the runtime containers. The mount exists only in the run phase — it is not available in the build or prepare containers, so `build` and `run.prepareCommands` cannot access the volume. See [how the mount behaves](/local-storage/how-to/connect#how-the-mount-behaves).
+Mounts a [Local Storage](/local-storage/overview) service's volume into the runtime containers. The mount exists only in the run phase — it is not available in the build or prepare containers, so `build` and `run.prepareCommands` cannot access the volume. See [how the mount behaves](/local-storage/overview#how-the-mount-behaves).
 
 ```yaml
 run:
@@ -851,18 +910,16 @@ Absolute path the volume is mounted to inside the runtime containers. Defaults t
 Mounts the volume read-only. Defaults to `false`.
 
 :::caution
-All containers of a service that mounts a volume are placed on the physical machine holding the volume, together with the containers of every other service mounting it. A service can mount at most one volume. See [Mount Local Storage to a service](/local-storage/how-to/connect) for details.
+All containers of a service that mounts a volume are placed on the physical machine holding the volume, together with the containers of every other service mounting it. A service can mount at most one volume. See [Mount Local Storage to a service](/local-storage/overview#the-volume-field) for details.
 :::
 
 :::note
 For more detailed information on specific configurations, refer to the runtime-specific guides linked at the beginning of this document.
 :::
 
-*Need help? Join our [Discord community](https://discord.gg/zeropsio).*
+## Editor support (JSON Schema) {#editor-support-json-schema}
 
-## Editor support (JSON Schema)
-
-Zerops publishes an official [JSON Schema ↗](https://json-schema.org/) for `zerops.yaml`:
+Zerops publishes an official [JSON Schema](https://json-schema.org/) for `zerops.yaml`:
 
 ```
 https://api.app-prg1.zerops.io/api/rest/public/settings/zerops-yml-json-schema.json
@@ -875,16 +932,16 @@ With the schema attached, your editor gives you:
 - **Validation** — typos, wrong types, and missing required fields are flagged as you type
 - **Enum suggestions** for fields like `base` or `cache`
 
-### Auto-detection via SchemaStore
+### Automatic detection through SchemaStore {#auto-detection-via-schemastore}
 
-The schema is registered with [SchemaStore ↗](https://www.schemastore.org/), so most YAML-aware editors apply it automatically — no setup required — when the file is named:
+The schema is registered with [SchemaStore](https://www.schemastore.org/), so most YAML-aware editors apply it automatically — no setup required — when the file is named:
 
 - `zerops.yml`
 - `zerops.yaml`
 
-This covers VS Code (with the [YAML extension by Red Hat ↗](https://marketplace.visualstudio.com/items?itemName=redhat.vscode-yaml)), all JetBrains IDEs, and any editor backed by [`yaml-language-server` ↗](https://github.com/redhat-developer/yaml-language-server) (Neovim, Helix, Sublime LSP, …).
+This covers VS Code (with the [YAML extension by Red Hat](https://marketplace.visualstudio.com/items?itemName=redhat.vscode-yaml)), all JetBrains IDEs, and any editor backed by [`yaml-language-server`](https://github.com/redhat-developer/yaml-language-server) (Neovim, Helix, Sublime LSP, …).
 
-### Manual attachment
+### Attach it manually {#manual-attachment}
 
 If your file is named differently, add a modeline at the top:
 
@@ -896,3 +953,5 @@ zerops:
 ```
 
 The same URL works in any editor that lets you map a schema to a file pattern manually (e.g., `yaml.schemas` in VS Code `settings.json`, or JetBrains' **JSON Schema Mappings** panel).
+
+*Need help? Join our [Discord community](https://discord.gg/zeropsio).*
