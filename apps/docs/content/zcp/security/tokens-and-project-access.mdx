@@ -1,162 +1,143 @@
 ---
-title: 'Tokens and credentials'
-description: 'ZCP_API_KEY, agent credentials, git credentials, CI tokens, and destructive-action confirmations.'
+title: 'Access and tokens'
+description: 'What a coding agent connected through ZCP can reach, which credential does what, how to create and replace ZCP_API_KEY, and what ZCP asks before it deletes.'
 ---
 
-ZCP uses a Zerops API token to operate exactly one project. The important rule is simple: `ZCP_API_KEY` is the Zerops credential for ZCP, not an agent login, not a git token, and not a general account token.
+One ZCP process operates one Zerops project. `ZCP_API_KEY` decides that boundary at startup, and ZCP refuses tokens that resolve to no project or to several projects. `ZCP_API_KEY` is the Zerops credential for ZCP. It isn't an agent login, a git token or a general account token.
 
-Remote setup gets `ZCP_API_KEY` from Zerops. Local setup reads it from `.mcp.json`. In both setups, ZCP validates the token at startup and refuses tokens that resolve to no project or multiple projects.
+## What the agent can reach {#what-the-agent-can-reach}
 
-## Credential map
+- **Which project ZCP sees:** exactly one, resolved from `ZCP_API_KEY` at startup.
+- **What ZCP can change:** whatever [Zerops roles and permissions](/features/rbac#integration-tokens) grant that token inside the project. ZCP does not bypass them.
+- **What is out of reach:** other projects, organization-wide settings, billing, and any operation Zerops permissions reject.
+- **Network in the hosted workspace:** private services, from inside the workspace’s service.
+- **Shell in the hosted workspace:** the agent can open an [SSH](/references/networking/ssh) session to the runtime services of the project and run commands there, such as the dev server, also with `sudo`.
+- **Network in local setup:** the Zerops API directly, plus private services only when the VPN on your computer is up.
+- **Who owns the agent login:** you. The agent subscription or model API key is separate from `ZCP_API_KEY`.
 
-| Name                         | What it authorizes                           | Where it belongs                                                            |
-| ---------------------------- | -------------------------------------------- | --------------------------------------------------------------------------- |
-| `ZCP_API_KEY`                | ZCP against one Zerops project               | Remote: `zcp` service env injected by Zerops. Local: `.mcp.json` env block. |
-| Agent login or model API key | The coding agent itself                      | The bundled agent in remote setup, or your local agent client.              |
-| `GIT_TOKEN`                  | Git push from remote setup to a git provider | Secret env var on the `zcp` service when remote git-push delivery needs it. |
-| `ZEROPS_TOKEN`               | `zcli` in GitHub Actions or external CI      | Separate Zerops delivery token stored in the CI/release secret store.       |
+That boundary is strong on the Zerops side. It does not make the agent harmless. Treat the token like an operations credential. With permission, the agent can:
 
-Keeping these names separate prevents most setup and delivery failures.
+- discover runtime and managed services,
+- create or adjust services when the task requires it,
+- read and write the environment variables of services,
+- deploy app code to runtime services,
+- read build logs, runtime logs, and service events,
+- restart, reload, stop, start, or scale services,
+- enable or disable public access,
+- prepare delivery such as git push or CI handoff.
 
-## Recommended `ZCP_API_KEY` shape
+This is why development and staging projects are the right place for ZCP. Production should be [a separate project](/cloud/production#own-project) without a hosted workspace.
+
+Two project settings decide which secrets and services a workspace can reach: [environment variable isolation](/features/env-variables#environment-variable-isolation) and [SSH access control](/references/networking/ssh#ssh-access-control).
+
+**In the hosted workspace:**
+
+- **The service has operational reach.** A terminal in the hosted workspace can use the same ZCP access as the agent. Review the section **Additional Changes On Deploy** in [the dialog](/zcp/setup/hosted-workspace#configure) before deploying the service. Its changes are what give the workspace its reach into the project: Zerops creates a token limited to this project with full rights and puts it into the container as a secret variable, and it deploys the container with `envIsolation: none` and `sshIsolation: vpn service@zcp`.
+- **Network reach is broader than file reach.** The workspace can reach private services, but it only sees [runtime files that are mounted into it](/zcp/setup/hosted-workspace#files).
+- **Keep it tidy.** Keep ZCP in a development or staging project and avoid mounting unrelated files.
+
+**In local setup:**
+
+- **The agent inherits what your user can reach.** ZCP is limited to one project, but the agent client on your computer can read files, run commands, and use credentials allowed by your client settings. Restrict client permissions, shell access, and filesystem scope.
+
+## Which credential does what {#credential-map}
+
+- **`ZCP_API_KEY`.** Authorizes ZCP against one Zerops project. In the hosted workspace it is in the environment of the workspace’s service, injected by Zerops. In local setup it is in the `env` block of `.mcp.json`.
+- **Agent login or model API key.** Authorizes the coding agent itself. It belongs to the bundled agent in the hosted workspace, or to the agent client on your computer.
+- **`GIT_TOKEN`.** Authorizes a git push from the hosted workspace to a git provider. It is a secret environment variable of the workspace’s service, set when git-push delivery from the workspace needs it.
+- **`ZEROPS_TOKEN`.** Authorizes `zcli` in GitHub Actions or external CI. It is a separate Zerops delivery token, stored in the secret store of the CI or release process.
+
+Keeping these names separate prevents most setup and delivery failures. For production, see [which credential may go where](/cloud/production#credential-rules).
+
+## Create the token {#create-the-token}
 
 Use a Zerops API token with **Custom access per project**, exactly one selected project, and **Full access** for normal agent work.
-
-Read-only tokens can authenticate, but they fail as soon as the agent needs to deploy, write env vars, restart services, scale, or change public access. Account-wide or multi-project tokens are refused before the agent can operate.
-
-To generate the token:
 
 1. Open [Settings -> Access Tokens Management](https://app.zerops.io/settings/token-management).
 2. Create a token and name it for the project, for example `zcp-<project-slug>`.
 3. Choose **Custom access per project**.
 4. Add exactly one project.
-5. Set that project to **Full access** for normal ZCP MCP work.
+5. Set that project to **Full access** for normal ZCP work.
 6. Create the token and copy the value. Zerops shows it only at creation time.
 
-The token's blast radius equals the project and its granted permissions. Other projects, organization settings, and billing stay out of reach. Zerops [Roles & Permissions](/features/rbac#integration-tokens) remain the platform authority.
+The token reaches that project with the permissions you granted, and nothing else. The kinds of tokens and their access levels are in [Access tokens](/features/access-tokens).
 
-## Rejected token shapes
+Set `ZCP_API_KEY` for every ZCP setup. A `zcli` login on the same computer doesn't replace it.
 
-ZCP validates token shape at startup.
+### Tokens that ZCP rejects {#rejected-token-shapes}
 
-| Token shape                         | What happens                                | Fix                                                                  |
-| ----------------------------------- | ------------------------------------------- | -------------------------------------------------------------------- |
-| Account-wide or multi-project token | ZCP refuses to start.                       | Generate a token scoped to exactly one project.                      |
-| Token with no project access        | ZCP refuses to start.                       | Grant one project or create a new single-project token.              |
-| Expired or revoked token            | ZCP refuses to start or receives HTTP 401.  | Replace the token and restart the agent or ZCP process.              |
-| Read-only project token             | Startup may pass, but mutations fail later. | Use full access for normal agent work, or expect read-only behavior. |
+ZCP validates the token at startup.
+
+- **Account-wide or multi-project token.** ZCP refuses to start. Fix: generate a token scoped to exactly one project.
+- **Token with no project access.** ZCP refuses to start. Fix: grant one project or create a new single-project token.
+- **Expired or revoked token.** ZCP refuses to start or receives HTTP 401. Fix: replace the token and restart the agent or ZCP process.
+- **Read-only project token.** Startup may pass, but mutations fail later: deploys, changes of environment variables, restarts, scaling and public access. Fix: use full access for normal agent work, or expect read-only behavior.
 
 Common messages:
 
-| Message                                                        | Meaning                                           |
-| -------------------------------------------------------------- | ------------------------------------------------- |
-| `Token accesses N projects; use project-scoped token`          | The token can see more than one project.          |
-| `Token has no project access`                                  | The token authenticates but reaches no project.   |
-| `No authentication found: set ZCP_API_KEY`                     | The `zcp` process did not receive a usable token. |
-| `AUTH_TOKEN_EXPIRED` or HTTP 401                               | The token expired, was revoked, or is invalid.    |
+- `Token accesses N projects; use project-scoped token`: the token can see more than one project.
+- `Token has no project access`: the token authenticates but reaches no project.
+- `No authentication found: set ZCP_API_KEY`: the `zcp` process did not receive a usable token.
+- `AUTH_TOKEN_EXPIRED` or HTTP 401: the token expired, was revoked, or is invalid.
 
-Set `ZCP_API_KEY` for every ZCP setup. A `zcli` login on the same machine doesn't replace it.
-
-## Where the token lives - remote vs local {#where-the-token-lives--remote-vs-local}
+## Where the token lives {#where-the-token-lives--remote-vs-local}
 
 ZCP reads `ZCP_API_KEY` from its process environment at startup. It does not write the token somewhere else or exchange it for a derived credential.
 
-| Setup                                        | Where `ZCP_API_KEY` comes from                          | Who provisions it                                        |
-| -------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------------- |
-| [Remote setup](/zcp/setup/hosted-workspace)  | The `zcp` service environment                           | Zerops injects it automatically when the service starts. |
-| [Local setup](/zcp/setup/local-agent-bridge) | The `env` block of `.mcp.json` in the app directory     | You add it after `zcp init`.                             |
+- **[Hosted workspace](/zcp/setup/hosted-workspace).** The token comes from the environment of the workspace’s service. Zerops injects it automatically when the service starts.
+- **[Local setup](/zcp/setup/local-agent-bridge#4-add-zcp_api_key).** The token comes from the `env` block of `.mcp.json` in the app directory. You add it after `zcp init`.
 
-In remote setup, do not hand-edit `ZCP_API_KEY`. Replace or rotate it through the Zerops-managed surface so the service keeps the intended project boundary.
+In the hosted workspace, do not hand-edit `ZCP_API_KEY`. Manual replacement can break the intended one-project boundary. Replace it through Zerops, as [below](#rotation).
 
-In local setup, `zcp init` writes a token-less `.mcp.json`. Add the token manually:
+## Git and CI {#git-and-ci}
 
-```json
-{
-  "mcpServers": {
-    "zerops": {
-      "command": "zcp",
-      "args": ["serve"],
-      "env": {
-        "ZCP_API_KEY": "<your-single-project-token>"
-      }
-    }
-  }
-}
-```
+`GIT_TOKEN` matters only when the hosted workspace pushes to a git remote. It authorizes git provider access from the workspace’s service. In local setup, the git CLI on your computer uses your normal SSH key or credential helper, so ZCP does not need `GIT_TOKEN`.
 
-Add `.mcp.json` to `.gitignore`. Each app directory should have its own file and token. Switching projects means switching directories, not editing one shared credential.
+`ZEROPS_TOKEN` is a Zerops API token used by GitHub Actions or another CI system when that system runs `zcli` against Zerops. It is not a GitHub token. Use a separate delivery token so ZCP sessions and CI or release workflows can be named, rotated, and audited independently.
 
-## Agent credentials are separate
-
-The bundled agent in remote setup may ask you to sign in or provide a model API key. That is not `ZCP_API_KEY`.
-
-Zerops wires the agent to ZCP. It does not provide your model subscription, store your agent login, or rotate your agent provider credentials. Treat the agent account exactly as you would outside Zerops.
-
-## Git and CI credentials
-
-`GIT_TOKEN` matters only when remote setup pushes to a git remote. It authorizes git provider access from the `zcp` service. In local setup, your local git CLI uses your normal SSH key or credential helper, so ZCP does not need `GIT_TOKEN`.
-
-`ZEROPS_TOKEN` is a Zerops API token used by GitHub Actions or another CI system when that system runs `zcli` against Zerops. It is not a GitHub token. Use a separate delivery token so ZCP sessions and CI/release workflows can be named, rotated, and audited independently.
-
-For production delivery, `ZEROPS_TOKEN` should reach production only and live only in the production CI or release secret store.
-
-With GitHub CLI, the secret shape is:
+With GitHub CLI, the secret is set like this:
 
 ```bash
 gh secret set ZEROPS_TOKEN -b "$ZEROPS_DELIVERY_TOKEN"
 ```
 
-Use the GitHub UI or your CI secret manager instead if your team does not allow local CLI secret writes.
+Use the GitHub UI or your CI secret manager instead if your team does not allow writing secrets from a command line on your computer.
 
-## Rotation
+## Replace a token {#rotation}
 
-Rotate in the Zerops dashboard, then update the surface that consumes the token.
+For every token except the hosted workspace’s, create the new token in the Zerops dashboard, then update the place that uses it.
 
-| Surface              | Rotation step                                                                                                                            |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Remote `ZCP_API_KEY` | Reconfigure or redeploy the remote workspace through the dashboard-managed flow, then restart the `zcp` service so the process gets the new value. |
-| Local `ZCP_API_KEY`  | Paste the new token into `.mcp.json`, then restart the local agent client.                                                               |
-| `ZEROPS_TOKEN` in CI | Replace the repository or CI secret. The next workflow run uses the new value.                                                           |
-| `GIT_TOKEN`          | Replace the git-provider credential stored for remote setup.                                                                             |
+- **`ZCP_API_KEY` in the hosted workspace:** you don’t create this token yourself. Open the workspace’s service, then the page **Zerops Control Plane**. Under **API Key**, click **Rotate API Key** and confirm with **Rotate key**. The workspace gets a new token and restarts, and the old token is deleted. Only people with the Owner or Admin role, which means full access to the project, see the button. A project that belongs to a Mate doesn’t show it.
+- **`ZCP_API_KEY` in local setup:** paste the new token into `.mcp.json`, then restart the agent client.
+- **`ZEROPS_TOKEN` in CI:** replace the repository or CI secret. The next workflow run uses the new value.
+- **`GIT_TOKEN`:** replace the git-provider credential stored for the hosted workspace.
+- **The login or API key of your agent:** Zerops doesn't rotate it. Replace it with the agent's provider, as you would outside Zerops, then sign in to the agent again.
 
-Rotation is picked up on the next process start or CI run, not in the middle of a live agent session.
+A new token is picked up on the next process start or CI run, not in the middle of a live agent session. The live ZCP process keeps the old value until it starts again.
 
-## What ZCP enforces for destructive actions
+## What ZCP asks before it deletes {#what-zcp-enforces-for-destructive-actions}
 
-A valid token does not remove every guardrail. ZCP MCP adds explicit confirmation for operations where the loss is not safely reversible from inside the conversation.
+A valid token does not remove every guardrail. ZCP adds explicit confirmation where the loss can't be safely undone from inside the conversation.
 
-| Operation                                                 | Gate                                                                                                                                                   |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Service deletion                                          | Requires explicit approval in the same conversation, including the service name. Remote setup also blocks deleting the `zcp` service it is running in. |
-| Wholesale service replacement after failed deploy history | The first request refuses, surfaces what would be replaced, and requires the agent to read failure evidence before asking you to confirm.              |
+- **Service deletion.** Requires explicit approval in the same conversation, including the service name. The hosted workspace also blocks deleting the service it is running in.
+- **Wholesale service replacement after failed deploy history.** The first request refuses, shows what would be replaced, and requires the agent to read failure evidence before asking you to confirm.
 
-Deploys, env changes, lifecycle actions, restarts, scaling, and public-access changes do not get an additional ZCP-specific confirmation gate. They are normal operations for a full-access token and should be reviewed through service events, logs, verification output, and team policy.
+Deploys, changes of environment variables, lifecycle actions, restarts, scaling, and public-access changes do not get an additional confirmation from ZCP. They are normal operations for a full-access token and should be reviewed through service events, logs, verification output, and team policy.
 
 Approval from a previous chat does not carry forward. A new conversation needs a new approval.
 
-## Evidence before destructive recovery
+When a service has recent failure history, the agent should inspect service events, build logs, runtime logs, and failure summaries, then either fix the cause or show you the evidence before asking for destructive confirmation. Otherwise the next session could no longer see why the service failed. A service waiting for its first code deploy is not a failed service: the gate is about recorded failure history, not idle state.
 
-When a service has recent failure history, ZCP enforces one recovery rule: read the platform evidence before destroying or replacing the service.
+A confirmed action is still destructive. Backups, git history, and service events are your recovery evidence. ZCP does not undo a deletion or replacement that you confirmed.
 
-The agent should inspect service events, build logs, runtime logs, and failure summaries, then either fix the cause or show you the evidence before asking for destructive confirmation. The point is to preserve the failure context the next session needs.
+## What to check afterwards {#audit-evidence}
 
-A service waiting for first code deploy is not the same thing as a failed service. The gate is about recorded failure history, not idle state.
+Zerops records platform-side evidence. It does not record the agent's private reasoning, every shell edit, browser-helper action, or prompt history outside your agent client.
 
-Threat model and boundaries: [Trust model](/zcp/security/trust-model).
+- **Service events.** They prove the deploy lifecycle, failures, restarts, scaling, and public-access changes. They don’t prove the exact source edit that caused the event.
+- **Build logs.** They prove dependency install, build commands, compile and package failures. They don’t prove runtime request behavior after deploy.
+- **Runtime logs.** They prove start crashes, port binding, request-time app errors. They don’t prove why the build failed.
+- **Verify output.** It proves whether reachability and requested behavior passed. It doesn’t prove that unrelated app flows work.
+- **Git history.** It proves source changes pushed during git-push delivery. It doesn’t prove uncommitted shell edits.
 
-## Credential checks
-
-- **Account-wide full-access tokens are refused.** ZCP needs one project, not a broad account credential.
-- **`zcp init` regenerates `.mcp.json`.** Re-add `ZCP_API_KEY` after rerunning it.
-- **`GIT_TOKEN` is not `ZCP_API_KEY`.** One authorizes git provider access; the other authorizes Zerops operations.
-- **`ZEROPS_TOKEN` in GitHub Actions is not a GitHub PAT.** It is a Zerops API token for `zcli`.
-- **A rotated token needs a restart.** The live ZCP process keeps the old environment value until it starts again.
-- **A successful confirmation is still destructive.** Backups, git history, and service events are your recovery evidence; ZCP does not auto-rollback a confirmed deletion or replacement.
-
-## Related pages
-
-- [Trust model](/zcp/security/trust-model) - the access boundary this page enforces.
-- [What remote workspace gives you](/zcp/setup/hosted-workspace) - automatic token injection.
-- [Run locally](/zcp/setup/local-agent-bridge) - local `.mcp.json` token setup.
-- [Production boundary](/zcp/security/production-policy) - why production gets separate credentials.
-- [GitHub integration](/references/github-integration) - CI secret usage with Zerops.
+Filter by service hostname when possible. Project-level timelines can include unrelated services and older failures. For the order to read them in, see [manual takeover](/zcp/reference/troubleshooting#manual-takeover).

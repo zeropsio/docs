@@ -1,45 +1,25 @@
 ---
-title: Static Service
-desc: A comprehensive guide to Zerops' Static service, covering configuration, routing, and deployment options for serving static content through Nginx.
+title: Static
+description: Serve a built frontend or plain files on Zerops, and set redirects, headers and CORS in zerops.yaml without writing an Nginx configuration.
 ---
 
+import data from '@site/static/data.json';
+import UnorderedCodeList from '@site/src/components/UnorderedCodeList';
 import DeployButton from '@site/src/components/DeployButton';
-import CustomCard from '@site/src/components/CustomCard';
 
 The Static service serves static files (HTML, CSS, JavaScript, images, the build output of any frontend framework) through a pre-configured Nginx. You describe redirects, headers and CORS declaratively in `zerops.yaml` and Zerops generates the Nginx configuration for you.
 
-<CustomCard title="Experience the simplicity of Zerops">
-  Deploy an Analog app with static hosting in seconds. All you need is a Zerops account.
+To try it, deploy an Analog app with static hosting. All you need is a Zerops account.
 
-  <DeployButton link="analog" badgeWidth="200" />
-</CustomCard>
+<DeployButton link="analog" />
 
-## Static or Nginx service?
+## Versions {#versions}
 
-Zerops offers two services for static content. Both run Nginx, but they are configured differently and support different `zerops.yaml` attributes:
+The base carries the operating system: `alpine/static` or `ubuntu/static`. The bare shorthand `static` is accepted and means `alpine/static`. Names on one line mean the same:
 
-| | Static service | [Nginx service](/nginx/overview) |
-|---|---|---|
-| `run.base` | `alpine/static` or `ubuntu/static` | `alpine/nginx@latest` or `ubuntu/nginx@latest` |
-| Nginx configuration | Generated from `run.routing` | Built-in default, or your own file via `run.siteConfigPath` |
-| Redirects, custom headers, CORS | Declarative `run.routing` | Written by you in the Nginx configuration |
-| Fallback for missing paths | `/index.html` (SPA friendly), plus extensionless `.html` pages | `/index.html` |
-| Prerender.io for crawlers | Built in, enabled by `PRERENDER_TOKEN` | Not built in |
-| Reverse proxy (`proxy_pass`), caching, rate limiting, other ports | Not available | Anything Nginx can do, in your own configuration |
-| Document root | `run.routing.root` | `run.documentRoot` |
+<UnorderedCodeList data={data.static.base.runtime} />
 
-Choose **Static** when you deploy framework build output or plain files and need at most redirects, headers and CORS. Choose **Nginx** when you need Nginx directives that `routing` cannot express, typically proxying to another service, response caching, or listening on additional ports.
-
-:::caution Attributes are not interchangeable
-- `run.routing` is read only by the Static service. On any other service, including Nginx, it is silently ignored.
-- `run.documentRoot` is ignored by the Static service. Use `run.routing.root` instead.
-:::
-
-:::tip Sending paths to another service
-You do not need an Nginx service just to send `/api` to a backend. [Domain access routing](/references/networking/public-access#http-routing-setup) on the project's L7 balancer maps public paths to services and ports, so a Static frontend and an API can share one domain.
-:::
-
-## Quick Start
+## zerops.yaml {#zerops-yaml}
 
 Build your frontend with any runtime and hand the output to the Static service:
 
@@ -61,7 +41,48 @@ The `~` in `dist/~` deploys the contents of `dist` directly into `/var/www`, so 
 
 If your files are already built, skip the `build` section and [deploy them with zCLI](/references/cli).
 
-The base carries the operating system: `alpine/static` or `ubuntu/static`. The bare shorthand `static` is accepted and means `alpine/static`.
+<a id="framework-integration"></a>
+
+The folder to deploy is wherever your framework writes its built files, such as `dist/`, `build/` or `.output/public/`. For an example with a framework, see the [Analog recipe](https://github.com/zeropsio/recipe-analog-static).
+
+Every key is explained in the [zerops.yaml reference](/zerops-yaml/specification).
+
+## Static or Nginx service?
+
+Zerops offers two services for static content, this one and the [Nginx service](/nginx/overview). Both run Nginx, but they are configured differently and support different `zerops.yaml` attributes:
+
+- **`run.base`**
+  - Static: `alpine/static` or `ubuntu/static`
+  - Nginx: `alpine/nginx@latest` or `ubuntu/nginx@latest`
+- **Nginx configuration**
+  - Static: Generated from `run.routing`
+  - Nginx: Built-in default, or your own file via `run.siteConfigPath`
+- **Redirects, custom headers, CORS**
+  - Static: Declarative `run.routing`
+  - Nginx: Written by you in the Nginx configuration
+- **Fallback for missing paths**
+  - Static: `/index.html` (SPA friendly), plus extensionless `.html` pages
+  - Nginx: `/index.html`
+- **Prerender.io for crawlers**
+  - Static: Built in, enabled by `PRERENDER_TOKEN`
+  - Nginx: Not built in
+- **Reverse proxy (`proxy_pass`), caching, rate limiting, other ports**
+  - Static: Not available in the configuration generated from `run.routing`, only with [your own Nginx configuration](#custom-nginx-configuration)
+  - Nginx: Anything Nginx can do, in your own configuration
+- **Document root**
+  - Static: `run.routing.root`
+  - Nginx: `run.documentRoot`
+
+Choose **Static** when you deploy framework build output or plain files and need at most redirects, headers and CORS. Choose **Nginx** when you need Nginx directives that `routing` cannot express, typically proxying to another service, response caching, or listening on additional ports.
+
+:::caution Attributes are not interchangeable
+- `run.routing` is read only by the Static service. On any other service, including Nginx, it is silently ignored.
+- `run.documentRoot` is ignored by the Static service. Use `run.routing.root` instead.
+:::
+
+:::tip Sending paths to another service
+You do not need an Nginx service just to send `/api` to a backend. [Domain access routing](/references/networking/public-access#http-routing-setup) on the project's L7 balancer maps public paths to services and ports, so a Static frontend and an API can share one domain.
+:::
 
 ## How requests are served
 
@@ -81,7 +102,7 @@ Other built-in behavior:
 - Prerender.io is wired in and becomes active once `PRERENDER_TOKEN` is set, see [SEO with Prerender](#seo-with-prerender).
 
 :::important SPAs
-Single Page Applications work out of the box. No redirects are needed for client-side routing. A consequence of the fallback is that a request for a nonexistent path returns `/index.html` with status 200, not 404.
+Single Page Applications need no redirects for client-side routing. A consequence of the fallback is that a request for a nonexistent path returns `/index.html` with status 200, not 404.
 :::
 
 ## Document root
@@ -96,10 +117,10 @@ run:
 ```
 
 :::caution
-`run.documentRoot` has no effect on the Static service. It is only used by the [Nginx](/nginx/how-to/build-pipeline#documentroot) and PHP services (and inside a [custom `.tmpl` configuration](#custom-nginx-configuration)).
+`run.documentRoot` has no effect on the Static service. It is only used by the [Nginx](/nginx/overview#zerops-yaml) and PHP services (and inside a [custom `.tmpl` configuration](#custom-nginx-configuration)).
 :::
 
-## Routing & Configuration
+## Redirects, headers and CORS {#routing--configuration}
 
 Configure redirects, headers and CORS in the `run.routing` section of your `zerops.yaml`:
 
@@ -135,10 +156,10 @@ The `from` field of a redirect and the `for` field of a header rule use the same
 
 ### Redirects
 
-#### Relative Redirects
+#### Relative redirects
 
 :::note
-Remember that SPA routing is already built into the default behavior. You don't need to add any custom redirects for client-side routing to work.
+SPA routing is already built into the default behavior. You don't need to add any custom redirects for client-side routing to work.
 :::
 
 When both `from` and `to` are paths, the redirect is relative. Omitting `status` creates a **masked redirect**: the content of the target is served while the URL in the browser stays the same. With a `status`, the browser receives an HTTP redirect to the target:
@@ -173,9 +194,9 @@ routing:
 - `preservePath` appends the part of the path after the wildcard to `to`. `/blog/*` to `/articles/` redirects `/blog/hello.html` to `/articles/hello.html`. End `to` with a `/`, otherwise the result is `/articleshello.html`.
 - `preserveQuery` appends the original query string. Without it the query string is dropped.
 - A masked redirect serves the target through the [default rules](#how-requests-are-served), so `to: /about-us` may resolve to `about-us.html` or `about-us/index.html`.
-- `preservePath` and `preserveQuery` are not allowed on masked redirects. Setting them fails the deploy with `Preserve path must not be set for masked redirects`. A masked redirect for a prefix (`from: /legacy/*`) simply serves the same `to` for every matching path.
+- `preservePath` and `preserveQuery` are not allowed on masked redirects. Setting them fails the deploy with `Preserve path must not be set for masked redirects`. A masked redirect for a prefix (`from: /legacy/*`) serves the same `to` for every matching path.
 
-#### Absolute Redirects
+#### Absolute redirects
 
 Use absolute URLs (`http://` or `https://`) to redirect between domains or to an external site. Absolute redirects require a `status`.
 
@@ -214,7 +235,7 @@ routing:
 - `https://*.old-domain.com/*` matches subdomains of `old-domain.com` only, not `old-domain.com` itself.
 - `https://old-domain.com/` without the trailing `*` matches the root path of that domain only.
 
-#### Wildcard Matching
+#### Wildcard matching
 
 Use `*` as a wildcard:
 - **At the end of a path** it matches the path prefix, see [path matching](#path-matching).
@@ -237,7 +258,7 @@ run:
         status: 302
 ```
 
-#### Matching Priority
+#### Matching priority
 
 Rules are matched in this order:
 
@@ -274,9 +295,9 @@ In this configuration:
 - `/blog/post-123.html` redirects to `/articles/post-123.html`
 - Any other path uses the [default behavior](#how-requests-are-served)
 
-#### Common Redirect Patterns
+#### Common redirect patterns
 
-**Domain Migration**
+**Domain migration**
 ```yaml title="zerops.yaml"
 routing:
   redirects:
@@ -288,7 +309,9 @@ routing:
 ```
 Use permanent (301) redirects when permanently moving content to maintain SEO value. Both `preservePath` and `preserveQuery` keep the visitor on the same page of the new domain.
 
-**Multiple Domain Management**
+<a id="complex-multi-domain-setups"></a>
+
+**Several domains**
 ```yaml title="zerops.yaml"
 run:
   routing:
@@ -320,7 +343,7 @@ routing:
       preserveQuery: true
 ```
 
-### CORS Configuration
+### CORS {#cors-configuration}
 
 You can enable CORS for your static service by adding a `cors` directive:
 
@@ -346,7 +369,7 @@ All four headers receive the same value. If you need different values per header
 The `cors` directive has a special case: if you specify just `"*"`, it's automatically converted to `'*'`. For any other values, you need to include the proper Nginx syntax including quotes.
 :::
 
-### Custom Headers
+### Custom headers
 
 For more control over HTTP headers, use the `headers` directive. The `for` field uses the same [path matching](#path-matching) as redirects, so use `"/*"` to cover the whole site. `"/"` alone would match the homepage only:
 
@@ -371,8 +394,6 @@ Header values are inserted directly into the Nginx configuration **without** add
 3. To include the `always` directive, add it after your quoted value
 4. For complex values, you can use YAML's block scalar notation (`>-`) for better readability
 :::
-
-Here are examples for different header scenarios:
 
 ```yaml title="zerops.yaml"
 headers:
@@ -403,7 +424,7 @@ add_header Content-Security-Policy "default-src 'self' https://cdn.example.com";
 add_header Content-Security-Policy "default-src 'self' https://cdn.example.com; script-src 'self' 'unsafe-inline'; img-src * data:" always;
 ```
 
-:::important Path Handling
+:::important Path handling
 Headers are attached to the matched location, and only the single best-matching rule applies to a request. Rules are not merged:
 
 - A request for `/docs/page` with rules for `/*` and `/docs/*` receives only the `/docs/*` headers. Repeat the site-wide headers in the more specific rule if you need both.
@@ -425,9 +446,7 @@ run:
           Cache-Control: "'no-cache'"
 ```
 
-### Combining CORS and Custom Headers
-
-You can use both CORS and custom headers together:
+### CORS and custom headers together
 
 ```yaml title="zerops.yaml"
 run:
@@ -458,7 +477,7 @@ The Static service includes built-in support for [Prerender.io](https://prerende
 
 No changes to `zerops.yaml` are needed.
 
-### Custom Prerender Host
+### Custom Prerender host
 
 If you're using a custom Prerender host, add it to environment variables in `zerops.yaml`:
 
@@ -472,55 +491,23 @@ run:
 The default host is `service.prerender.io` if not specified.
 :::
 
-## Framework Integration
-
-The Static service handles static builds from any modern framework. Here's the typical deployment pattern:
-
-```yaml title="zerops.yaml"
-zerops:
-  - setup: app
-    build:
-      base: alpine/nodejs@22
-      buildCommands:
-        - npm install
-        - npm run build
-      deployFiles:
-        - dist/~  # Your framework's output directory
-    run:
-      base: alpine/static
-```
-
-The key is pointing `deployFiles` to wherever your framework outputs its built files (`dist/`, `build/`, `.output/public/`, etc.). The trailing `/~` deploys the folder's contents to the document root.
-
-This configuration:
-1. Uses Node.js for building the application
-2. Installs dependencies and builds the application
-3. Deploys the resulting static files to the Static service
-
-You can enhance this basic setup with:
-- Custom redirects for URL management
-- Prerender.io integration for SEO
-- Additional routing rules as needed
-
-For framework-specific examples, check out our [recipe collection](https://github.com/zeropsio/recipe-analog-static).
-
-## Advanced Topics
+## Advanced topics
 
 ### Custom Nginx configuration
 
-The Static service also accepts your own Nginx configuration through `run.siteConfigPath`, the same attribute the [Nginx service](/nginx/how-to/customize-web-server) uses. The configuration is chosen with this precedence:
+The Static service also accepts your own Nginx configuration through `run.siteConfigPath`, the same attribute the [Nginx service](/nginx/overview#own-configuration) uses. The configuration is chosen with this precedence:
 
 1. `run.routing` is set: the configuration is generated from it and `siteConfigPath` is ignored
 2. Only `run.siteConfigPath` is set: your file is used as the complete `server` configuration
 3. Neither is set: the generated default configuration is used
 
-A `.tmpl` file is rendered as a Go template with `{{.DocumentRoot}}` (the value of `run.documentRoot`, `/var/www` when unset) and `{{.Environment.NAME}}` for environment variables. Any other extension is copied verbatim. See the [Nginx service guide](/nginx/how-to/customize-web-server#customize-nginx-configuration) for the requirements a custom configuration must meet.
+A `.tmpl` file is rendered as a Go template with `{{.DocumentRoot}}` (the value of `run.documentRoot`, `/var/www` when unset) and `{{.Environment.NAME}}` for environment variables. Any other extension is copied verbatim. See the [Nginx service guide](/features/customize-runtime#web-server) for the requirements a custom configuration must meet.
 
 :::tip
 If you find yourself writing a custom configuration, consider switching to the [Nginx service](/nginx/overview). It is the same Nginx with `documentRoot` and `siteConfigPath` as first-class options, and it is what the rest of the documentation assumes for hand-written configurations.
 :::
 
-### Switching to Full Nginx
+### Switch to the Nginx service {#switching-to-full-nginx}
 
 If you need more control over your Nginx configuration:
 
@@ -538,33 +525,9 @@ To migrate, change `run.base` to `alpine/nginx@latest` (or `ubuntu/nginx@latest`
 This allows you to move to a more customizable setup while maintaining your existing routing logic.
 :::
 
-### Complex Multi-Domain Setups
+## Complete examples
 
-For advanced scenarios involving multiple domains and complex routing:
-
-```yaml title="zerops.yaml"
-run:
-  routing:
-    redirects:
-      # Product-specific domain
-      - from: https://product-promo.com/*
-        to: https://main-site.com/products
-        status: 302
-
-      # Campaign domain
-      - from: https://special-offer.com/*
-        to: https://main-site.com/campaign
-        status: 302
-
-      # Legacy subdomains
-      - from: https://*.legacy-domain.com/*
-        to: https://main-site.com
-        status: 302
-```
-
-## Complete Examples
-
-### Development Setup
+### Development setup
 
 Configuration for a development environment with CORS and an API on another domain:
 
@@ -586,9 +549,7 @@ run:
 This is a browser redirect, not a reverse proxy. The Static service cannot proxy requests. To serve an API under the same domain as the frontend, use [domain access routing](/references/networking/public-access#http-routing-setup) or the [Nginx service](/nginx/overview) with a `proxy_pass` configuration.
 :::
 
-### Production Setup with Security
-
-Security-enhanced configuration for production environments:
+### Production setup with security
 
 ```yaml title="zerops.yaml"
 run:
@@ -602,3 +563,15 @@ run:
           # Note the proper escaping of single quotes
           Content-Security-Policy: '"default-src ''self''" always'
 ```
+
+## What works the same for every service {#everything-else}
+
+- [Create a service](/features/create-service): add the service in the dashboard or with zCLI.
+- [zerops.yaml](/zerops-yaml/specification): every key of the file.
+- [How a deploy works](/features/pipeline): deploy from GitHub, GitLab or zCLI, and what a build and a deploy do.
+- [Environment variables](/features/env-variables): set variables and secrets.
+- [Scaling and high availability](/features/scaling): set CPU, RAM, disk and the number of containers.
+- [Logs](/references/logging): read the build and runtime logs.
+- [Public access](/references/networking/public-access): open the site to the internet.
+- [Stop, start, restart and delete a service](/features/manage-service).
+- [Browse the files of a container](/features/file-browser).

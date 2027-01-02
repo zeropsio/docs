@@ -1,13 +1,15 @@
 import React, { useRef, useState } from 'react';
-import styles from './mate.module.css';
-import tokens from './tokens.module.css';
 
+/**
+ * Something to say to a Mate, with a button that copies it: the quote of the docs under a small label.
+ * Styles: src/css/zerops.css (z-prompt).
+ */
 export default function ChatMessage({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const message = useRef<HTMLDivElement>(null);
+  const message = useRef<HTMLQuoteElement>(null);
   const [label, setLabel] = useState('Copy prompt');
   async function copy() {
     const prompt = message.current;
@@ -26,48 +28,28 @@ export default function ChatMessage({
     }
   }
   return (
-    <div className={tokens.kit + ' ' + styles.chat}>
-      <div className={styles.promptHeader}>
-        <span>
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 20 20"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinejoin="round"
-            strokeLinecap="round"
-            aria-hidden="true"
-          >
+    <figure className="z-prompt">
+      <figcaption>
+        <span className="z-label">
+          <svg viewBox="0 0 20 20" aria-hidden="true">
             <path d="M5 3h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H9l-5 3v-3a3 3 0 0 1-2-3V6a3 3 0 0 1 3-3Z M6 8h8M6 11h5" />
           </svg>
           In Mate
         </span>
         <button
           type="button"
-          className={styles.copyPrompt}
+          className="z-button"
           onClick={copy}
           onBlur={() => setLabel('Copy prompt')}
         >
-          <svg
-            width="15"
-            height="15"
-            viewBox="0 0 18 18"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            aria-hidden="true"
-          >
-            <rect x="6" y="6" width="10" height="10" rx="2" />
-            <path d="M3 12H2V3a1 1 0 0 1 1-1h9v1" />
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" />
+            <path d="M3.5 10.5H3a.5.5 0 0 1-.5-.5V3a.5.5 0 0 1 .5-.5h7a.5.5 0 0 1 .5.5v.5" />
           </svg>
           <span aria-live="polite">{label}</span>
         </button>
-      </div>
-      <div ref={message} className={styles.bubble}>
-        {children}
-      </div>
-    </div>
+      </figcaption>
+      <blockquote ref={message}>{children}</blockquote>
+    </figure>
   );
 }

@@ -1,9 +1,8 @@
 ---
 title: Configuration Reference for AI Agents
 description: The rules of the import YAML and zerops.yaml on one page - complete examples, where each command runs, how variables reach the application, and what you can't change later.
+displayed_sidebar: homepage
 ---
-
-This page condenses what an agent needs to write both YAML files. Each section links to the page with the details.
 
 Two files configure an application:
 
@@ -81,18 +80,53 @@ zerops:
 - **`setup`** is the hostname of the service, or any name that you pass to the deploy, for example `zcli push --setup app`.
 - **`deployFiles`** is the only way for files to get from the build to the runtime. List everything that the application needs, including `node_modules` or `vendor`. The build fails if a listed path doesn't exist. `dist` ends up in `/var/www/dist`, and `dist/~` puts the content of `dist` directly into `/var/www`. The paths in `start` must match. See [deployFiles](/zerops-yaml/specification#deployfiles-).
 - **`cache`** keeps the listed paths for the next build. `cache: true` keeps only files outside `/build/source`, so it doesn't cache `node_modules`. See [build cache](/features/build-cache#architecture-overview).
-- **`ports`** with `httpSupport: true` can get a subdomain or a domain. The application must [listen on all interfaces](/references/networking/internal-access#listen-on-all-interfaces).
+- **`ports`** with `httpSupport: true` can get a subdomain or a domain. The application must [listen on all interfaces](/features/access#listen-on-all-interfaces).
 - **`readinessCheck`** holds back the traffic until a new container answers, and **[`healthCheck`](/zerops-yaml/specification#healthcheck-)** restarts a container that stopped answering.
 
 ## Where a command runs
 
-| Commands | When they run | Working directory | What they can use |
-|---|---|---|---|
-| `build.prepareCommands` | Before the build, and only when the [build cache](/features/build-cache#cache-invalidation-reference) doesn't have their result | `/home/zerops` | The tools of `build.base`, and `sudo` |
-| `build.buildCommands` | In every build | `/build/source` | The source code |
-| `run.prepareCommands` | On the first deploy, and when `run.base`, `run.prepareCommands` or the files from `build.addToRunPrepare` [change](/features/pipeline#custom-runtime-image-caching) | `/home/zerops` | Files from `build.addToRunPrepare`. The deployed files aren't there yet. |
-| `run.initCommands` | On every start of a container | `/var/www` | The deployed files, the variables and the other services |
-| `run.start` | After `initCommands` | `/var/www` | The same as `initCommands` |
+<table data-rows="stacked">
+  <thead>
+    <tr>
+      <th>Commands</th>
+      <th>When they run</th>
+      <th>Working directory</th>
+      <th>What they can use</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>`build.prepareCommands`</td>
+      <td>Before the build, and only when the [build cache](/features/build-cache#cache-invalidation-reference) doesn't have their result</td>
+      <td>`/home/zerops`</td>
+      <td>The tools of `build.base`, and `sudo`</td>
+    </tr>
+    <tr>
+      <td>`build.buildCommands`</td>
+      <td>In every build</td>
+      <td>`/build/source`</td>
+      <td>The source code</td>
+    </tr>
+    <tr>
+      <td>`run.prepareCommands`</td>
+      <td>On the first deploy, and when `run.base`, `run.prepareCommands` or the files from `build.addToRunPrepare` [change](/features/pipeline#custom-runtime-image-caching)</td>
+      <td>`/home/zerops`</td>
+      <td>Files from `build.addToRunPrepare`. The deployed files aren't there yet.</td>
+    </tr>
+    <tr>
+      <td>`run.initCommands`</td>
+      <td>On every start of a container</td>
+      <td>`/var/www`</td>
+      <td>The deployed files, the variables and the other services</td>
+    </tr>
+    <tr>
+      <td>`run.start`</td>
+      <td>After `initCommands`</td>
+      <td>`/var/www`</td>
+      <td>The same as `initCommands`</td>
+    </tr>
+  </tbody>
+</table>
 
 - Install packages in `prepareCommands`, with `sudo`. The build and the runtime are separate containers, so install a package in both if both need it.
 - Install another technology with [`zsc install`](/references/zsc#install), for example `sudo zsc install alpine/python@3.12`. Write a single technology in each `base`.
@@ -105,8 +139,8 @@ zerops:
 | Value | Where you set it | How the application reads it |
 |---|---|---|
 | Configuration that belongs in the repository | `run.envVariables` | By its name |
-| A secret or a setting of one service | `vault` of the service, or the GUI | By its name. It needs no line in `zerops.yaml`. |
-| A value that all runtime services share | `vault` of the project, or the GUI | By its name. It needs no line in `zerops.yaml`. |
+| A secret or a setting of one service | `vault` of the service, or the dashboard | By its name. It needs no line in `zerops.yaml`. |
+| A value that all runtime services share | `vault` of the project, or the dashboard | By its name. It needs no line in `zerops.yaml`. |
 | A value of another service, such as a database password | The other service generates it | Through a reference, for example `DB_PASSWORD: ${db_password}` in `run.envVariables` |
 
 - Don't repeat a variable from the `vault` in `run.envVariables`. The line [replaces it permanently](/features/env-variables#variable-precedence).

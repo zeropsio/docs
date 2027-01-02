@@ -1,151 +1,663 @@
 ---
-title: PostgreSQL on Zerops
-description: Managed PostgreSQL on Zerops with automated backups, vertical autoscaling, optional high availability, and workload-tuned configuration.
+title: PostgreSQL
+description: What is true only for PostgreSQL on Zerops, its versions, modes, ports, connection pooling, scaling profiles, extensions, backups and import YAML.
 ---
 
-import DocCardList from '@theme/DocCardList';
-import Icons from '@theme/Icon';
 import data from '@site/static/data.json';
 import UnorderedList from '@site/src/components/UnorderedList';
+import ResourceTable from '/src/components/ResourceTable';
+import { Dropdown, DropdownItem } from '/src/components/Dropdown';
 
-[PostgreSQL ↗](https://www.postgresql.org/) is a powerful, open-source object-relational database with a 35-year track record for reliability, robustness, and performance. On Zerops it runs as a **fully managed service**: automated encrypted backups, vertical autoscaling, optional high availability with automatic failover, and a configuration tuned to your workload, with no server to administer.
+[PostgreSQL](https://www.postgresql.org/) is an open-source object-relational database with a 35-year track record for reliability, robustness, and performance. On Zerops it runs as a **fully managed service**: automated encrypted backups, vertical autoscaling, optional high availability with automatic failover, and a configuration tuned to your workload, with no server to administer.
 
-## Quick start
+To add one to your project, see [Create a PostgreSQL service](#create).
 
-Add a PostgreSQL service to your project with a `zerops-import.yaml`:
+## Versions {#versions}
 
-```yaml title="zerops-import.yaml"
-services:
-  - hostname: db
-    # type is postgresql:{mode}@{version}
-    type: postgresql:single@18
-    # workload-tuned autoscaling profile
-    profile: oltp-staging
-```
-
-Import it with the zCLI:
-
-```bash
-zcli project service-import zerops-import.yaml
-```
-
-The moment the container boots you have a working database. See [Create & import](/postgresql/how-to/create) for the GUI flow and the full configuration reference.
-
-## What you get out of the box
-
-- **A default database and user**, both named `db` (encoding `UTF8`, locale `C.UTF-8`), with a randomly generated password.
-- **Connection details and environment variables**, including hostname, ports, and ready-made connection strings. See [Connect](/postgresql/how-to/connect).
-- **Workload-tuned configuration** via the [scaling profile](/postgresql/how-to/scale#scaling-profiles) you choose (OLTP, OLAP, or write-heavy).
-- **Automated, encrypted backups** stored in isolated object storage. See [Manage & data](/postgresql/how-to/manage#backups).
-- **Vertical autoscaling** that grows and shrinks CPU, RAM, and disk with real usage.
-
-### Supported versions
+Zerops runs:
 
 <UnorderedList data={data.postgresql.readable} />
 
 A PostgreSQL service can't be upgraded to another major version in place.
 To use a newer version, [move your data to a new service](/features/backup#move-data-to-a-new-service).
 
-## Deployment modes
+## Modes {#deployment-modes}
+
+<Diagram name="modes" />
 
 Choose the reliability model when you create the service. It is set through the service `type` and is **fixed for the life of the service**.
 To move to HA mode later, create a new HA service and [move your data into it](/features/backup#move-data-to-a-new-service).
 
-<table className="w-full my-1.5">
+- **Highly available**, `postgresql:ha@N`. A 3-node cluster, in nearly all cases spread across separate physical machines, with data stored redundantly, automatic failover, and a read-replica port. Recommended for production.
+- **Single container**, `postgresql:single@N`. One container, so lower cost but no redundancy. Data since the last backup is lost if it fails, and the service is unavailable during [maintenance](/help/maintenance#who-is-affected) of its server. Good for development and non-critical workloads.
+
+### High availability {#high-availability}
+
+In HA mode, Zerops runs a 3-node cluster, in nearly all cases across separate physical machines, fronted by two database proxy containers (free of charge) that route traffic. When a container fails, Zerops automatically replaces it on a different machine and synchronizes data from the healthy copies. The cluster also stays available during [maintenance](/help/maintenance#high-availability), with a short failover.
+
+A dedicated **read-replica port (`5433`)** lets you route read-only queries to the replicas, taking load off the primary and improving throughput. Use port `5432` for write operations (`INSERT`, `UPDATE`, `DELETE`) and port `5433` for read operations (`SELECT`). See [Connection parameters](#connection-parameters) and [Connection ports and TLS](#connection-ports-and-tls).
+
+## Connect {#connect}
+
+There are two ways to reach a PostgreSQL service:
+
+- **Internal**: between services in the same project, over the private network.
+- **Remote**: from outside Zerops, either through the [VPN](#connect-via-zerops-vpn) (your machine joins the private network) or through [public IP access](#connect-via-public-ip) (TLS through pgBouncer, the connection pooler that runs in front of PostgreSQL).
+
+<Diagram name="postgres" />
+
+### Connection details
+
+Find your connection details in the service detail page under **Peek access details** (hostname, port, user, password, connection string). The full list of connection-related environment variables lives under **Environment variables** in the same service detail.
+
+<Shot name="database-access" alt="The access details of a database service, with the password hidden" />
+
+#### Connection parameters
+
+- **Hostname**: the service hostname. Over a public IP: the public IP address. Variable `hostname`.
+- **Port of the primary**: `5432`. Over a public IP: `6432` (via pgBouncer, with TLS). Variables `port` and `portTls`.
+- **Port of the replicas (HA only)**: `5433`. Not available over a public IP. Variable `portReplicas`.
+- **User**: `db` by default, the same over a public IP. Variable `user`.
+- **Password**: generated at creation, the same over a public IP. Variable `password`.
+- **Connection string of the primary**: `postgresql://${user}:${password}@${hostname}:5432`. Over a public IP: the same format with the TLS port. Variables `connectionString` and `connectionTlsString`.
+- **Connection string of the replicas (HA only)**: `postgresql://${user}:${password}@${hostname}:5433`. Not available over a public IP. Variable `connectionStringReplicas`.
+- **Database name**: `db` by default, the same over a public IP. Variable `dbName`.
+
+The connection strings don't name a database. If your client needs one, append it, for example `${db_connectionString}/${db_dbName}`.
+
+:::warning
+Zerops creates a system user named `zps` with full privileges for maintenance. Do not delete it, change its password, or remove its privileges, as doing so disrupts Zerops' ability to maintain the database cluster.
+:::
+
+### Connection ports and TLS
+
+PostgreSQL on Zerops exposes three ports, each for a different purpose:
+
+- **`5432`: the primary node, read and write.** TLS is not supported (plaintext).
+- **`5433`: read-only replicas, distributing reads (HA mode only).** TLS is not supported (plaintext).
+- **On `5432` and `5433`**, connect with `sslmode=disable`. Inside a project these ports are reachable only on the private network, and over the [VPN](#connect-via-zerops-vpn) the tunnel already encrypts the traffic, so requesting TLS on them fails the handshake.
+- **`6432`: the pgBouncer connection pooler. TLS is required.** Connect with at least `sslmode=require`; the connection is always encrypted. pgBouncer presents a certificate signed by the [Zerops CA](/references/networking/zerops-ca) but does not force the client to validate it, so `sslmode=require` is enough. If you want to verify the server's identity, use `sslmode=verify-full` together with the Zerops CA. This holds whether you reach `6432` from inside the project or over a public IP.
+
+### Connection pooling with pgBouncer
+
+Port `6432` puts [pgBouncer](https://www.pgbouncer.org/) in front of PostgreSQL and multiplexes many client connections onto a small pool of server connections. This is valuable for applications that open many short-lived connections (serverless functions, PHP-FPM, or anything with high connection churn), and **we recommend connecting through `6432` rather than `5432` for these workloads, including for internal service-to-service connections.**
+
+- **Transaction pooling.** A server connection is returned to the pool after each transaction, not when the client disconnects. Prepared statements are supported (cached per server connection), but session-scoped features that span transactions (session-level `SET`, advisory locks held across statements, `LISTEN`/`NOTIFY`) won't behave as expected. Use a direct `5432` connection for those.
+- **TLS is required** on `6432` (see [above](#connection-ports-and-tls)), even for internal connections.
+- **HA mode.** pgBouncer pools connections to the primary (writes). Read routing across replicas on port `5433` is separate and is not pooled.
+- **Roles that you create with SQL.** pgBouncer accepts every role that has a password. Zerops refreshes pgBouncer's list of roles every 10 seconds, so a new role or a changed password starts working on `6432` within about 10 seconds. Until then, connect with the role on `5432`. A [**Reload**](/features/manage-service) of the PostgreSQL service refreshes the list right away.
+
+### Connection limits
+
+`max_connections` follows the service's RAM and the [workload type](#workload-types) of its scaling profile (OLTP for transactions, OLAP for analytics, WriteHeavy for ingestion): 50 per GiB (between 20 and 500) for OLTP and WriteHeavy, 25 per GiB (between 10 and 200) for OLAP. RAM counts in [memory steps](#how-postgresql-scaling-works), so a service with 7 GB of RAM still gets the `4 GiB` limits. pgBouncer accepts `20 × (max_connections − 4)` clients, at least 100.
+
+<table>
   <thead>
     <tr>
-      <th className="w-fit" style={{ minWidth: '75px' }}>Mode</th>
-      <th className="w-fit" style={{ minWidth: '200px' }}>type</th>
-      <th className="w-fit">What it is</th>
+      <th rowSpan={2}>Memory step</th>
+      <th colSpan={2}>`max_connections` (`5432`, `5433`)</th>
+      <th colSpan={2}>pgBouncer clients (`6432`)</th>
+    </tr>
+    <tr>
+      <th>OLTP / WriteHeavy</th>
+      <th>OLAP</th>
+      <th>OLTP / WriteHeavy</th>
+      <th>OLAP</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>`256 MiB`</td><td>20</td><td>10</td><td>320</td><td>120</td></tr>
+    <tr><td>`512 MiB`</td><td>25</td><td>12</td><td>420</td><td>160</td></tr>
+    <tr><td>`1 GiB`</td><td>50</td><td>25</td><td>920</td><td>420</td></tr>
+    <tr><td>`2 GiB`</td><td>100</td><td>50</td><td>1920</td><td>920</td></tr>
+    <tr><td>`4 GiB`</td><td>200</td><td>100</td><td>3920</td><td>1920</td></tr>
+    <tr><td>`8 GiB`</td><td>400</td><td>200</td><td>7920</td><td>3920</td></tr>
+    <tr><td>`16 GiB` and up</td><td>500</td><td>200</td><td>9920</td><td>3920</td></tr>
+  </tbody>
+</table>
+
+- **Not all of `max_connections` is yours.** 3 connections are reserved for superusers.
+- **pgBouncer's server-side pool is much smaller than its client limit.** Each user/database pair gets up to `2 × vCPU + 1` server connections (the database's CPU cores), and each database at most a third of `max_connections`. Transactions beyond that wait in a queue instead of failing.
+- **The limits cannot be overridden.** If you need more connections, connect through `6432`, or raise the minimum RAM to the next memory step.
+- **HA mode.** The limits apply per node. Port `5433` balances across both replicas, so reads get twice the `max_connections`. Each of the two proxies runs its own pgBouncer with the full client limit, but both pool into the same primary: with several busy databases they can still exhaust its `max_connections`.
+- **Idle connections in HA mode.** The proxies close connections on `5432` and `5433` that stay idle for 60 minutes.
+
+### Connect from services in the same project
+
+All services in a project share a private network, so other services reach PostgreSQL directly by its hostname.
+
+#### Direct connection parameters
+
+Use the parameters from **Peek access details**:
+
+```ini
+host = db          # your PostgreSQL service hostname
+port = 5432        # 5433 for read-only replicas in HA mode
+user = db          # default user
+password = **********
+```
+
+#### Environment variables (recommended) {#environment-variables}
+
+Zerops generates connection environment variables for every PostgreSQL service. To use one service's variables from another, prefix the variable name with the service hostname and an underscore. For example, to read the `connectionString` of service `db`, reference `db_connectionString`.
+
+For read-only connections (HA mode only), use `connectionStringReplicas` instead.
+
+See the [Environment Variables](/features/env-variables) documentation for details and for adding your own variables.
+
+:::caution Important notes
+- To get new passwords, use [Rotate secrets](#rotating-secrets). A change of a generated password variable, such as `password` or `superUserPassword`, doesn't change the password in the database. If you edit one by hand, change the password of the role with SQL to the same value. Otherwise connections fail, and some operations on the service, such as a stop or a restart, can fail too. Rotate secrets also [repairs edited variables](#repair-edited-password-variables) while the service is still running.
+- If you need a password of your own choice, create your own role with SQL.
+- Zerops uses the `postgresql://` URI scheme. If your software requires the shorter `postgres://`, create a custom environment variable with that format.
+- Internal connections on `5432`/`5433` don't use SSL/TLS. Security comes from the private network. For TLS-encrypted [connection pooling](#connection-pooling-with-pgbouncer), connect to pgBouncer on `6432`.
+:::
+
+### Connect remotely
+
+There are two ways to reach PostgreSQL from outside Zerops: the VPN (recommended for development) and public IP access (for external applications).
+
+#### Connect via Zerops VPN
+
+The VPN puts your workstation on the project's private network, so you connect exactly as an internal service would.
+
+1. [Install & set up zCLI](/references/cli)
+2. [Start the Zerops VPN](/references/networking/vpn#start-vpn)
+3. Use the connection details from **Peek access details** in the service detail
+4. When finished, [stop the Zerops VPN](/references/networking/vpn#stop-vpn)
+
+:::warning Important notes
+* Connect to `5432`/`5433` without SSL/TLS over the VPN, since the tunnel already encrypts the traffic.
+* Environment variables are **not** available over the VPN; copy the access details from the dashboard.
+* If a connection doesn't work, try the `.zerops` suffix on the hostname (e.g. `db.zerops`). See the [VPN troubleshooting page](/references/networking/vpn#troubleshooting).
+:::
+
+#### Connect via public IP
+
+Public access always goes through pgBouncer on port `6432` over TLS (see [Connection ports and TLS](#connection-ports-and-tls)), which also pools your connections. The read-only replica port (`5433`) is **not** exposed publicly. Route reads through your application logic instead.
+
+:::tip Trusting the TLS certificate
+The certificate on `6432` is signed by the Zerops Certificate Authority. To verify it from outside Zerops, download and trust the [Zerops CA](/references/networking/zerops-ca), for example `psql "... sslmode=verify-full sslrootcert=./zerops-ca.pem"`.
+:::
+
+To enable public access:
+
+1. Open your PostgreSQL service in the dashboard, choose **Direct access through IP address** in the left menu and go to the section **Project Core (L3) Balancer & Direct Access through Port Routing**
+2. Choose IPv6 (available by default) or IPv4 (requires the [unique IPv4](/references/networking/public-access#ipv4-configuration) add-on)
+3. Open one or more ports pointing to your service (routed through pgBouncer):
+   - Any port from 10–65435 (except 80 and 443)
+   - Each public port can map to any internal port; multiple public ports can share one internal port
+   - IPv4 and IPv6 can be configured independently
+4. Optionally enable firewall protection, see [Limit a public port by IP address](/references/networking/public-access#firewall-configuration)
+
+Changes take effect as soon as you save them; there is no separate publish step.
+
+### Database management tools
+
+You can use any PostgreSQL-compatible tool to administer your database. For a zero-setup option, Zerops provides a ready-to-use recipe for [Adminer](https://www.adminer.org), a lightweight, full-featured web-based tool that supports PostgreSQL.
+
+#### Install Adminer
+
+In the dashboard, open your project, select **Import services** (see [Add services to a project in the dashboard with YAML](/features/create-service#import-services)), and paste:
+
+```yaml title="zerops-import.yaml"
+services:
+  - hostname: adminer
+    type: alpine/php-apache@8.5
+    maxContainers: 1
+    enableSubdomainAccess: true
+    buildFromGit: https://github.com/zeropsio/recipe-adminer
+```
+
+Then [start the VPN](/references/networking/vpn) and open `http://adminer` in your browser (try `http://adminer.zerops` if it doesn't resolve).
+
+:::caution
+Do not use `https` when reaching management tools over the VPN.
+:::
+
+#### Desktop tools and psql
+
+Popular desktop clients (pgAdmin, DBeaver, DataGrip, or any PostgreSQL-compatible tool) work with Zerops over the VPN:
+
+1. [Start the Zerops VPN](/references/networking/vpn) to open an encrypted tunnel to your project
+2. Copy the [connection details](#connection-details) from the dashboard (environment variables aren't available over the VPN)
+3. Connect without SSL/TLS on `5432`/`5433`, since the tunnel already encrypts the connection
+
+For the `psql` command-line client:
+
+```sh
+psql -h [hostname] -U [user] -d [database_name]
+```
+
+`psql` has no password flag, so it prompts you. To pass the password non-interactively, use `PGPASSWORD`:
+
+```sh
+PGPASSWORD=[password] psql -h [hostname] -U [user] -d [database_name]
+```
+
+:::tip
+Try `[hostname].zerops` instead of `[hostname]` if you hit connection issues over the VPN.
+:::
+
+To move data in and out with these tools, see [Export and import data](#export-import).
+
+## Default database and users {#default-database-and-user}
+
+Zerops creates a default database and user automatically when a PostgreSQL service is created.
+
+- **Database name**: `db`
+- **User**: `db`
+- **Password**: randomly generated
+- **Encoding**: `UTF8` (locale `C.UTF-8`)
+
+Both names are fixed; they don't follow the service hostname. Besides the `db` user, Zerops also creates a `postgres` superuser for you (see [Extensions](#extensions)).
+
+Zerops also creates a system user named `zps` for maintenance, see the warning under [Connection parameters](#connection-parameters).
+
+## Extensions
+
+### List available extensions
+
+Any user can list the extensions available to install (superuser not required):
+
+```sql
+SELECT * FROM pg_available_extensions ORDER BY name;
+```
+
+### Install an extension (requires superuser)
+
+1. **Connect as the superuser.** Use the `superUser` (user `postgres`) and `superUserPassword` environment variables from your service.
+2. **Switch to your service database.** As the superuser you start in the `postgres` database, not your service database. In `psql`, run `\c db`.
+3. **Create the extensions** you need:
+
+   ```sql
+   CREATE EXTENSION pg_stat_statements;
+   CREATE EXTENSION vector;
+   CREATE EXTENSION postgis;
+   ```
+
+:::warning
+You can only install extensions already listed in `pg_available_extensions`; new extensions cannot be added.
+:::
+
+When configuring text search dictionaries, reference the correct `stop`, `dict`, and `affix` files. Zerops PostgreSQL ships the following:
+
+<Dropdown>
+<DropdownItem title="Available dictionary files">
+**Stop word files**, used to remove common words that don't add significant meaning:
+```
+czech.stop
+danish.stop
+dutch.stop
+english.stop
+finnish.stop
+french.stop
+german.stop
+hungarian.stop
+italian.stop
+nepali.stop
+norwegian.stop
+polish.stop
+portuguese.stop
+russian.stop
+slovak.stop
+spanish.stop
+swedish.stop
+turkish.stop
+```
+**Dictionary and affix files**, used for stemming and word normalization:
+```
+cs_CZ.affix
+cs_CZ.dict
+en_US.affix
+en_US.dict
+pl_PL.affix
+pl_PL.dict
+sk_SK.affix
+sk_SK.dict
+```
+**Special rules file:**
+```
+unaccent.rules
+```
+</DropdownItem>
+</Dropdown>
+
+See the [PostgreSQL text search documentation](https://www.postgresql.org/docs/current/textsearch-dictionaries.html) for more.
+
+## Scaling profiles and memory {#scaling}
+
+Zerops scales a PostgreSQL service by itself: when the database needs more power, its resources grow, and when demand drops, they shrink again. How scaling works for every service, and how to set it, is in [Scaling](/features/scaling). For PostgreSQL, scaling can restart the database, and a profile tunes it for your workload.
+
+### How PostgreSQL scaling works {#how-postgresql-scaling-works}
+
+PostgreSQL services use **vertical scaling** to adjust CPU, RAM, and disk resources within containers based on usage patterns. Unlike runtime services, PostgreSQL does not use horizontal scaling (adding/removing containers). Instead, PostgreSQL services use deployment modes for high availability.
+
+:::danger Scaling can briefly interrupt the service
+When scaling changes the service's resources, Zerops regenerates the PostgreSQL configuration and applies it with an automatic **reload**. If the new values require it, the service is **restarted** instead: rolling through the cluster in HA mode, a short outage in single mode.
+
+A restart is only needed when the granted RAM crosses a memory step: `256 MiB`, `512 MiB`, `1 GiB`, `2 GiB`, `4 GiB`, then multiples of `8 GiB`. Scaling within a step reloads only; to rule out restarts entirely, keep `minRam` and `maxRam` within one step. Crossing a step also changes the [connection limits](#connection-limits).
+:::
+
+### Scaling profiles {#scaling-profiles}
+
+A **scaling profile** is the starting point for a PostgreSQL service. Each profile sets two things at once:
+
+1. **The autoscaling envelope**: the default minimum/maximum CPU, RAM, and disk, plus the free-resource headroom that controls how eagerly the autoscaler reacts.
+2. **The PostgreSQL configuration**: memory, WAL, planner, autovacuum, and replication settings tuned for a specific workload shape.
+
+A profile name combines a **workload type** with a **tier**, e.g. `oltp-production`.
+
+#### Workload types
+
+- **OLTP**: tuned for transactional workloads like web apps, APIs, order processing, and auth. Short transactions and point lookups. The default and most general-purpose type. Synchronous replication in HA.
+- **OLAP**: tuned for analytical workloads like reporting, dashboards, and large aggregations. Larger sort/hash memory, aggressive query parallelism, higher-resolution planner statistics. **Asynchronous** replication in HA (synchronous commits would throttle bulk loads).
+- **WriteHeavy**: tuned for high-volume ingestion like IoT telemetry, event logging, and metrics. Commit batching, WAL compression, and aggressive autovacuum to keep up with write volume. Synchronous replication in HA.
+
+The settings you are most likely to run into (RAM means the current [memory step](#how-postgresql-scaling-works)):
+
+<table data-rows="stacked">
+  <thead>
+    <tr>
+      <th>Setting</th>
+      <th>OLTP</th>
+      <th>OLAP</th>
+      <th>WriteHeavy</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td className="w-fit"><b>Highly Available</b></td>
-      <td className="w-fit"><code>postgresql:ha@N</code></td>
-      <td className="w-fit">A 3-node cluster, in nearly all cases spread across separate physical machines, with data stored redundantly, automatic failover, and a read-replica port. Recommended for production.</td>
+      <td>`max_connections`</td>
+      <td colSpan={3}>See <a href="#connection-limits">Connection limits</a></td>
     </tr>
     <tr>
-      <td className="w-fit"><b>Single container</b></td>
-      <td className="w-fit"><code>postgresql:single@N</code></td>
-      <td className="w-fit">One container, so lower cost but no redundancy. Data since the last backup is lost if it fails, and the service is unavailable during <a href="/help/maintenance#who-is-affected">maintenance</a> of its server. Good for development and non-critical workloads.</td>
+      <td>`shared_buffers`</td>
+      <td>25% of RAM, max `8 GiB`</td>
+      <td>25% of RAM, max `16 GiB`</td>
+      <td>25% of RAM, max `8 GiB`</td>
+    </tr>
+    <tr>
+      <td>`effective_cache_size`</td>
+      <td>75% of RAM</td>
+      <td>75% of RAM</td>
+      <td>50% of RAM</td>
+    </tr>
+    <tr>
+      <td>`work_mem`</td>
+      <td>RAM / (`max_connections` ×&nbsp;4)</td>
+      <td>RAM / (`max_connections` ×&nbsp;2)</td>
+      <td>RAM / (`max_connections` ×&nbsp;8), at least `4 MiB`</td>
+    </tr>
+    <tr>
+      <td>`temp_file_limit`</td>
+      <td colSpan={3}>2 × RAM, max `48 GiB`. A query that needs more temporary disk space fails.</td>
+    </tr>
+    <tr>
+      <td>`idle_in_transaction_session_timeout`</td>
+      <td>5 minutes</td>
+      <td>10 minutes</td>
+      <td>5 minutes</td>
+    </tr>
+    <tr>
+      <td>`jit`</td>
+      <td>On from 4 GiB of RAM</td>
+      <td>On</td>
+      <td>Off</td>
     </tr>
   </tbody>
 </table>
 
-:::tip
-In HA mode, route read-only queries to the replica port (`5433`) to take load off the primary. See [Scale &amp; profiles](/postgresql/how-to/scale#high-availability) and [Connection ports and TLS](/postgresql/how-to/connect#connection-ports-and-tls).
+`work_mem` is sized so that every connection can run several sorts at once without exhausting RAM. With OLTP that is about `5 MiB` up to 8 GiB of RAM and `25 MiB` at 48 GiB, with OLAP about `20 MiB` up to 8 GiB of RAM and `123 MiB` at 48 GiB, and with WriteHeavy `4 MiB` up to 16 GiB of RAM and `12 MiB` at 48 GiB. If a few heavy queries need more, raise it just for them on any profile: `ALTER ROLE ... SET work_mem` for a dedicated role, or `SET LOCAL work_mem` inside a transaction.
+
+#### Available profiles
+
+The tier part of the name sets the size of the autoscaling envelope (and, in HA, the replication topology). Which profiles you can pick depends on the deployment mode:
+
+- **`oltp-hobby`** (Single): Side projects, prototypes, learning. Runs hot with minimal headroom to keep costs low.
+- **`oltp-staging`** (Single / HA): Staging, internal tools, early-stage apps. Moderate headroom. **Default for single.**
+- **`oltp-production`** (Single / HA): Business-critical transactional workloads. Generous headroom for traffic spikes. **Default for HA.**
+- **`oltp-enterprise`** (HA only): High-throughput OLTP at scale. The largest resource envelope and the most aggressive headroom.
+- **`olap-production`** (Single / HA): Analytical / warehouse workloads.
+- **`writeheavy-production`** (Single / HA): Ingestion pipelines and write-heavy workloads.
+- **`custom`** (Single / HA): OLTP-based profile that lets you override individual PostgreSQL settings. See [Custom profile](#custom-profile).
+
+:::note
+In **HA** mode the OLTP and WriteHeavy profiles run with two synchronous standbys, so an acknowledged `COMMIT` survives a node failure. OLAP runs with asynchronous standbys, trading a small potential window of recent writes for ingest speed.
 :::
 
-## Next steps
+#### Setting a profile
 
-<DocCardList
-  colSize={6}
-  items={[
-    {
-      type: 'link',
-      href: '/postgresql/how-to/create',
-      label: 'Create & import',
-      customProps: {
-        icon: Icons['computer-desktop'],
-        description: 'Create a service in the GUI or with zerops-import.yaml.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/postgresql/how-to/connect',
-      label: 'Connect',
-      customProps: {
-        icon: Icons['link'],
-        description: 'Ports, TLS, pooling, env vars, VPN, and management tools.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/postgresql/how-to/scale',
-      label: 'Scale & profiles',
-      customProps: {
-        icon: Icons['adjustments'],
-        description: 'Autoscaling, workload profiles, and high availability.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/postgresql/how-to/manage',
-      label: 'Manage & data',
-      customProps: {
-        icon: Icons['circle-stack'],
-        description: 'Users, extensions, backups, and export/import.',
-      },
-    },
-  ]}
-/>
+Set the profile when you create the service in the dashboard, or with the `profile` field in your [import YAML](#create):
 
-## Need help?
+```yaml title="zerops-import.yaml"
+services:
+  - hostname: db
+    type: postgresql:ha@18
+    profile: oltp-production
+```
 
-Stuck, or want to share what you built? Our core team and community are on Discord.
+If you don't set one, the default is used (`oltp-staging` for single, `oltp-production` for HA). **The profile can be changed at any time** in the dashboard: open **Automatic scaling configuration** in the service detail, click **Adjust scaling**, pick a profile in the **Profile** block and apply the changes.
 
-<DocCardList
-  colSize={6}
-  items={[
-    {
-      type: 'link',
-      href: 'https://discord.gg/zeropsio',
-      label: 'Discord',
-      customProps: {
-        icon: Icons['discord'],
-        description:
-          'Join the Zerops community on Discord. Ask questions and share your tips.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/references/cli',
-      label: 'zCLI',
-      customProps: {
-        icon: Icons['command-line'],
-        description: 'Get more out of Zerops with the command-line tool.',
-      },
-    },
-  ]}
-/>
+#### Overriding the autoscaling envelope
+
+The resource limits a profile sets are defaults. You can override any of them (CPU mode, min/max CPU/RAM/disk, and the free-resource thresholds) **without switching to the custom profile**, using the [`verticalAutoscaling`](#create) block in your import YAML or the **Automatic scaling configuration** of the service in the dashboard. These overrides apply on top of any profile. The limits for PostgreSQL:
+
+<ResourceTable resources={{
+  ram: {
+    min: '0.25 GB',
+  }
+}} />
+
+<Shot name="database-scaling" alt="The scaling of a PostgreSQL service with the OLTP Production profile" />
+
+<Shot name="scaling-form" alt="The form for the scaling of a PostgreSQL service" />
+
+#### Custom profile
+
+The `custom` profile uses the **OLTP** tuning as its base and additionally lets you override individual PostgreSQL configuration values through `profileOverrides`:
+
+<Shot name="scaling-profile-tall" alt="The Custom profile with its overrides in the scaling form of a PostgreSQL service" />
+
+```yaml title="zerops-import.yaml"
+services:
+  - hostname: db
+    type: postgresql:single@18
+    profile: custom
+    profileOverrides:
+      random_page_cost: 1.1
+      default_statistics_target: 200
+      autovacuum_max_workers: 5
+      work_mem: 67108864           # bytes (64 MiB)
+      autovacuum_naptime: 120000000000  # nanoseconds (2 minutes)
+```
+
+Settings that Zerops derives from the container's resources or that are required for the managed cluster to operate (`shared_buffers`, `max_connections`, JIT on/off, the pooler limits, and the replication/Patroni settings; Patroni is the tool that manages the cluster and its failover) are managed automatically and **cannot** be overridden.
+
+Refer to the [PostgreSQL configuration documentation](https://www.postgresql.org/docs/current/runtime-config.html) for the meaning and valid range of each parameter, but **mind the units**: override values are plain numbers, with memory/disk sizes given in **bytes** and durations in **nanoseconds**. This differs from PostgreSQL's own conventions (kB, milliseconds, seconds). The table below shows which unit each key takes.
+
+<Dropdown>
+<DropdownItem title="Overridable configuration keys" wrap={false}>
+<table data-phone="above">
+  <thead>
+    <tr>
+      <th>Key</th>
+      <th>Type / unit</th>
+      <th>Description</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>`work_mem`</td><td>bytes</td><td>Memory per sort/hash operation before spilling to disk</td></tr>
+    <tr><td>`hash_mem_multiplier`</td><td>integer</td><td>Multiplier applied to work_mem for hash-based operations</td></tr>
+    <tr><td>`maintenance_work_mem`</td><td>bytes</td><td>Memory for maintenance operations (VACUUM, CREATE INDEX, REINDEX)</td></tr>
+    <tr><td>`autovacuum_work_mem`</td><td>bytes</td><td>Memory used by each autovacuum worker</td></tr>
+    <tr><td>`temp_buffers`</td><td>bytes</td><td>Per-session memory for accessing temporary tables</td></tr>
+    <tr><td>`temp_file_limit`</td><td>bytes</td><td>Maximum total disk space a session may use for temporary files</td></tr>
+    <tr><td>`effective_cache_size`</td><td>bytes</td><td>Planner's assumption of total cache available (shared_buffers + OS cache)</td></tr>
+    <tr><td>`effective_io_concurrency`</td><td>integer</td><td>Estimated number of concurrent disk I/O operations the storage can handle</td></tr>
+    <tr><td>`maintenance_io_concurrency`</td><td>integer</td><td>Concurrent disk I/O operations for maintenance (VACUUM, prefetch)</td></tr>
+    <tr><td>`random_page_cost`</td><td>number</td><td>Planner's estimated cost of a non-sequential page fetch</td></tr>
+    <tr><td>`default_statistics_target`</td><td>integer</td><td>Default number of samples used by ANALYZE for column statistics</td></tr>
+    <tr><td>`jit_above_cost`</td><td>number</td><td>Query plan cost above which JIT compilation is considered</td></tr>
+    <tr><td>`max_worker_processes`</td><td>integer</td><td>Maximum number of background worker processes</td></tr>
+    <tr><td>`max_parallel_workers`</td><td>integer</td><td>Maximum parallel workers that can be active at one time cluster-wide</td></tr>
+    <tr><td>`max_parallel_workers_per_gather`</td><td>integer</td><td>Maximum parallel workers a single Gather node can start</td></tr>
+    <tr><td>`max_parallel_maintenance_workers`</td><td>integer</td><td>Maximum parallel workers for maintenance (CREATE INDEX, VACUUM)</td></tr>
+    <tr><td>`wal_compression`</td><td>string</td><td>Compression algorithm for full-page WAL images (off/pglz/lz4/zstd)</td></tr>
+    <tr><td>`wal_buffers`</td><td>bytes</td><td>Shared memory used to buffer WAL data not yet written to disk</td></tr>
+    <tr><td>`wal_writer_delay`</td><td>nanoseconds</td><td>Interval at which the WAL writer flushes WAL to disk</td></tr>
+    <tr><td>`wal_writer_flush_after`</td><td>bytes</td><td>WAL bytes written before the WAL writer triggers a flush</td></tr>
+    <tr><td>`commit_delay`</td><td>nanoseconds</td><td>Artificial delay before a WAL flush during commit to batch concurrent commits</td></tr>
+    <tr><td>`commit_siblings`</td><td>integer</td><td>Minimum number of concurrent open transactions required for commit_delay to apply</td></tr>
+    <tr><td>`max_wal_size`</td><td>bytes</td><td>Soft upper limit on WAL size that triggers a checkpoint</td></tr>
+    <tr><td>`min_wal_size`</td><td>bytes</td><td>Minimum WAL size kept for future reuse before recycling segments</td></tr>
+    <tr><td>`autovacuum_max_workers`</td><td>integer</td><td>Maximum autovacuum worker processes running concurrently</td></tr>
+    <tr><td>`autovacuum_naptime`</td><td>nanoseconds</td><td>Delay between autovacuum runs on any given database</td></tr>
+    <tr><td>`autovacuum_vacuum_scale_factor`</td><td>number</td><td>Fraction of table size added to the autovacuum threshold</td></tr>
+    <tr><td>`autovacuum_analyze_scale_factor`</td><td>number</td><td>Fraction of table size added to the auto-analyze threshold</td></tr>
+    <tr><td>`autovacuum_vacuum_cost_delay`</td><td>nanoseconds</td><td>Cost-based delay inserted by autovacuum between I/O operations</td></tr>
+    <tr><td>`autovacuum_vacuum_cost_limit`</td><td>integer</td><td>Accumulated vacuum cost at which an autovacuum worker sleeps</td></tr>
+    <tr><td>`vacuum_cost_delay`</td><td>nanoseconds</td><td>Cost-based delay inserted by manual VACUUM between I/O operations (0 disables)</td></tr>
+    <tr><td>`idle_in_transaction_session_timeout`</td><td>nanoseconds</td><td>Terminate sessions that stay idle in a transaction longer than this</td></tr>
+  </tbody>
+</table>
+</DropdownItem>
+</Dropdown>
+
+## Rotating secrets
+
+[Rotating secrets](/features/env-variables#rotating-secrets) describes when and how to rotate, and what to do when it goes wrong.
+
+### What is rotated
+
+- The password of the role named in the `user` variable: the `password` variable. `connectionString` and `connectionTlsString` follow.
+- The password of the role named in the `superUser` variable: the `superUserPassword` variable.
+- The password of the internal `zps` maintenance role.
+
+Roles that you created yourself keep their passwords.
+
+### Repair edited password variables
+
+The rotation doesn't need the current values of the password variables.
+So it also repairs a service whose `password` or `superUserPassword` variable was edited by hand and no longer matches the database.
+The rotation works only while the service is running and healthy.
+If the service failed, for example after a stop or a restart, [contact support](/help/contacts).
+Rotate the secrets, and then reload or restart the services that use them.
+
+### During the rotation
+
+**Single node**
+
+- PostgreSQL: keeps running.
+- Open connections: stay open.
+- New connections: fail until the variables hold the new values.
+
+**HA**
+
+- PostgreSQL: keeps running.
+- Open connections: stay open, except that a connection through port `6432` can be closed.
+- New connections: fail until the variables hold the new values.
+
+### Good to know
+
+- **The `user` and `superUser` variables must name two different existing roles.** If one of them names a role that doesn't exist in the database, the rotation fails and nothing is changed. If both name the same role, that role gets the value of `superUserPassword`, and `password` doesn't work. Set the variable back and rotate again.
+- **In HA mode port `6432` follows a moment later.** pgBouncer keeps accepting the old passwords until the proxies pick up the new ones, shortly after the rotation.
+
+## Backups
+
+Zerops automatically backs up PostgreSQL services with full encryption. For scheduling, retention, tagging, storage quotas, and manual backups (and the CLI tools), and what happens in HA mode, see [Backups](/features/backup).
+
+### Backup format
+
+- **Format**: `.zip` containing per-schema `.dump` files
+- **Tooling**: `pg_dump`, custom format (`-Fc`), files named `schemaName.dump`
+- **Storage**: encrypted, in isolated object storage
+- **Type**: every backup is a full backup taken on a schedule. Point-in-time recovery isn't available.
+
+### Restore a backup
+
+1. **Download** the backup `.zip`: in the service detail, open **Backups List & Configuration**, click the three dots of the backup and choose **Download backup**
+
+   <Shot name="backup-menu" alt="The three dots menu of a backup in the list of backups" />
+
+2. **Extract** it to get the per-schema `.dump` files
+3. **Prepare** the target (clean existing data, or use a fresh instance)
+4. **Restore** each schema with `pg_restore`. The dumps are custom format (`-Fc`), so plain `psql` can't read them:
+
+   ```sh
+   pg_restore -d [database_name] schemaName.dump
+   ```
+
+   See the [official PostgreSQL backup documentation](https://www.postgresql.org/docs/current/backup-dump.html) for restore options. To use a web UI like [Adminer](#database-management-tools), first convert a dump to plain SQL with `pg_restore -f schema.sql schemaName.dump` and import that SQL file.
+
+Mind the schema dependency order when you restore several schemas.
+
+The target can be any PostgreSQL service, including one in another project. See [Restore into another service or project](/features/backup#restore-into-another-service-or-project).
+
+## Export and import data {#export-import}
+
+To move data in and out, first connect to your database, either over the [VPN](#connect-via-zerops-vpn) for a local tool or via [Adminer](#database-management-tools) in the browser.
+
+### With Adminer or a desktop tool
+
+Once connected, use the tool's built-in export/import functions. See [Database management tools](#database-management-tools) and [Desktop tools and psql](#desktop-tools-and-psql).
+
+### With the command line
+
+Export data and schema with [pg_dump](https://www.postgresql.org/docs/current/app-pgdump.html):
+
+```sh
+pg_dump [database_name] > dump.sql
+```
+
+Import a plain SQL dump with `psql`:
+
+```sh
+psql [database_name] < dump.sql
+```
+
+For a custom-format dump (`pg_dump -Fc`, the format Zerops backups use), use [pg_restore](https://www.postgresql.org/docs/current/app-pgrestore.html):
+
+```sh
+pg_restore -d [database_name] dump.dump
+```
+
+See [Desktop tools and psql](#desktop-tools-and-psql) for how to reach the database and pass the password with `PGPASSWORD`.
+
+## Create a PostgreSQL service {#create}
+
+Create it [in the dashboard](/features/create-service#managed-service) or [with zCLI](/features/create-service#zcli), as any other managed service. Besides the version, the hostname and the [deployment mode](#deployment-modes), you pick a [scaling profile](#scaling-profiles). In an import YAML, a PostgreSQL service looks like this:
+
+```yaml title="zerops-import.yaml"
+services:
+  - hostname: db
+    # postgresql:{single|ha}@{version}
+    type: postgresql:ha@18
+    # optional: autoscaling profile
+    profile: oltp-production
+    # optional: override the profile's autoscaling defaults
+    verticalAutoscaling:
+      cpuMode: DEDICATED
+      minCpu: 2
+      maxCpu: 5
+      minRam: 2
+      maxRam: 24
+      minDisk: 6
+      maxDisk: 50
+      startCpuCoreCount: 3
+      minFreeRamGB: 0.5
+      minFreeRamPercent: 20
+  - hostname: dbstaging
+    type: postgresql:single@18
+    profile: oltp-staging
+```
+
+- **`profile`** is optional. Without it the service gets the [default profile](#setting-a-profile) of its mode.
+- **`profileOverrides`** is optional and only valid with `profile: custom`. See [Custom profile](#custom-profile) for the keys and their units.
+- **`verticalAutoscaling`** is optional and overrides the profile's autoscaling defaults. All its attributes are optional.
+
+:::caution
+The **hostname** and **deployment mode** are fixed once the service is created. The scaling **profile** and resource limits can be changed at any time.
+:::
+
+Every field is described in the [import reference](/references/import#service-configuration). To stop, start or delete the service, see [Stop, start, restart and delete a service](/features/manage-service).
+
+Not sure PostgreSQL is the right database? See [Choose a database](/agents/choose-database).

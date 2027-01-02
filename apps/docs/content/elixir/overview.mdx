@@ -1,31 +1,170 @@
 ---
-title: Elixir Getting Started
-description: Learn about working with Elixir with ease in Zerops.
+title: Elixir
+description: Run Elixir on Zerops. The supported versions, a complete zerops.yaml, the tools in the containers and what is special about Elixir.
 ---
 
-import DocCardList from '@theme/DocCardList';
-import Icons from '@theme/Icon';
-import LargeCardList from '@site/src/components/LargeCardList';
-import LargeCard from '@site/src/components/LargeCard';
+import data from '@site/static/data.json';
+import UnorderedList from '@site/src/components/UnorderedList';
+import UnorderedCodeList from '@site/src/components/UnorderedCodeList';
 import DeployButton from '@site/src/components/DeployButton';
-import CustomCard from '@site/src/components/CustomCard';
 
-[Elixir ↗](https://elixir.org/en) is an asynchronous event-driven JavaScript runtime, which is designed to build scalable network applications.
+[Elixir](https://elixir-lang.org/) is a functional programming language that runs on the Erlang virtual machine, made for scalable and maintainable applications.
 
+## Versions {#versions}
 
-As said, there is no need for coding yet, we have created a [Github repository ↗](https://github.com/zeropsio/recipe-elixir), a **_recipe_**, containing the most simple Elixir web application. The repo will be used as a source from which the app will be built.
+Zerops runs:
 
-<CustomCard title="Feel free to deploy the recipe yourself" emoji="🚀">
-  This is the most bare-bones example of Elixir app running in Zerops — as few libraries as possible,
-  just a simple endpoint with connect, read and write to a Zerops PostgreSQL database.
+<UnorderedList data={data.elixir.readable} />
 
-  <DeployButton link="elixir" badgeWidth="200" />
-</CustomCard>
+You write the version with its operating system: as the `base` in `zerops.yaml`, and as the service `type` in an [import YAML](/references/import). Names on one line mean the same version:
 
-1. Log in/sign up to [Zerops GUI ↗](https://app.zerops.io)
+<UnorderedCodeList data={data.elixir.base} />
 
+To run on Ubuntu instead of Alpine, start the base with `ubuntu/`. See [Choose a base](/agents/choose-runtime-base).
 
-2. In the **Projects** box click on **Import a project** and paste in the following YAML config ([source ↗](https://github.com/zeropsio/recipe-elixir/blob/main/zerops-project-import.yaml)):
+To move a service to another version, see [Change the version of a runtime](/features/upgrade-runtime).
+
+## zerops.yaml {#zerops-yaml}
+
+`zerops.yaml` lies in the root of your repository and tells Zerops how to build and run your app. This is a complete example for Elixir:
+
+```yaml
+zerops:
+  # define hostname of your service
+  - setup: app
+    # ==== how to build your application ====
+    build:
+      # REQUIRED. Set the base technology for the build environment:
+      base: alpine/elixir@latest
+
+      # OPTIONAL. Customise the build environment by installing additional packages
+      # or tools to the base build environment.
+      # prepareCommands:
+      #   - sudo apk add something
+      #   - curl something else
+
+      # OPTIONAL. Build your application
+      buildCommands:
+        - mix local.hex --force
+        - mix local.rebar --force
+        - mix deps.get --only prod
+        - MIX_ENV=prod mix compile
+        # app is the name of the release in your mix.exs
+        - MIX_ENV=prod mix release app
+
+      # REQUIRED. Select which files / folders to deploy after
+      # the build has successfully finished
+      # (~ deploys the content of the folder, not the folder itself)
+      deployFiles: _build/prod/rel/app/~
+
+      # OPTIONAL. Which files / folders you want to cache for the next build.
+      # Next builds will be faster when the cache is used.
+      cache: deps
+
+    # ==== how to run your application ====
+    run:
+      # OPTIONAL. Sets the base technology for the runtime environment:
+      base: alpine/elixir@latest
+
+      # OPTIONAL. Sets the internal port(s) your app listens on:
+      ports:
+        # port number
+        - port: 3000
+
+      # OPTIONAL. Customise the runtime Elixir environment by installing additional
+      # dependencies to the base Elixir runtime environment.
+      # prepareCommands:
+      #   - sudo apk add something
+      #   - curl something else
+
+      # OPTIONAL. Run one or more commands each time a new runtime container
+      # is started or restarted. These commands are triggered before
+      # your Elixir application is started.
+      # initCommands:
+      #  - rm -rf ./cache
+
+      # REQUIRED. Your Elixir application start command
+      start: bin/app start
+```
+
+Every key is explained in the [zerops.yaml reference](/zerops-yaml/specification).
+
+### When a build fails without a clear message {#verbose}
+
+Run the build commands with more output, for example with the `--verbose` option, so that the [build log](/references/logging#build-logs) says more:
+
+```yaml
+buildCommands:
+  - mix deps.get --verbose
+  - mix compile
+```
+
+### Port and start command {#start}
+
+The example app listens on port `3000`. Another service of the project reaches it at `app:3000`, see [Private network](/features/access#internal-access).
+
+`run.start` is required for Elixir. The example starts the release with `bin/app start`.
+
+## What the containers hold {#containers}
+
+| Container | Contents |
+| --- | --- |
+| Build | Alpine Linux, or Ubuntu when the base starts with `ubuntu/`; the Elixir version of `build.base`; [zCLI](/references/cli), the Zerops command-line tool; Erlang, Hex, Rebar and Git |
+| Runtime | Alpine Linux, or Ubuntu when the base starts with `ubuntu/`; the Elixir version of the service; zCLI; Erlang, Hex, Rebar and Git |
+
+If your app needs more, [install it](#extra-packages).
+
+## Read an environment variable {#env-variables}
+
+Your app reads a variable of its own service like this:
+
+```elixir
+System.get_env("YOUR_VARIABLE_KEY_HERE")
+```
+
+How to set variables and secrets, and how to read the variables of another service, is in [Environment variables](/features/env-variables).
+
+## Install extra packages {#extra-packages}
+
+You add something to the runtime container of an Elixir app when, for example:
+
+- Your app processes images, videos, or files and needs packages such as `imagemagick`.
+- You need additional Erlang libraries not included by default.
+- Your Mix dependencies require system libraries that aren't in the default environment.
+
+Add the commands to `run.prepareCommands`. On a base that starts with `ubuntu/`:
+
+```yaml
+run:
+  prepareCommands:
+    - sudo apt-get update
+    - sudo apt-get install -y imagemagick
+    - mix local.hex --force
+    - mix archive.install hex phx_new
+```
+
+To use files of your repository in those commands, name them in `build.addToRunPrepare`. On a base that starts with `alpine/`:
+
+```yaml
+build:
+  addToRunPrepare:
+    - mix.exs
+    - mix.lock
+run:
+  prepareCommands:
+    - sudo apk add imagemagick
+    - mix deps.get
+```
+
+How this works, and what to keep in mind, is in [Customize the runtime and the web server](/features/customize-runtime).
+
+## Try it with a recipe {#recipe}
+
+A recipe is a ready-made project that you can import. The [Elixir recipe](https://github.com/zeropsio/recipe-elixir) holds the most simple Elixir web application, with as few libraries as possible. It connects to a Zerops PostgreSQL database, reads from it and writes to it.
+
+<DeployButton link="elixir" />
+
+To import it by hand, paste this YAML into the dashboard ([source](https://github.com/zeropsio/recipe-elixir/blob/main/zerops-project-import.yml)). The steps are in [Import a project in the dashboard](/features/create-service#import).
 
 ```yaml
 project:
@@ -44,169 +183,22 @@ services:
     priority: 1
 ```
 
-3. Click on **Import project** and wait until all pipelines have finished.
-
-**That's it, your application is now up and running! :star: Let's check it works:**
-
-1. A _subdomain_ should have been enabled and visible in the project's **IP addressed & Public Routing Overview** box. Its format should look similar to this `https://api-808-4000.prg1.zerops.app`.
-2. Click or the `subdomain` URL to open it in a browser and you should see
+When all pipelines have finished, open the subdomain of the service. It looks like `https://api-808-4000.prg1.zerops.app`. The app answers:
 
 ```
 {"message":"This is a simple Elixir application running in Zerops.io, each request adds an entry to the PostgreSQL database and returns a count. See the source repository (https://github.com/zeropsio/recipe-elixir) for more information.","newEntry":"e64be640-d6c2-4be8-93ac-d1e40e56fa06","count":1}
 ```
 
-:::tip
-Do you have any questions? Check the step-by-step tutorial, browse the documentation and join our **[Discord](https://discord.gg/zeropsio)** community to get help from our team and other members.
-:::
+More Elixir recipes are [on GitHub](https://github.com/zeropsio?q=elixir&type=all&language=&sort=).
 
+## What works the same for every language {#everything-else}
 
-## How to start
-
-It doesn't matter whether it's your first curious introduction to Zerops, you have already mastered the basics and are looking for a tiny detail or inspiration. Below, choose a section that fits your needs:
-
-<DocCardList
-  colSize={4}
-  items={[
-    {
-      type: 'link',
-      href: '/elixir/how-to/create',
-      label: 'Care for details?',
-      customProps: {
-        icon: Icons['academic-cap-solid'],
-        description:
-          'Dive in all Zerops has to offer for your Elixir application.',
-      },
-    },
-    {
-      type: 'link',
-      href: 'https://github.com/zeropsio?q=elixir&type=all&language=&sort=',
-      label: 'Elixir recipes',
-      customProps: {
-        icon: Icons['github'],
-        description:
-          'Get inspired by already existing repositories, ready to be imported to Zerops.',
-      },
-    },
-  ]}
-/>
-
-## Feature Highlights
-
-<DocCardList
-  colSize={4}
-  items={[
-    {
-      type: 'link',
-      href: '/elixir/how-to/create',
-      label: 'Create Elixir service',
-      customProps: {
-        icon: Icons['elixir'],
-        description: 'Start with creating a Elixir service using GUI or zCLI.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/elixir/how-to/build-pipeline#add-zeropsyaml-to-your-repository',
-      label: 'Zerops.yaml',
-      customProps: {
-        icon: Icons['puzzle'],
-        description:
-          'See a full example of zerops.yaml file to create your own app.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/elixir/how-to/scaling',
-      label: 'Scaling configuration',
-      customProps: {
-        icon: Icons['adjustments'],
-        description:
-          'Set up scaling of your Elixir application so that it runs smoothly while using only necessary resources.',
-      },
-    },
-  ]}
-/>
-
-{" "}
-
-<DocCardList
-  colSize={6}
-  items={[
-    {
-      type: 'link',
-      href: '/elixir/how-to/build-process#customize-build-environment',
-      label: 'Customize build environment',
-      customProps: {
-        icon: Icons['sparkles'],
-      },
-    },
-    {
-      type: 'link',
-      href: '/elixir/how-to/customize-runtime',
-      label: 'Customize runtime environment',
-      customProps: {
-        icon: Icons['sparkles-solid'],
-      },
-    },
-  ]}
-/>
-
-## When in doubt, reach out
-
-Don't know how to start or got stuck during the process? You might not be the first one, visit the FAQ section to find out.
-
-In case you haven't found an answer (and also if you have), we and our community are looking forward to hearing from you on Discord.
-
-Have you build something that others might find useful? Don't hesitate to share your knowledge!
-
-<DocCardList
-  colSize={6}
-  items={[
-    /* {
-      type: 'link',
-      href: '/elixir/faq',
-      label: 'FAQ',
-      customProps: {
-        icon: Icons['chat-bubble-left-right'],
-        description: 'Most common questions in one place.',
-      },
-    }, */
-    {
-      type: 'link',
-      href: 'https://discord.gg/zeropsio',
-      label: 'Discord',
-      customProps: {
-        icon: Icons['discord'],
-        description:
-          'Join our core team and Zerops community on Discord. Ask questions and share your tips with other members.',
-      },
-    },
-  ]}
-/>
-
-## Popular Guides
-
-<DocCardList
-  colSize={6}
-  items={[
-    {
-      type: 'link',
-      href: '/references/cli',
-      label: 'zCLI',
-      customProps: {
-        icon: Icons['command-line'],
-        description:
-          'Get even more out of Zerops with the zCLI command line tool.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/references/networking/vpn',
-      label: 'Zerops VPN',
-      customProps: {
-        icon: Icons['globe-europe'],
-        description: 'Connect to your services easily with Zerops VPN.',
-      },
-    },
-  ]}
-/>
+- [Create a service](/features/create-service): add the service in the dashboard or with zCLI.
+- [zerops.yaml](/zerops-yaml/specification): every key of the file.
+- [How a deploy works](/features/pipeline): deploy from GitHub, GitLab or zCLI, and what a build and a deploy do.
+- [Environment variables](/features/env-variables): set variables and secrets.
+- [Scaling and high availability](/features/scaling): set CPU, RAM, disk and the number of containers.
+- [Logs](/references/logging): read the build and runtime logs.
+- [Public access](/references/networking/public-access): open the app to the internet.
+- [Stop, start, restart and delete a service](/features/manage-service).
+- [Browse the files of a container](/features/file-browser).

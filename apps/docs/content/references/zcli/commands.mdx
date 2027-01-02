@@ -1,31 +1,35 @@
 ---
-title: Zerops CLI Commands Reference
-description: A comprehensive reference for all available commands in the Zerops command line tool (zcli)
+title: zCLI commands
+description: Every zCLI command with its flags, for logging in, the VPN, projects, services and zCLI itself.
 ---
 
 import YamlConfigsNote from '/src/components/YamlConfigsNote';
 
-## Basic Usage
+Every zCLI command is listed here with its flags: for logging in, the VPN, projects, services and zCLI itself. The commands need zCLI [installed and logged in](/references/cli).
+
+## Basic usage {#basic-usage}
 
 ```sh
 zcli <command> [flags]
 ```
 
-:::note Tip
-All commands support the `-h, --help` flag which displays help information about the command.
-:::
+For example, this builds and deploys the code in the current directory to the service `api`:
 
-:::tip Configuration
-For detailed information about configuration options, environment variables, and logging, see the [Zerops CLI Configuration](/references/zcli/configuration) page.
-:::
+```sh
+zcli service push api
+```
 
-## Command Groups
-- [Account & VPN](#account--vpn)
-- [Project Management](#project-management)
-- [Service Operations](#service-operations)
-- [Utility Commands](#utility-commands)
+- Every command takes `-h, --help`, which prints its description and flags.
+- A flag can also come from a file or an environment variable, see [Configuration](/references/zcli/configuration).
 
-## Account & VPN
+## Command groups {#command-groups}
+
+- [Account and VPN](#account--vpn): `login`, `logout`, `sudo`, `vpn up`, `vpn down`
+- [Projects](#project-management): `scope`, `project create`, `delete`, `env`, `list`, `project-import`, `service-import`
+- [Services](#service-operations): `service list`, `create`, `push`, `deploy`, `start`, `stop`, `delete`, `enable-subdomain`, `log`
+- [zCLI itself](#utility-commands): `env`, `version`, `upgrade`, `show-debug-logs`, `support`, `completion`
+
+## Account and VPN {#account--vpn}
 
 ### login
 
@@ -49,9 +53,17 @@ Disconnects from VPN and logs out from your Zerops account.
 zcli logout
 ```
 
+### sudo
+
+Shows whether you are in sudo mode, and turns it on in a browser. Sudo mode is needed to [read sensitive values](/features/env-variables#reading-sensitive-values).
+
+```sh
+zcli sudo
+```
+
 ### vpn up
 
-Connects to the Zerops VPN.
+Connects your computer to the private network of a project.
 
 ```sh
 zcli vpn up [project-id] [flags]
@@ -61,24 +73,27 @@ zcli vpn up [project-id] [flags]
 - `--auto-disconnect` - Automatically disconnect from VPN if already connected
 - `--mtu int` - Set custom MTU value for Wireguard interface (default: 1420)
 - `-P, --project-id string` - Required when you have access to multiple projects
+- `--skip-check-installation` - Skip the check that WireGuard is installed
+- `--skip-dns-setup` - Skip the DNS configuration. You then connect to services by IP address instead of by hostname
+- `--skip-vpn-test` - Skip the connectivity test after the connection is established
 
-:::note
-You can set a default project ID for VPN connections in a `.zcli.yml` file or via the `ZEROPS_PROJECTID` environment variable. See the [Configuration](/references/zcli/configuration) page for details.
-:::
+To set a default project ID for VPN connections, use the zCLI configuration file or the `ZEROPS_PROJECTID` environment variable, see [Configuration](/references/zcli/configuration).
 
 ### vpn down
 
 Disconnects from the Zerops VPN.
 
 ```sh
-zcli vpn down
+zcli vpn down [flags]
 ```
 
-:::note
-For more detailed information about Zerops VPN configuration and troubleshooting, visit the [VPN Documentation](/references/networking/vpn).
-:::
+**Flags:**
+- `--skip-check-installation` - Skip the check that WireGuard is installed
+- `--skip-dns-setup` - Skip the DNS configuration
 
-## Project Management
+How the VPN works and what to do when it fails is on the [VPN](/references/networking/vpn) page.
+
+## Projects {#project-management}
 
 ### scope project
 
@@ -90,7 +105,7 @@ zcli scope project [project-id]
 
 ### scope reset
 
-Resets the scope for a project.
+Resets the scope for a project and a service.
 
 ```sh
 zcli scope reset
@@ -110,12 +125,13 @@ zcli project create [flags]
 ```
 
 **Flags:**
-- `--env-isolation string` - Environment isolation rule [service, none] (default: "service")
-- `--mode string` - Project mode [light, serious] (default: "light")
+- `--env-isolation string` - [Environment isolation](/features/env-variables#environment-variable-isolation) rule [service, none] (default: "service")
+- `--location string` - Primary and fallback location of the project, for example `eu-central`
+- `--mode string` - Project mode [light, serious] (default: "light"), see [project core](/features/infrastructure#project-core-options)
 - `--name string` - Project name
 - `--org-id string` - Organization ID to create a project for
 - `--out string` - Output format using Go template syntax
-- `--ssh-isolation string` - SSH isolation rules (default: "vpn")
+- `--ssh-isolation string` - [SSH isolation](/references/networking/ssh#ssh-access-control) rules (default: "vpn")
 - `--tags strings` - Project tags (comma-separated list or repeated flag)
 
 ### project delete
@@ -130,8 +146,8 @@ zcli project delete [project-id] [flags]
 - `--confirm` - Skip confirmation prompts for destructive operations
 - `-P, --project-id string` - Required when you have access to multiple projects
 
-To delete a project in the Zerops GUI, click the three dots on the project card or the project page and choose **Delete project**.
-Type the project name to confirm, and click **Confirm**.
+To delete a project in the dashboard, click the three dots beside the project's name on the project page and choose **Delete project**.
+Type the exact name of the project to confirm, and click **Confirm**.
 Only users with full access to the project can delete it.
 
 Deleting a project also [releases its dedicated IPv4 address](/billing/overview#release).
@@ -148,6 +164,7 @@ zcli project env [flags]
 **Flags:**
 - `--export` - Prepends export keyword to each env in output: `export {{.Key}}={{.Value}}`
 - `-P, --project-id string` - Required when you have access to multiple projects
+- `--reveal` - Print the values of sensitive variables. Needs [sudo mode](#sudo)
 - `--service string` - Service name, in which context the environment variables are output
 - `--template string` - Output template (default: "`{{.Key}}={{.Value}}`")
 - `--user-only` - Exclude all non user env variables
@@ -167,7 +184,7 @@ zcli project list
 Creates a new project with one or more services from an [Import YAML](/references/import) definition.
 
 ```sh
-zcli project project-import <importYamlPath> [flags]
+zcli project project-import <import-yaml-path> [flags]
 ```
 
 **Flags:**
@@ -179,20 +196,20 @@ zcli project project-import <importYamlPath> [flags]
 Creates one or more services in an existing project from an [Import YAML](/references/import) definition.
 
 ```sh
-zcli project service-import <importYamlPath> [flags]
+zcli project service-import <import-yaml-path> [flags]
 ```
 
 **Flags:**
 - `-P, --project-id string` - Required when you have access to multiple projects
 
-## Service Operations
+## Services {#service-operations}
 
 ### service list
 
 Lists all services in a project.
 
 ```sh
-zcli service list [flags]
+zcli service list [project-id] [flags]
 ```
 
 **Flags:**
@@ -210,7 +227,7 @@ zcli service create [flags]
 - `--env strings` - Environment variables to be set as secrets (comma-separated or repeated flag)
 - `--env-file string` - File with environment variables (max 1.0 MiB)
 - `--env-isolation string` - Environment isolation rule [service, none] (default: "service")
-- `--mode string` - Service mode [ha, non_ha] (default: "non_ha")
+- `--mode string` - Service mode [ha, non_ha] (default: "non_ha"). An [import file](/references/import-yaml/type-list) has a different default: a managed service type written without its variant becomes highly available
 - `--name string` - Service name
 - `--noop` - Creates service only if none with the same name exists
 - `--out string` - Output format using Go template syntax
@@ -238,13 +255,17 @@ zcli service push [service-id-or-name] [flags]
 - `-S, --service-id string` - Required when you have access to multiple services
 - `--setup string` - Choose setup to use from zerops.yml
 - `-v, --verbose` - Log additional debug data to the zCLI [debug log file](/references/zcli/configuration#logging-configuration)
-- `--version-name string` - Adds a custom version name
+- `--version-name string` - Adds a custom version name. Filled automatically if the `ZEROPS_VERSIONNAME` environment variable exists
 - `--working-dir string` - Sets a custom working directory (default: "./")
 - `-w, --workspace-state string` - Defines a version of workspace to push:
 - `clean` - pushes the HEAD without local changes
 - `staged` - pushes only staged files
 - `all` - pushes all staged and unstaged files (default)
 - `--zerops-yaml-path string` - Sets a custom path to the zerops.yml file
+
+`zerops.yaml` must be in the working directory. zCLI uploads all files and subdirectories of the working directory and starts the build pipeline. If it finds a `.gitignore` file, it reads it and leaves out the files and folders named there. The `.git` folder is left out too. If your build reads git data, such as a tag or the commit hash, add `--deploy-git-folder`.
+
+If you run the command in a terminal without a project or a service, zCLI lists yours and lets you choose.
 
 With `--no-wait`, zCLI uploads the code, waits until Zerops creates the deploy process, and exits successfully.
 A CI job then succeeds even if the build or deploy fails later, so check the result in Zerops or rely on its [failure email](/features/pipeline#pipeline-notifications).
@@ -253,7 +274,7 @@ You can also set it as `ZEROPS_NOWAIT=true`.
 :::tip
 You can also use `zcli push` as shorthand for `zcli service push`.
 
-To avoid specifying `--project-id` and `--service-id` flags repeatedly, you can set default values in a `.zcli.yml` file or via environment variables. See the [Configuration](/references/zcli/configuration) page for details.
+To avoid repeating the `--project-id` and `--service-id` flags, set defaults in the zCLI configuration file or in environment variables, see [Configuration](/references/zcli/configuration).
 :::
 
 ### service deploy
@@ -261,13 +282,25 @@ To avoid specifying `--project-id` and `--service-id` flags repeatedly, you can 
 Deploys your application to Zerops. Similar to `push` but focuses on deployment only.
 
 ```sh
-zcli service deploy [service-id-or-name]
+zcli service deploy [service-id-or-name] [flags]
 ```
 
 **Flags:**
-Same as <a href="#service-push"><code>service push</code></a> command, including `--no-wait` (zCLI v1.1.2 and later).
+- `--archive-file-path string` - Creates a tar.gz archive with application code
+- `-g, --deploy-git-folder` - Include the .git folder in the upload
+- `--no-wait` - Don't wait for the deploy to finish (zCLI v1.1.2 and later)
+- `--path-to-file-or-dir strings` - Path to a file or directory to deploy, relative to the working directory. Can be repeated (default: the working directory)
+- `-P, --project-id string` - Required when you have access to multiple projects
+- `-S, --service-id string` - Required when you have access to multiple services
+- `--setup string` - Choose setup to use from zerops.yml
+- `-v, --verbose` - Log additional debug data to the zCLI [debug log file](/references/zcli/configuration#logging-configuration)
+- `--version-name string` - Adds a custom version name. Filled automatically if the `ZEROPS_VERSIONNAME` environment variable exists
+- `--working-dir string` - Sets a custom working directory (default: "./")
+- `--zerops-yaml-path string` - Sets a custom path to the zerops.yml file
 
-### service start/stop
+See [Deploy without a build](/features/pipeline#manual-deploy-using-zerops-cli) for when to use it.
+
+### service start and stop {#service-startstop}
 
 Commands to start or stop a Zerops service.
 
@@ -324,11 +357,11 @@ zcli service log [flags]
 - `-S, --service-id string` - Required when you have access to multiple services
 - `--show-build-logs` - Show build logs instead of runtime logs
 
-## Utility Commands
+## zCLI itself {#utility-commands}
 
 ### env
 
-Displays global environment variables and their paths.
+Displays the global environment variables of zCLI, the paths of its files and additional options.
 
 ```sh
 zcli env

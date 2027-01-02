@@ -1,36 +1,56 @@
-import React from "react";
+import React from 'react';
+import Link from '@docusaurus/Link';
+import { Logo } from '../Look';
 
 interface CardItem {
-    name: string;
-    link: string;
+  name: string;
+  link: string;
 }
 
 interface GroupCardsProps {
-    emoji?: string;
-    heading: string;
-    items: CardItem[];
+  heading: string;
+  items: CardItem[];
 }
 
-const GroupCards: React.FC<GroupCardsProps> = ({ items, heading, emoji }) => {
-    return (
-        <div className="pt-1.5 pb-2 px-3 rounded-md my-2 bg-[#F2F5F7] dark:bg-medusa-bg-base py-1 px-0.5 flex flex-col ">
-            <div className="flex items-center space-x-0.5 -ml-1.5">
-                <span>{emoji}</span>
-                <span className="text-xl font-medium text-[#3B3D40] dark:text-gray-200">{heading}</span>
-            </div>
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-1 pt-1.5">
-                {items.map((item, index) => (
-                    <a
-                        key={index}
-                        href={item.link}
-                        className="flex items-center justify-center py-0.5 px-2.5 rounded-lg border border-solid border-medusa-border-base bg-medusa-bg-subtle hover:bg-medusa-bg-base active:bg-[#EEF0F2] dark:active:bg-[#2A2C30] duration-300"
-                    >
-                        <span className="text-md font-medium text-center text-[#3B3D40] dark:text-gray-300">{item.name}</span>
-                    </a>
-                ))}
-            </div>
-        </div>
-    );
+// The logo of each language or base, and how it turns light on a dark page (see Look)
+const LOGOS: Record<string, [string, ('logo' | 'deep' | 'text')?]> = {
+  'Node.js': ['nodejs'],
+  PHP: ['php'],
+  Python: ['python'],
+  Go: ['go'],
+  '.NET': ['dotnet'],
+  Rust: ['rust', 'text'],
+  Java: ['java'],
+  Elixir: ['elixir'],
+  Deno: ['deno', 'text'],
+  Bun: ['bun'],
+  Gleam: ['gleam'],
+  Ruby: ['ruby'],
+  Alpine: ['alpine', 'deep'],
+  Ubuntu: ['ubuntu'],
+  Nginx: ['nginx'],
+};
+
+/** The same place on the page of each language: a list of links under a small label, in columns. */
+const GroupCards: React.FC<GroupCardsProps> = ({ items, heading }) => {
+  return (
+    <nav className="z-links" aria-label={heading}>
+      <p className="z-label">{heading}</p>
+      <ul>
+        {items.map((item) => {
+          const logo = LOGOS[item.name];
+          return (
+            <li key={item.link}>
+              <Link to={item.link}>
+                {logo ? <Logo icon={logo[0]} ink={logo[1]} /> : null}
+                {item.name}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
 };
 
 export default GroupCards;

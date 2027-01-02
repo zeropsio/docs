@@ -6,17 +6,14 @@ import {
   parseLanguage,
   parseLines,
   containsLineNumbers,
-  useCodeWordWrap,
 } from '@docusaurus/theme-common/internal';
 import { Highlight, type Language } from 'prism-react-renderer';
 import Line from '@theme/CodeBlock/Line';
 import Container from '@theme/CodeBlock/Container';
 import type { Props } from '@theme/CodeBlock/Content/String';
-import { Tooltip, CopyButton } from 'docs-ui';
 import useIsBrowser from '@docusaurus/useIsBrowser';
 import { ThemeConfig } from '@medusajs/docs';
-import { ExclamationCircleSolid, SquareTwoStackSolid } from '@medusajs/icons';
-import Link from '@docusaurus/Link';
+import { CopyCode, ReportCode } from '../Tools';
 
 // Prism languages are always lowercase
 // We want to fail-safe and allow both "php" and "PHP"
@@ -44,7 +41,6 @@ export default function CodeBlockString({
   );
 
   const prismTheme = usePrismTheme();
-  const wordWrap = useCodeWordWrap();
   const isBrowser = useIsBrowser();
 
   // We still parse the metastring in case we want to support more syntax in the
@@ -65,90 +61,63 @@ export default function CodeBlockString({
       as="div"
       className={clsx(
         blockClassName,
-        wordWrap.isCodeScrollable && 'code-block-scrollable',
         language &&
           !blockClassName.includes(`language-${language}`) &&
           `language-${language}`
       )}
     >
       {title && <div>{title}</div>}
-      <div className={clsx('relative rounded-[inherit]')}>
+      {/* The code and, in a column of its own beside it, what can be done with it: no button lies over a line.
+          The keyboard stands on the code only while it scrolls sideways (see utils/scroll-boxes). */}
+      <div className={clsx('z-code', code.includes('\n') ? 'z-code--lines' : 'z-code--one')}>
         <Highlight
           theme={prismTheme}
           code={code}
           language={(language ?? 'text') as Language}
         >
           {({ className, tokens, getLineProps, getTokenProps }) => (
-            <>
-              <pre
-                tabIndex={0}
-                ref={wordWrap.codeBlockRef}
-                className={clsx('m-0 p-0', 'thin-scrollbar', className)}
-              >
-                <code
-                  className={clsx(
-                    'font-[inherit] float-left min-w-full print:whitespace-pre-wrap',
-                    showLineNumbers &&
-                      tokens.length > 1 &&
-                      'table p-1 code-block-numbering',
-                    title && 'p-1',
-                    !title && tokens.length > 1 && 'p-1',
-                    !title && tokens.length === 1 && 'py-0.5 pr-0.5 pl-1'
-                  )}
-                >
-                  {tokens.map((line, i) => (
-                    <Line
-                      key={i}
-                      line={line}
-                      getLineProps={getLineProps}
-                      getTokenProps={getTokenProps}
-                      classNames={lineClassNames[i]}
-                      showLineNumbers={showLineNumbers && tokens.length > 1}
-                    />
-                  ))}
-                </code>
-              </pre>
-              <div
+            <pre
+              className={clsx('m-0 p-0', 'thin-scrollbar', className)}
+            >
+              <code
                 className={clsx(
-                  'flex gap-x-0.125 absolute right-1',
-                  tokens.length === 1 && 'top-0.25',
-                  tokens.length > 1 && 'top-1'
+                  'font-[inherit] float-left min-w-full print:whitespace-pre-wrap',
+                  showLineNumbers &&
+                    tokens.length > 1 &&
+                    'table p-1 code-block-numbering',
+                  title && 'p-1',
+                  !title && tokens.length > 1 && 'p-1',
+                  !title && tokens.length === 1 && 'py-0.5 pr-0.5 pl-1'
                 )}
               >
-                {!noReport && (
-                  <Tooltip text="Report Incorrect Code">
-                    <Link
-                      href={`${reportCodeLinkPrefix}&title=${encodeURIComponent(
-                        `Docs(Code Issue): Code Issue in ${
-                          isBrowser ? location.pathname : ''
-                        }`
-                      )}`}
-                      target="_blank"
-                      className={clsx(
-                        'bg-transparent border-none p-0.25 cursor-pointer rounded',
-                        'hover:bg-medusa-code-bg-base [&:not(:first-child)]:ml-0.5',
-                        'inline-flex justify-center items-center invisible xs:visible'
-                      )}
-                      rel="noreferrer"
-                    >
-                      <ExclamationCircleSolid className="text-medusa-code-icon" />
-                    </Link>
-                  </Tooltip>
-                )}
-                {!noCopy && (
-                  <CopyButton
-                    buttonClassName={clsx(
-                      'flex bg-transparent border-none p-0.25 cursor-pointer rounded'
-                    )}
-                    text={code}
-                  >
-                    <SquareTwoStackSolid className="text-medusa-code-icon" />
-                  </CopyButton>
-                )}
-              </div>
-            </>
+                {tokens.map((line, i) => (
+                  <Line
+                    key={i}
+                    line={line}
+                    getLineProps={getLineProps}
+                    getTokenProps={getTokenProps}
+                    classNames={lineClassNames[i]}
+                    showLineNumbers={showLineNumbers && tokens.length > 1}
+                  />
+                ))}
+              </code>
+            </pre>
           )}
         </Highlight>
+        {(!noReport || !noCopy) && (
+          <div className="z-code__tools">
+            {!noReport && (
+              <ReportCode
+                href={`${reportCodeLinkPrefix}&title=${encodeURIComponent(
+                  `Docs(Code Issue): Code Issue in ${
+                    isBrowser ? location.pathname : ''
+                  }`
+                )}`}
+              />
+            )}
+            {!noCopy && <CopyCode text={code} />}
+          </div>
+        )}
       </div>
     </Container>
   );

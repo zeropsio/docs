@@ -66,6 +66,43 @@ function splitTopLevelObjects(arrayBody) {
     return items;
 }
 
+// ----- code samples -----------------------------------------------------
+
+// A code sample is not page markup: its `import` lines, tags and blank lines stay as written. `keep` takes every
+// fenced block out before the page is cleaned and leaves a mark in its place, `restore` puts the blocks back at the
+// indentation their marks have by then. Call `keep` again after a step that writes blocks of its own.
+function codeKeeper() {
+    const kept = [];
+    const mark = (at) => `@@code-${at}@@`;
+    return {
+        keep(content) {
+            const out = [];
+            let open = null;
+            for (const line of content.split('\n')) {
+                const fence = line.match(/^([ \t]*)(`{3,}|~{3,})([^`]*)$/);
+                if (!open) {
+                    if (fence) open = { indent: fence[1], fence: fence[2], lines: [line] };
+                    else out.push(line);
+                    continue;
+                }
+                open.lines.push(line);
+                if (fence && fence[2][0] === open.fence[0] && fence[2].length >= open.fence.length && !fence[3].trim()) {
+                    const { indent, lines } = open;
+                    kept.push(lines.map((text) => (text.startsWith(indent) ? text.slice(indent.length) : text.trimStart())));
+                    out.push(indent + mark(kept.length - 1));
+                    open = null;
+                }
+            }
+            // A block without an end is no block: its lines stay where they were
+            return (open ? [...out, ...open.lines] : out).join('\n');
+        },
+        restore(content) {
+            return content.replace(/([ \t]*)@@code-(\d+)@@/g, (_, indent, at) =>
+                kept[at].map((text) => (text ? indent + text : text)).join('\n'));
+        },
+    };
+}
+
 // ----- existing converters (kept here so tests can import them too) -----
 
 function convertTabsToMarkdown(content) {
@@ -82,9 +119,13 @@ function convertTabsToMarkdown(content) {
                 return m ? m[2] : null;
             };
             const label = quoted('label') || quoted('value') || '';
-            const cleanContent = itemContent
-                .split('\n')
-                .map(line => line.replace(/^\s{4}/, ''))
+            // Take off only the indentation that all lines share, so that code inside the tab keeps its own.
+            const lines = itemContent.split('\n');
+            const shared = Math.min(
+                ...lines.filter(line => line.trim()).map(line => line.match(/^ */)[0].length),
+            );
+            const cleanContent = lines
+                .map(line => line.slice(Number.isFinite(shared) ? shared : 0))
                 .join('\n')
                 .trim();
             result.push(`**${label}:**\n\n${cleanContent}`);
@@ -178,10 +219,101 @@ function asciiGraphs() {
     return require(nodePath.join(__dirname, '../../components/AsciiGraph/graphs.js'));
 }
 
+// <Diagram name="…" /> is a drawing. Its text version is in src/components/Diagram/texts.js.
+function convertDiagramToMarkdown(content) {
+    return content.replace(/<Diagram\b[^>]*?\bname=["']([^"']+)["'][^>]*?\/>/g, (_, name) => {
+        const diagram = require(nodePath.join(__dirname, '../../components/Diagram/texts.js'))[name];
+        if (!diagram) {
+            console.warn(`[markdown-source-plugin] No Diagram named "${name}" in texts.js`);
+            return '';
+        }
+        return `\n**${diagram.title}**\n\n${diagram.text}\n`;
+    });
+}
+
 // Find each <DocCardList ... items={[...]} ... /> (or with explicit close)
 // and replace with a markdown bullet list. Uses brace-balanced scanning so
 // that `]` characters inside the items array (e.g. Icons['rocket-launch'])
 // don't terminate the match early.
+// The row that links a shared page to Mate and Box (<div className="z-where">) -> one line of links.
+// Pictures of the dashboard (<Shot />), product marks (<Mark />) and logos (<Logo />) have nothing to add in text.
+// The tick and the cross of the text (<Yes />, <No />, <Part />) are their words: "Yes: " before a sentence, "Yes" alone in a cell.
+function convertWhereToMarkdown(content) {
+    return content
+        .replace(/<Part\s*\/>/g, '<Partly />')
+        .replace(/<(Yes|No|Partly)\s*\/>(?:[ \t]+(?=[^|\s]))?/g, (mark, word) => (/\s$/.test(mark) ? `${word}: ` : word))
+        // A mark or a logo inside a sentence leaves the space between the words around it
+        .replace(/([ \t]*)<(?:Mark|Logo)\b[^>]*?\/>([ \t]*)/g, (_, before, after) => (before && after ? ' ' : ''))
+        .replace(/\n?[ \t]*<Shot\b[^>]*?\/>[ \t]*\n?/g, '')
+        .replace(/<div className="z-where">\s*([\s\S]*?)\s*<\/div>/g, (_, inner) => {
+            const links = inner.match(/^- .*$/gm) || [];
+            const label = inner.replace(/^- .*$/gm, '').trim();
+            return `${label} ${links.map((line) => line.slice(2)).join(', ')}`;
+        });
+}
+
+// What only lays a page out has nothing to say in text:
+// a part that folds (<Fold>) is its heading and its text, a <div> or a <section> is its content, the list that jumps to the
+// four sections of the home page repeats them, and the link around a section's name and headline there (z-home__head)
+// becomes the linked name and a heading. A label in a <div> of its own line stands out as bold text.
+function convertLayoutToMarkdown(content) {
+    return content
+        .replace(/^[ \t]*<\/?Fold>[ \t]*\n?/gm, '')
+        .replace(/<nav className="z-home__jump"[\s\S]*?<\/nav>\n*/g, '')
+        .replace(
+            /<Link className="z-home__head" to="([^"]+)">\s*<span className="z-home__name">([\s\S]*?)<\/span>\s*<h2[^>]*>([\s\S]*?)<\/h2>\s*<\/Link>/g,
+            (_, to, name, headline) => {
+                const text = (html) => html
+                    .replace(/<br\s*\/?>/g, ' ')
+                    .replace(/<strong>([\s\S]*?)<\/strong>/g, '**$1**')
+                    .replace(/<[^>]+>/g, '')
+                    .replace(/\s+/g, ' ')
+                    .trim();
+                return `**[${text(name)}](${to})**\n\n## ${text(headline)}`;
+            },
+        )
+        // The title of the page already is the heading of the text
+        .replace(/^<h1>([\s\S]*?)<\/h1>$/gm, (_, title) => title.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim())
+        .replace(/^[ \t]*<div\b[^>]*>([^<\n]+)<\/div>[ \t]*$/gm, (_, label) => `**${label.trim()}**`)
+        .replace(/^[ \t]*<\/?(?:div|section)\b[^>]*>[ \t]*\n*/gm, '');
+}
+
+// The lists a page keeps in code (export const languages = […]) leave the text, and <GroupCards heading="…" items={languages} />
+// becomes the heading and a list of links.
+function convertExportedListsToMarkdown(content) {
+    const lists = {};
+    let out = content;
+    let found;
+    while ((found = out.match(/^export const (\w+) = (?=\[)/m))) {
+        const start = found.index + found[0].length;
+        const end = out.slice(start).search(/^\];?[ \t]*$/m);
+        if (end === -1) break;
+        const literal = out.slice(start, start + end + 1);
+        lists[found[1]] = vm.runInNewContext(`(${literal})`, {}, { timeout: 1000 });
+        out = out.slice(0, found.index) + out.slice(start + end).replace(/^\];?[ \t]*\n*/, '');
+    }
+    return out.replace(/<GroupCards\s+heading="([^"]+)"\s+items=\{(\w+)\}\s*\/>/g, (match, heading, name) => {
+        if (!Array.isArray(lists[name])) {
+            console.warn(`[markdown-source-plugin] No list named "${name}" for ${match}`);
+            return '';
+        }
+        return `**${heading}**\n\n${lists[name].map((item) => `- [${item.name}](${item.link})`).join('\n')}`;
+    });
+}
+
+// <ResourceTable resources={{ cpu: { min: '1' } }} /> -> the table it draws, with the defaults it fills in.
+function convertResourceTableToMarkdown(content) {
+    return content.replace(/^([ \t]*)<ResourceTable\b(?:\s+resources=\{([\s\S]*?)\})?\s*\/>/gm, (_, indent, literal) => {
+        // eslint-disable-next-line global-require
+        const defaults = require('../../components/ResourceTable/defaults.cjs');
+        const given = literal ? vm.runInNewContext(`(${literal})`, {}, { timeout: 1000 }) : {};
+        const rows = Object.keys(defaults).map((key) => ({ ...defaults[key], ...given[key] }));
+        return ['| Resource | Minimum | Maximum |', '| --- | --- | --- |', ...rows.map((row) => `| ${row.name} | ${row.min} | ${row.max} |`)]
+            .map((line) => indent + line)
+            .join('\n');
+    });
+}
+
 function convertDocCardListToMarkdown(content) {
     const TAG = '<DocCardList';
     const out = [];
@@ -539,10 +671,8 @@ function convertUnorderedCodeListStandalone(content, getData, siteDir) {
 const SILENT_DROP_COMPONENTS = [
     'PricingCalculator',
     'BrandAssets',
-    'BackgroundPattern',
-    'ResourceTable',
     'TechCard',
-    'GroupCards',
+    'GroupCards', // already a list of links above; this is a fallback
     'TabbedCodeBlocks',
     'ExpandableTable', // already converted to inner table above; this is a fallback
 ];
@@ -891,6 +1021,7 @@ module.exports = {
     findMatchingBrace,
     splitTopLevelObjects,
     stripSelfClosing,
+    codeKeeper,
     // pre-existing
     convertTabsToMarkdown,
     convertDetailsToMarkdown,
@@ -898,6 +1029,11 @@ module.exports = {
     // new
     convertNoteToMarkdown,
     convertAsciiGraphToMarkdown,
+    convertDiagramToMarkdown,
+    convertWhereToMarkdown,
+    convertLayoutToMarkdown,
+    convertExportedListsToMarkdown,
+    convertResourceTableToMarkdown,
     convertDocCardListToMarkdown,
     convertBadgeToMarkdown,
     convertButtonToMarkdown,

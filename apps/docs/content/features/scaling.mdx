@@ -1,451 +1,431 @@
 ---
-title: Automatic Scaling and High Availability
-description: Learn how Zerops provides automatic scaling and high availability to optimize performance and costs.
+title: Scaling and high availability
+description: How Zerops scales the CPU, RAM, disk and number of containers of a service, how to set the limits, and how to make a project highly available.
 ---
 
-import Image from '/src/components/Image';
-import Video from '/src/components/Video';
 
-Zerops delivers enterprise-grade infrastructure with built-in automatic scaling and high availability. This means applications and databases dynamically adjust to traffic demands—scaling up during peak loads to maintain performance and scaling down during quiet periods to reduce costs.
+Zerops scales a service automatically, between a minimum and a maximum that you set. It scales up during peak load to maintain performance, and down during quiet periods to reduce cost. You pay only for the resources actually used, and you don't have to predict them in advance.
 
-Unlike traditional hosting where resources must be predicted and pre-provisioned, Zerops continuously monitors workloads and automatically allocates exactly what is needed, when it is needed. This intelligent resource management ensures optimal performance without wasted spend.
+A few service types don't scale by themselves: a [Docker](/docker/overview#resources-and-scaling) service, the virtual machines of [Swarm](/swarm/overview#size-the-pool) and a [Box Workspace](/zbox/workspace-service#resizing) have fixed resources, and [Object storage](/object-storage/overview#quota) has a quota that you set.
 
-## Key Benefits
+## What you get {#key-benefits}
 
-- **Cost Optimization**: Only pay for resources actually used
-- **Performance Reliability**: Maintain responsiveness during traffic spikes
-- **Automatic Management**: Built-in best practices with customizable settings
-- **High Availability**: [Redundancy options](/help/maintenance#high-availability) for production environments
+- **Cost optimization:** you pay only for the resources actually used.
+- **Performance reliability:** the service stays responsive during traffic spikes.
+- **Automatic management:** built-in best practices, with settings you can customize.
+- **High availability:** [redundancy options](#high-availability) for production environments.
 
-## Understanding Zerops Scaling Architecture
+## How scaling works {#understanding-zerops-scaling-architecture}
 
-Zerops uses two fundamentally different approaches for optimizing infrastructure:
+Zerops scales in two ways:
 
-#### **Resource Management (Vertical Scaling)**
-- **Applies to:** Runtime services, databases, Local Storage and SeaweedFS, and Linux containers (Alpine and Ubuntu)
-- **What it does:** Adjusts CPU, RAM, and disk resources within individual containers
-- **Management:** Automated by Zerops, but customizable by users
+### Vertical scaling {#resource-management-vertical-scaling}
 
-:::note
-Docker services do not support automatic vertical scaling. Resource values can be manually changed, but this triggers a VM restart.
-:::
+Vertical scaling changes the CPU, RAM and disk of a container that already runs. It is applied first, because it is faster and more efficient. Zerops automates it, and you can customize it, see [Resources of a container](#part-1-resource-management).
 
-#### **Container Architecture**
-- **For Runtime Services and Linux Containers:** Horizontal Scaling (dynamic container count)
-  - Adds or removes containers based on load
-  - Requires applications to be designed for HA operation
-  - Container creation limits can be controlled
+### Number of containers {#container-architecture}
 
-- **For Docker:** a fixed number of VMs, see [Fixed Resource Allocation](#fixed-resource-allocation-docker-services)
+Horizontal scaling adds or removes whole containers. It starts when vertical scaling reaches its configured limits. Only runtime services and Linux containers scale this way. Databases and SeaweedFS have a fixed number of containers, see [Number of containers](#part-2-container-architecture--service-specific-approaches).
 
-- **For Databases & SeaweedFS:** High Availability Mode (fixed container count)
-  - Single Container OR Multi-Container HA configuration
-  - Must be chosen at service creation (cannot be changed later)
-  - Managed by Zerops (no application changes needed)
+<Diagram name="scaling" />
 
-### At-a-Glance Comparison
+### By service type {#at-a-glance-comparison}
 
-* ✓ = Available *(configurable, defaults vary according to service type)*
-<table className="w-full my-1.5">
-  <thead>
-    <tr>
-      <th className="">Feature</th>
-      <th className="">Runtime Services & Linux Containers</th>
-      <th className="">Databases</th>
-      <th className="">SeaweedFS</th>
-      <th className="">Docker</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td className="w-fit font-semibold whitespace-nowrap">Automatic Resource Scaling</td>
-      <td className="w-fit text-center">✓</td>
-      <td className="w-fit text-center">✓</td>
-      <td className="w-fit text-center">✓</td>
-      <td className="w-fit text-center">Manual (triggers VM restart)</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold whitespace-nowrap">Automatic Horizontal Scaling</td>
-      <td className="w-fit text-center">✓</td>
-      <td className="w-fit text-center">Fixed # of containers</td>
-      <td className="w-fit text-center">Fixed # of containers</td>
-      <td className="w-fit text-center">Fixed # of VMs</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold whitespace-nowrap">High Availability</td>
-      <td className="w-fit text-center">User-implemented</td>
-      <td className="w-fit text-center">Zerops-managed HA mode</td>
-      <td className="w-fit text-center">Zerops-managed HA mode</td>
-      <td className="w-fit text-center">User-implemented</td>
-    </tr>
-  </tbody>
-</table>
+Which of them a service uses depends on its type:
 
-## When to Configure Scaling
+| Service type | Resources | Number of containers | High availability |
+|---|---|---|---|
+| Runtime services and Linux containers | Automatic | Automatic | [Yours to implement](#high-availability) |
+| Databases | Automatic | Fixed | [Zerops-managed HA mode](#highly-available-ha-mode) |
+| SeaweedFS | Automatic | Fixed | Zerops-managed HA mode |
+| Local Storage | Automatic | Single container | |
+| Docker | Fixed | [Fixed VMs](#fixed-resource-allocation-docker-services) | Yours to implement |
 
-You can configure scaling settings at three different stages:
+Where scaling is automatic, you can configure it, and the default limits differ between service types.
 
-- **During service creation** - Configure initial scaling parameters when creating services in the Zerops GUI. Set resource limits, CPU mode, and container counts from the start.
+A runtime service can go from a single container with 0.25 GB of RAM and 1 CPU core to 10 containers, each with 48 GB of RAM and 8 CPU cores, and back in a matter of minutes.
 
-- **During import** - Use YAML configuration files to define comprehensive scaling settings including `verticalAutoscaling` parameters and horizontal scaling limits. See [Import & Export YAML Configuration](/references/import) for complete syntax.
+## Where to set it {#when-to-configure-scaling}
 
-- **After service creation** - Modify most scaling settings anytime through your service's **Automatic scaling configuration** page. Note that some parameters like deployment mode for databases and SeaweedFS cannot be changed after creation.
+You can configure scaling at three stages:
 
-This flexibility lets you plan scaling strategies upfront or adapt them as requirements evolve.
+- **When you create the service.** Set the resource limits, the CPU mode and the number of containers in the dashboard from the start.
+- **In an import.** Define the settings in import YAML, with the `verticalAutoscaling` parameters and the horizontal scaling limits. See [import YAML](/references/import) for the complete syntax.
+- **After the service is created.** Change most settings at any time:
+  1. Open the service and select **Automatic scaling configuration** from its menu.
+  2. Click **Adjust scaling**. The **Automatic Scaling** dialog opens.
+  3. Change the values and click **Apply changes**.
 
-## Part 1: Resource Management
+Some settings can't be changed after creation, such as the [deployment mode](#deployment-modes-databases-and-seaweedfs) of databases and SeaweedFS.
 
-Resource management in Zerops focuses on efficiently allocating and adjusting CPU, RAM, and disk resources within individual containers based on actual usage patterns.
+<Shot name="service-scaling" alt="How far a service may scale: the number of containers and the size of each" />
 
-These resource management capabilities apply to **runtime** services, **databases**, **SeaweedFS**, and **Linux containers** (Alpine and Ubuntu).
+## Resources of a container {#part-1-resource-management}
+
+Vertical scaling adjusts the CPU, RAM and disk of each container to its actual usage. It applies to runtime services, databases, Local Storage, SeaweedFS and Linux containers (Alpine and Ubuntu).
 
 :::note
-Docker services do not support automatic vertical scaling. Resources for Docker services are fixed at the values set manually and do not automatically adjust based on usage.
+Docker services do not support automatic vertical scaling. Their resources are fixed at the values you set manually and do not adjust to usage. Changing a value triggers a VM restart.
 :::
 
-:::tip Disable Scaling for Specific Resources
-To prevent automatic scaling of specific resources, simply set identical minimum and maximum values for CPU, RAM, or Disk.
-:::
+The default range of a container:
 
-The highest values that you can set for a container depend on the limits of your account. See [Limits](/billing/overview#limits).
+| | Minimum | Maximum |
+|---|---|---|
+| CPU cores | 1 | 8 |
+| RAM | 0.125 GB | 48 GB |
+| Disk | 1 GB | 250 GB |
 
-### CPU Settings
+Some services have a different minimum, which their own page states. The highest values that you can set also depend on the limits of your account. See [Limits](/billing/overview#limits).
 
-#### CPU Mode
+How to use the limits:
 
-Two CPU allocation modes are available for any service:
+- **Lower the maximum** to control costs and prevent over-scaling.
+- **Raise the minimum** when you need guaranteed baseline performance.
+- **Set the minimum equal to the maximum** to turn off automatic scaling of that resource (CPU, RAM or disk).
 
-**Shared CPU**
+### CPU {#cpu-settings}
 
-Shared CPU provides a physical CPU core that is shared by several containers. Shared CPU is overcommitted at a ratio of 1:10, so performance varies depending on neighbors, ranging from 1/10 to 10/10 power. This option is cost-effective for non-critical workloads, development, and testing environments.
+<Fold>
 
-**Dedicated CPU**
+#### CPU mode {#cpu-mode}
 
-Dedicated CPU gives exclusive access to a full physical CPU core(s), ensuring consistent and predictable performance. This option is ideal for production environments and CPU-intensive applications.
+Two CPU modes are available for any service:
+
+- **Shared CPU** is a physical CPU core that several containers share. Shared CPU is overcommitted at a ratio of 1:10, which means that one physical core is offered to up to ten containers at once, so performance varies with the neighbors, from 1/10 to 10/10 of the power. This option is cost-effective for non-critical workloads, development and testing.
+- **Dedicated CPU** gives exclusive access to full physical CPU cores, so performance is consistent and predictable. This option is ideal for production and CPU-intensive applications.
 
 :::tip
-CPU mode can be changed (once per hour) as needed.
+You can change the CPU mode once per hour.
 :::
 
-See the [pricing](/billing/pricing#resource-pricing) for the difference between CPU modes.
+See the [pricing](/billing/pricing#resource-pricing) for the difference between the CPU modes.
 
-#### Minimum and Maximum CPU Cores
+</Fold>
 
-Set boundaries for CPU core allocation. Zerops will scale CPU resources within these limits based on actual usage.
+#### Minimum and maximum CPU cores {#minimum-and-maximum-cpu-cores}
 
-#### Start CPU Core Count
+They set the boundaries for CPU cores. Zerops scales the CPU within these limits based on actual usage.
 
-Determines how many CPU cores are allocated when containers start:
-- Default: 2 cores
-- Applies to both dedicated and shared CPU modes
-- Higher values provide more processing power during application initialization
-- After startup, resources are automatically adjusted based on actual usage and limits
+<Fold>
 
-#### CPU Scaling Thresholds
+#### Start CPU core count {#start-cpu-core-count}
+
+It determines how many CPU cores a container gets when it starts:
+
+- Default: 2 cores.
+- It applies to both dedicated and shared CPU.
+- A higher value gives more processing power while the application initializes. Increase it if your application or database starts slowly.
+- After startup, the resources are adjusted automatically to the actual usage and the limits.
+
+</Fold>
+
+<Fold>
+
+#### CPU scaling thresholds {#cpu-scaling-thresholds}
 
 Shared CPU scales too.
 When a shared core is busy, Zerops adds CPU to the containers that use most of it, up to the maximum CPU of the service.
 The thresholds below don't apply to shared CPU.
 
-For services using [dedicated CPU](#cpu-mode) only, CPU scaling is controlled by:
+For services with [dedicated CPU](#cpu-mode) only, two thresholds control CPU scaling:
 
-**Min. Free CPU Cores (%)**
-- Scale-up is triggered when free capacity drops below a fixed fraction of a single CPU core
-- Default: 10%
-- Set as a percentage of a single core's capacity
-- Example: Setting to 20% means that with one core, at least 20% of that core should remain free
+| Threshold | Default | Scale-up is triggered when |
+| --- | --- | --- |
+| **Min. Free CPU Cores (%)** | 10% | The free capacity drops below a fixed fraction of a single CPU core. It is set as a percentage of a single core's capacity. Example: 20% means that with one core, at least 20% of that core should remain free. |
+| **Dynamic Min. Free Total Core Percent** | 0% (disabled) | The total free capacity across all cores falls below a percentage of the total capacity. It adjusts dynamically as the number of cores changes, which is ideal for varying load distributions. Example: 20% ensures that at least 20% of the combined capacity of all cores remains free. |
 
-**Dynamic Min. Free Total Core Percent**
-- Scale-up is triggered when total free capacity across all cores falls below a percentage of total capacity
-- Default: 0% (disabled)
-- Dynamically adjusts as the number of cores changes
-- Ideal for accommodating varying load distributions
-- Example: 20% setting ensures at least 20% of the combined capacity of all cores remains free
+</Fold>
 
-### RAM Settings
+### RAM {#ram-settings}
 
-#### Minimum and Maximum RAM
+#### Minimum and maximum RAM {#minimum-and-maximum-ram}
 
-Set boundaries for RAM allocation. Zerops will scale RAM within these limits based on actual usage.
+They set the boundaries for RAM. Zerops scales the RAM within these limits based on actual usage.
 
-#### RAM When a Container Starts {#start-ram}
+#### RAM when a container starts {#start-ram}
 
 A container of a runtime service starts with at least 0.25 GB of RAM, even if its minimum is lower. This also applies when you start a stopped service. If the maximum RAM is below 0.25 GB, the container starts with the maximum.
 Autoscaling lowers the RAM to the minimum later if the container doesn't need it.
 
-#### RAM Scaling Thresholds
+<Fold>
 
-RAM usage is monitored every 10 seconds to ensure optimal performance. The minimum free RAM settings serve multiple important purposes: they prevent Out of Memory (OOM) errors, provide space for kernel disk caching (which improves application performance), and maintain a buffer for sudden memory demands.
+#### RAM scaling thresholds {#ram-scaling-thresholds}
 
-Swap is enabled for all containers to help prevent OOM errors, but proper minimum free RAM configuration is still essential—especially for services that use large amounts of RAM or benefit from kernel disk caching. Without sufficient free memory, performance may degrade due to increased disk access.
+Zerops monitors RAM usage every 10 seconds. The minimum free RAM settings serve several purposes: they prevent out of memory (OOM) errors, leave space for the kernel's disk cache, which improves application performance, and keep a buffer for sudden memory demands.
 
-Two threshold types determine RAM scaling:
+Swap is enabled for all containers to help prevent OOM errors. A proper minimum of free RAM is still essential, especially for services that use large amounts of RAM or benefit from the kernel's disk cache. Without enough free memory, performance may degrade because of more disk access.
 
-**Minimum Free RAM (absolute value in GB)**
-- Specifies an absolute threshold for free RAM
-- Additional memory is triggered when available RAM falls below this fixed amount
-- Default: 0.0625 GB (64 MB) for most services
-- Ideal for maintaining system stability and responsiveness
+Two thresholds determine RAM scaling:
 
-**Minimum Free RAM (% of Granted)**
-- Establishes a dynamic threshold based on a percentage of total granted memory
-- Default: 0% (disabled)
-- The buffer scales proportionally as total memory increases
-- Particularly useful for handling varying loads
+| Threshold | Default | What it keeps free |
+| --- | --- | --- |
+| **Minimum Free RAM (absolute value in GB)** | 0.0625 GB (64 MB) for most services | An absolute threshold for free RAM. It keeps this amount of RAM free at all times: more memory is added when the available RAM falls below this fixed amount. It is ideal for keeping the system stable and responsive. |
+| **Minimum Free RAM (% of Granted)** | 0% (disabled) | A dynamic threshold: a percentage of the total granted memory that stays free. The buffer grows in proportion as the total memory increases. It is particularly useful for varying loads. |
 
 :::note
 Whichever setting provides more free memory is used.
 :::
 
-<Video
-  width="90%"
-  autoplay="true"
-  loop="loop"
-  muted="muted"
-  preload="none"
-  src="/vids/ram-scaling.webm"
-  plays-inline="true"
-/>
+Consider raising these values if your application or database has memory-related crashes.
 
-### Disk Settings
+<Shot name="scaling-form" alt="The CPU and RAM settings in the Automatic Scaling dialog" />
 
-#### Minimum and Maximum Disk
+</Fold>
 
-Set boundaries for disk space allocation. Zerops will scale disk space within these limits based on actual usage.
+### Disk {#disk-settings}
 
-### Resource Scaling Behavior
+#### Minimum and maximum disk {#minimum-and-maximum-disk}
 
-Zerops implements an exponential growth pattern ensuring that **resources grow gradually** for minor load increases but can scale rapidly when significant additional capacity is needed. When resource usage triggers scaling, Zerops initially adds smaller increments, but as demand continues to increase, it can add larger increments to quickly meet the needs of your application.
+They set the boundaries for disk space. Zerops scales the disk within these limits based on actual usage. The disk of a [Local Storage](/local-storage/overview#create) volume is the exception: it grows with the data and never shrinks back.
 
-Below are the parameters that control this behavior across all services that support vertical scaling:
+<Fold>
 
-- **Data Collection Interval:** How frequently resource usage metrics are collected
-- **Scale-Up Window Interval:** The timeframe in which high usage must persist before adding resources
-- **Scale-Down Window Interval:** The timeframe in which low usage must persist before reducing resources
-- **Scale-Up Threshold Percentile:** The usage percentile that triggers resource scaling up
-- **Scale-Down Threshold Percentile:** The usage percentile that triggers resource scaling down
-- **Minimum Step:** The smallest increment by which resources can increase during scaling
-- **Maximum Step:** The largest possible increment for resources when scaling rapidly under high load
+### How fast resources change {#resource-scaling-behavior}
 
-<table className="w-full my-1.5">
-  <thead>
-    <tr>
-      <th className="">Parameter</th>
-      <th className="">CPU</th>
-      <th className="">RAM</th>
-      <th className="">Disk</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td className="w-fit font-semibold">Data Collection Interval</td>
-      <td className="w-fit">10 seconds</td>
-      <td className="w-fit">10 seconds</td>
-      <td className="w-fit">10 seconds</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">Scale-Up Window Interval</td>
-      <td className="w-fit">20 seconds</td>
-      <td className="w-fit">10 seconds</td>
-      <td className="w-fit">10 seconds</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">Scale-Down Window Interval</td>
-      <td className="w-fit">60 seconds</td>
-      <td className="w-fit">120 seconds</td>
-      <td className="w-fit">300 seconds</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">Scale-Up Threshold Percentile</td>
-      <td className="w-fit">60</td>
-      <td className="w-fit">50</td>
-      <td className="w-fit">50</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">Scale-Down Threshold Percentile</td>
-      <td className="w-fit">40</td>
-      <td className="w-fit">50</td>
-      <td className="w-fit">50</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">Minimum Step</td>
-      <td className="w-fit">1 (0.1 cores)</td>
-      <td className="w-fit">0.125 GB</td>
-      <td className="w-fit">0.5 GB</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">Maximum Step</td>
-      <td className="w-fit">40</td>
-      <td className="w-fit">32 GB</td>
-      <td className="w-fit">128 GB</td>
-    </tr>
-  </tbody>
-</table>
+**Resources grow gradually** for a minor increase of load, but can scale rapidly when much more capacity is needed. The growth is exponential: when usage triggers scaling, Zerops first adds small increments. As demand continues to increase, it can add larger increments to meet the needs of your application quickly.
 
-## Part 2: Container Architecture — Service-Specific Approaches
+These parameters control the behavior for all services with vertical scaling:
 
-Container architecture in Zerops defines how services are distributed across containers. Different service types use fundamentally different approaches:
+| Parameter | CPU | RAM | Disk |
+|---|---|---|---|
+| **Data collection interval**<br/>How often the usage metrics are collected | 10 seconds | 10 seconds | 10 seconds |
+| **Scale-up window interval**<br/>How long high usage must persist before resources are added | 20 seconds | 10 seconds | 10 seconds |
+| **Scale-down window interval**<br/>How long low usage must persist before resources are reduced | 60 seconds | 120 seconds | 300 seconds |
+| **Scale-up threshold percentile**<br/>The usage percentile that triggers scaling up | 60 | 50 | 50 |
+| **Scale-down threshold percentile**<br/>The usage percentile that triggers scaling down | 40 | 50 | 50 |
+| **Minimum step**<br/>The smallest increment by which a resource can grow | 1 (0.1 cores) | 0.125 GB | 0.5 GB |
+| **Maximum step**<br/>The largest increment when scaling rapidly under high load | 40 | 32 GB | 128 GB |
 
-1. **Horizontal Scaling** (Runtime Services and Linux Containers)
-2. **Deployment Modes** (Databases and SeaweedFS)
+A percentile is the value that the given share of the measurements in the window stays under: the 60th percentile is the usage that 60% of the measurements don't exceed.
 
-### Horizontal Scaling (Runtime Services and Linux Containers)
+</Fold>
 
-Horizontal scaling adds or removes entire containers as demand fluctuates.
-* When vertical scaling reaches its defined maximum, new containers are automatically added to handle additional load.
-* As demand decreases, containers are gradually removed to optimize resource usage.
+## Number of containers {#part-2-container-architecture--service-specific-approaches}
 
-:::important HA-ready Applications
-For applications to work properly across multiple containers, they must be designed to be HA-ready.
+How a service is spread over containers depends on its type. Runtime services and Linux containers scale horizontally. Databases and SeaweedFS have a deployment mode. Docker services have a fixed number of VMs.
+
+### Runtime services and Linux containers {#horizontal-scaling-runtime-services-and-linux-containers}
+
+Horizontal scaling adds or removes entire containers as demand changes:
+
+- When vertical scaling reaches its maximum, new containers are added automatically to handle the additional load.
+- As demand decreases, containers are gradually removed.
+
+:::important HA-ready applications
+To work properly across multiple containers, an application must be designed for it. See [the application doesn't work properly across several containers](#application-not-working-properly-across-multiple-containers).
 :::
 
-A service with one container is unavailable during [maintenance](/help/maintenance#who-is-affected) of its server. With a minimum of 2 or more containers, the service stays available.
+A service with one container is unavailable during [maintenance](/help/maintenance#who-is-affected) of its server. With a minimum of 2 or more containers, the service stays available, unless a Local Storage volume ties all its containers to one server. The project as a whole stays reachable from the internet only with the Serious core. The whole list is under [Who is affected](/help/maintenance#who-is-affected).
 
-#### Setting Horizontal Scaling Parameters
+<Fold>
 
-To configure horizontal scaling, users need to set the minimum and maximum number of containers:
+#### Minimum and maximum containers {#setting-horizontal-scaling-parameters}
 
-- **Minimum Containers**: The baseline number of containers that should always be running (system limit: 1)
-- **Maximum Containers**: The upper limit of containers that can be created during high demand (system limit: 10)
+- **Minimum containers:** the number of containers that always run (system limit: 1). A [Swarm](/swarm/overview#size-the-pool) service is the exception: its minimum can be 0, and its pool can be empty.
+- **Maximum containers:** the most containers that can be created during high demand (system limit: 10).
 
-:::tip Disable Horizontal Scaling
-Setting identical minimum and maximum values creates a fixed number of containers (disables automatic horizontal scaling).
+:::tip Turn off horizontal scaling
+Set the minimum equal to the maximum to get a fixed number of containers.
 :::
 
-### Deployment Modes (Databases and SeaweedFS)
+</Fold>
 
-For databases and SeaweedFS services, Zerops offers two deployment modes focused on reliability and data integrity.
+### Databases and SeaweedFS: deployment modes {#deployment-modes-databases-and-seaweedfs}
+
+Databases and SeaweedFS don't scale horizontally. Instead, you choose one of two deployment modes, which differ in reliability and data integrity.
 
 :::warning
-Deployment mode cannot be changed after creation.
+The deployment mode cannot be changed after creation.
 To move to HA mode, create a new service and [move the data into it](/features/backup#move-data-to-a-new-service).
 :::
 
 :::note
-[Local Storage](/local-storage/overview) is currently available in single container mode only — its volume lives on a single physical machine by design. See its [technical details](/local-storage/tech-details) for how availability and scaling work there.
+[Local Storage](/local-storage/overview) is currently available in single container mode only. Its volume lives on a single physical machine by design. See its [technical details](/local-storage/overview#architecture) for how availability and scaling work there.
 :::
 
-#### Single Container Mode
+<Fold>
 
-Single Container Mode provides one container with vertical scaling only. This is suitable for development environments or non-critical data storage.
+#### Single container mode {#single-container-mode}
 
-**Characteristics:**
-- Limited redundancy
-- No automatic recovery if the container fails
-- Unavailable during [maintenance](/help/maintenance#maintenance) of its server
-- Data since last backup (if available) may be lost if failure occurs
-- Cost-effective for non-production environments
+One container with vertical scaling only. It is suitable for development and for data that isn't critical.
 
-#### Highly Available (HA) Mode
+- Limited redundancy.
+- No automatic recovery if the container fails.
+- Unavailable during [maintenance](/help/maintenance#maintenance) of its server.
+- If a failure occurs, the data since the last backup (if there is one) may be lost.
+- Cost-effective for non-production environments.
 
-Highly Available (HA) Mode creates multiple containers with built-in redundancy. This mode is strongly recommended for production environments and mission-critical data.
+</Fold>
 
-**Characteristics:**
-- Multiple containers, placed on different physical machines in nearly all cases
-- Stays available during [maintenance](/help/maintenance#high-availability), with a short failover
-- Automatic failover and recovery mechanisms
-- Data redundancy and integrity protection
-- Higher reliability and availability
-- Recommended for production use
+<Fold>
+
+#### Highly available (HA) mode {#highly-available-ha-mode}
+
+Multiple containers with built-in redundancy. This mode is strongly recommended for production and mission-critical data.
+
+- Multiple containers, placed on different physical machines in nearly all cases.
+- Stays available during [maintenance](/help/maintenance#high-availability), with a short failover.
+- Automatic failover and recovery.
+- Data redundancy and integrity protection.
+- Higher reliability and availability.
+- Managed by Zerops. Your application needs no changes.
 
 :::important
 Database and SeaweedFS services in HA mode have a **fixed number of containers** that cannot be increased or decreased.
 :::
 
-**Recovery process:**
+How many containers a service has in HA mode, and how its cluster works, is on the page of each service, for example [MariaDB](/mariadb/overview) and [PostgreSQL](/postgresql/overview).
 
-In HA mode, when a container or physical machine fails, recovery is handled automatically:
+When a container or a physical machine fails in HA mode, recovery is automatic:
 
-1. The failed container is disconnected from the cluster
-2. A new container is created on a different physical machine
-3. Data is synchronized from remaining healthy copies
-4. The failed container is removed
-5. Service continues with minimal disruption
+1. The failed container is disconnected from the cluster.
+2. A new container is created on a different physical machine.
+3. Data is synchronized from the remaining healthy copies.
+4. The failed container is removed.
+5. The service continues with minimal disruption.
 
-<Video
-  width="100%"
-  autoplay="true"
-  loop="loop"
-  muted="muted"
-  preload="none"
-  src="/vids/database-scaling.webm"
-  plays-inline="true"
-/>
+<Diagram name="failover" />
 
-### Fixed Resource Allocation (Docker Services)
+</Fold>
+
+### Docker services {#fixed-resource-allocation-docker-services}
 
 Docker services run in VMs with fixed resources and a fixed number of VMs, see [Docker resources and scaling](/docker/overview#resources-and-scaling).
 
-## Monitoring Your Infrastructure
+## High availability {#high-availability}
 
-Zerops provides comprehensive monitoring tools in the user interface to track both resource usage and container scaling activities:
+A highly available project keeps running when one server stops, for [maintenance](/help/maintenance) or because it fails. Every part of the project then runs in several containers on different servers, and the others take over.
 
-### Resource History Graphs
+A project is highly available when all of this is true:
 
-Resource and container scaling can be visualized over time:
+1. The project has the [Serious core](/features/infrastructure#serious-core).
+2. Every database, search engine, message broker and shared storage runs in [HA mode](#highly-available-ha-mode).
+3. Every runtime service has a [minimum of 2 containers](#setting-horizontal-scaling-parameters), and the application is built to run in several containers.
+4. No runtime service has a [Local Storage](/local-storage/overview#co-location-and-scheduling) volume connected, because the volume keeps all containers of the service on one server.
+
+In nearly all cases, Zerops places every container of a service on a physical server of its own.
+
+<Fold>
+
+### Turn it on {#turn-on-high-availability}
+
+First check that the project can be highly available at all. Do this before you upgrade the core, because the upgrade can't be taken back.
+
+- **Every database, search engine, message broker and storage has an HA mode.** The page of each service says which modes it has. Not every service has one: [Meilisearch](/meilisearch/overview) runs as a single node only, and [Local Storage](/local-storage/overview) has single container mode only. A project with such a service is not fully highly available.
+- **No runtime service is tied to one machine by Local Storage.** A connected [Local Storage volume](/zerops-yaml/specification#volume-) keeps all containers of the service on [one machine](/local-storage/overview#co-location-and-scheduling), and two containers on one server don't survive a restart of that server. Move the files to a storage that doesn't tie the service to one machine, see [which storage to use](/storage/overview#which-one-to-use).
+- **Every application can run in several containers**, see [the application doesn't work properly across several containers](#application-not-working-properly-across-multiple-containers).
+
+Then:
+
+1. **Runtime services.** Set the minimum number of containers to 2 or more in [**Automatic scaling configuration**](#when-to-configure-scaling).
+2. **Databases and storages.** Choose **Highly Available** when you create the service. An existing service in single container mode can't be switched. If the service has an HA mode, create a new service in HA mode and [move the data into it](/features/backup#move-data-to-a-new-service).
+3. **The core.** [Upgrade the project core](/features/infrastructure#project-core-upgrade) to the Serious core.
+
+:::warning
+The core upgrade is destructive. All logs and statistics of the project are lost, the services are unavailable for a short time, and the project can't go back to the Lightweight core. Read [what happens during the upgrade](/features/infrastructure#project-core-upgrade) first.
+:::
+
+</Fold>
+
+### What it costs {#what-high-availability-costs}
+
+The Serious core is a monthly subscription, see [project core plans](/billing/pricing#project-core-plans). A service with several containers costs more than one with a single container. What is billed, and what is free of charge, is under [services with several containers](/billing/pricing#several-containers).
+
+What a highly available project does during maintenance, and when a server fails, is described under [Maintenance](/help/maintenance#high-availability).
+
+## Watch the usage {#monitoring-your-infrastructure}
+
+Open the service and select **Service containers & Overview** from its menu. It shows the CPU, RAM and disk usage over time, the historical scaling events and the health of the containers.
+
+<Fold>
+
+### Resource history graphs {#resource-history-graphs}
+
+The graphs show resources and container scaling over time:
+
 - CPU utilization per container
 - RAM usage patterns
 - Disk space consumption
-- Container count changes
+- Changes of the container count
 
-These graphs help understand application resource needs, identify usage patterns, and fine-tune scaling settings for optimal performance and cost efficiency.
+They help you understand what your application needs, find usage patterns, and fine-tune the scaling settings for performance and cost.
 
-<Video
-  width="90%"
-  autoplay="true"
-  loop="loop"
-  muted="muted"
-  preload="none"
-  src="/vids/containers.webm"
-  plays-inline="true"
-/>
+<Shot name="service-overview" alt="The CPU, RAM and disk of a container over the last hour" />
 
-## Troubleshooting
+</Fold>
 
-#### Resource-Related Issues (All Service Types Except Docker)
+## When it doesn't work {#troubleshooting}
 
-**Out of Memory Errors**
-* **Issue:** Application crashes with OOM errors despite resource scaling.
-* **Possible Cause:** Insufficient minimum free RAM setting.
-* **Solution:**
-    - Increase the "Minimum free RAM" setting
-    - Check for memory leaks in the application
-    - If the error comes during a deploy, see [A deploy fails with `signal: killed`](/help/troubleshooting#deploy-fails-with-signal-killed)
+### All service types except Docker {#resource-related-issues-all-service-types-except-docker}
 
-**Service Stops Responding with CPU at Its Maximum**
-* **Issue:** The service responds slowly or times out, and its CPU graph stays at the maximum CPU of the service.
-* **Possible Cause:** The processes in the container need more CPU than the maximum allows. Vertical scaling never goes above the maximum CPU, and horizontal scaling stops at the maximum number of containers. Requests then wait in a queue and can time out. A restart helps only until the cause comes back.
-* **Solution:**
-    - Check in the [resource history graphs](#resource-history-graphs) when the CPU reached the maximum, and compare it with your traffic
-    - If it is real load, raise the maximum CPU, switch to [dedicated CPU](#cpu-mode), or allow more containers
-    - With dedicated CPU, you can also raise the [CPU scaling thresholds](#cpu-scaling-thresholds), so that the service scales up earlier
-    - If the load comes from a bug, an endless loop or a tool that runs in the container, fix or remove it
+<Fold>
 
-**Excessive Resource Costs**
-* **Issue:** Resources scaling up but not scaling down efficiently.
-* **Possible Cause:** Scale-down thresholds not optimized.
-* **Solution:**
-    - Review usage patterns in monitoring graphs
-    - Adjust scale-down thresholds to be more aggressive
-    - Set appropriate resource minimums based on base requirements
+#### Out of memory errors {#out-of-memory-errors}
 
-#### Runtime Service and Linux Container Issues (Horizontal Scaling)
+The application or database crashes with OOM errors although its resources scale. The possible cause is a minimum free RAM setting that is too low.
 
-**Application Not Working Properly Across Multiple Containers**
-* **Issue:** Application errors or inconsistent behavior when horizontally scaled.
-* **Possible Cause:** Application not designed for distributed operation.
-* **Solution:**
-    - Ensure the application properly handles stateless operation
-    - Implement proper session management across containers
-    - Review and modify application code to support multiple instances
+- Increase the **Minimum free RAM** setting.
+- Consider raising the minimum RAM.
+- Check for memory leaks in the application, or for memory-intensive queries and operations in a database.
+- If the error comes during a deploy, see [A deploy fails with `signal: killed`](/help/troubleshooting#deploy-fails-with-signal-killed).
 
-#### Docker Service Issues
+</Fold>
 
-**Insufficient Resources for Workload**
-* **Issue:** Docker service experiencing performance issues or crashes.
-* **Possible Cause:** Fixed resources inadequate for actual workload.
-* **Solution:**
-    - Raise the fixed resources manually, which restarts the VM
-    - Consider migrating to a runtime service or Linux container if dynamic resource scaling is needed
+<Fold>
 
-*Need help implementing scaling in your project? Join our [Discord community](https://discord.gg/zeropsio) where our team and other Zerops users can assist you!*
+#### The service stops responding with CPU at its maximum {#service-stops-responding-with-cpu-at-its-maximum}
+
+The service responds slowly or times out, and its CPU graph stays at the maximum CPU of the service.
+
+The possible cause: the processes in the container need more CPU than the maximum allows. Vertical scaling never goes above the maximum CPU, and horizontal scaling stops at the maximum number of containers. Requests then wait in a queue and can time out. A restart helps only until the cause comes back.
+
+- Check in the [resource history graphs](#resource-history-graphs) when the CPU reached the maximum, and compare it with your traffic.
+- If it is real load, raise the maximum CPU, switch to [dedicated CPU](#cpu-mode), or allow more containers.
+- With dedicated CPU, you can also raise the [CPU scaling thresholds](#cpu-scaling-thresholds), so that the service scales up earlier.
+- If the load comes from a bug, an endless loop or a tool that runs in the container, fix or remove it.
+
+</Fold>
+
+<Fold>
+
+#### Costs are higher than expected {#excessive-resource-costs}
+
+Resources scale up but don't scale down efficiently. The possible cause is that the scale-down thresholds aren't optimized.
+
+- Review the usage patterns in the monitoring graphs.
+- Adjust the scale-down thresholds to be more aggressive.
+- Set the resource minimums to what the service needs at its base.
+- Consider lowering the maximum resource limits.
+
+</Fold>
+
+#### A database starts slowly {#slow-database-startup}
+
+- Increase the [**Start CPU cores**](#start-cpu-core-count) setting.
+- Consider switching to [dedicated CPU](#cpu-mode) for consistent performance.
+
+### Runtime services and Linux containers {#runtime-service-and-linux-container-issues-horizontal-scaling}
+
+<Fold>
+
+#### The application doesn't work properly across several containers {#application-not-working-properly-across-multiple-containers}
+
+The application shows errors or inconsistent behavior when it is scaled horizontally. The possible cause is that it wasn't designed to run in several instances.
+
+- Make sure that the application is stateless: it keeps nothing in one container that another container needs.
+- Manage sessions in a way that works across containers.
+- Review and change the application code to support multiple instances.
+
+</Fold>
+
+### Docker services {#docker-service-issues}
+
+#### A Docker service has too few resources {#insufficient-resources-for-workload}
+
+The Docker service performs badly or crashes. The possible cause is that its fixed resources are inadequate for the actual workload.
+
+- Raise the fixed resources manually, which restarts the VM.
+- Consider moving to a runtime service or a Linux container if you need dynamic resource scaling.
+
+*Need help with scaling in your project? Join our [Discord community](https://discord.gg/zeropsio), where our team and other Zerops users can assist you.*

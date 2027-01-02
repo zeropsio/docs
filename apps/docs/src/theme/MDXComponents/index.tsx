@@ -8,9 +8,11 @@ import MDXCode from './Code';
 import MDXDetails from './Details';
 import DocCard from '@theme/DocCard';
 import DocCardList from '@theme/DocCardList';
-import ExpandableTable from '@site/src/components/ExpandableTable';
 import AsciiGraph from '@site/src/components/AsciiGraph';
-import MDXTable from './Table';
+import Diagram from '@site/src/components/Diagram';
+import Shot from '@site/src/components/Shot';
+import Fold from '@site/src/components/Fold';
+import { Logo, Mark, Yes, No, Part } from '@site/src/components/Look';
 
 const components = {
   // Re-use the default mapping
@@ -26,9 +28,15 @@ const components = {
   DocCard,
   DocCardList,
   Note,
-  ExpandableTable,
   AsciiGraph,
-  Table: MDXTable,
+  Diagram,
+  Shot,
+  Fold,
+  Logo,
+  Mark,
+  Yes,
+  Part,
+  No,
 };
 
 export default components;

@@ -1,127 +1,50 @@
 ---
-title: Storage on Zerops
-description: Where persistent data lives on Zerops. Runtime containers are replaced on every deploy, so durable files belong in a managed database or in one of the three storage services — Object Storage, Local Storage, or SeaweedFS.
+title: Choose a storage
+description: Runtime containers are replaced on every deploy, so the files your app keeps belong in a database or in a storage service. How Object storage, Local Storage and SeaweedFS differ and which one to use.
 ---
 
-import DocCardList from '@theme/DocCardList';
-import Icons from '@theme/Icon';
+Runtime containers are **volatile**, which means their disk does not last.
 
-Runtime containers on Zerops are **volatile**. Anything your application needs to keep must live outside the container — in a [managed database](/postgresql/overview), or in one of the storage services described on this page.
+Anything your application needs to keep must live outside the container: in a [managed database](/agents/choose-database), or in one of the three storage services.
 
-## Container filesystem is volatile
+<Diagram name="storage" />
+
+## The container disk does not last {#container-filesystem-is-volatile}
 
 The filesystem of a runtime container survives a restart, a reload, and a stop and start, but that is all:
 
 - **Every deploy replaces the containers.** The new containers contain only the [`deployFiles`](/zerops-yaml/specification#deployfiles-) of the new build; whatever the previous containers wrote to disk is gone.
-- **Containers are replaced when the service scales.** Scaling horizontally creates and removes containers, each with its own disk.
+- **Containers come and go when the service scales horizontally.** Scaling horizontally creates and removes containers, each with its own disk. Vertical scaling, which changes the size of a container, keeps it.
 - **Containers do not share a filesystem.** A file written in one container is not visible in the others of the same service.
 
-Use the container disk for temporary and scratch files only. Everything else — uploads, generated files, application state, anything shared between containers — belongs in a storage service or a database.
+Use the container disk for temporary and scratch files only. Everything else belongs in a storage service or a database: uploads, generated files, application state, anything shared between containers.
 
-## Storage services
+## The three storage services {#storage-services}
 
-Zerops offers three storage services. The first word of each name tells you the access model:
+Zerops offers three storage services. They differ in how your app reaches the files and in what the files can be used for:
 
-<table className="w-full my-1.5">
-  <thead>
-    <tr>
-      <th className="w-fit" style={{ minWidth: '130px' }}>Service</th>
-      <th className="w-fit">Access model</th>
-      <th className="w-fit">Semantics</th>
-      <th className="w-fit" style={{ minWidth: '60px' }}>HA</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td className="w-fit"><b><a href="/object-storage/overview">Object Storage</a></b></td>
-      <td className="w-fit">S3 API over the network</td>
-      <td className="w-fit">Object semantics; best price and durability for uploads, media, and backups</td>
-      <td className="w-fit">Yes</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><b><a href="/local-storage/overview">Local Storage</a></b></td>
-      <td className="w-fit">Locally attached disk, single machine</td>
-      <td className="w-fit">Full single-kernel POSIX: locking, mmap, inotify across all connected containers</td>
-      <td className="w-fit">Not yet</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><b><a href="/seaweedfs/overview">SeaweedFS</a></b></td>
-      <td className="w-fit">Network filesystem, mounted or accessed over HTTP by your services</td>
-      <td className="w-fit">POSIX-like with network filesystem caveats (per-mount locks, write amplification)</td>
-      <td className="w-fit">Yes</td>
-    </tr>
-  </tbody>
-</table>
+- **[Object storage](/object-storage/overview)**
+  - What it is like: files are whole objects that your app puts and gets over the network with the S3 API. It is not a folder that your app opens.
+  - Good for: uploads, media and backups, at the best price and durability.
+  - Highly available: yes.
+- **[Local Storage](/local-storage/overview)**
+  - What it is like: a disk in the machine. Your services mount it as a folder, and it behaves like a local disk in every way, file locks included.
+  - Good for: SQLite and other software that needs a real filesystem.
+  - Highly available: not yet. It lives on a single machine.
+- **[SeaweedFS](/seaweedfs/overview)**
+  - What it is like: a shared folder over the network, which your services mount or reach over HTTP. Its file locks are not safe for databases, and many small changes to files are slow.
+  - Good for: files shared between containers and services.
+  - Highly available: yes.
 
-The HA column tells whether the storage stays available during maintenance, see [who is affected](/help/maintenance#who-is-affected).
+The exact behavior of each one is on its page: [Local Storage](/local-storage/overview#filesystem-semantics) and [SeaweedFS](/seaweedfs/overview#storage-engine-behavior). "Highly available" tells whether the storage stays available during maintenance, see [who is affected](/help/maintenance#who-is-affected).
 
-## Which one to use
+## Which one to use {#which-one-to-use}
 
-- **Uploads, media, backups, logs, exports** — [Object Storage](/object-storage/overview). Highly available, cheapest per GB, and independent of any runtime service; the default for most application data.
-- **Anything that needs a real filesystem** — [Local Storage](/local-storage/overview). SQLite and other embedded databases, single-node stateful apps such as Prometheus or Gitea, and filesystem state shared between services (certificates, caches). It is the only storage type where lock-dependent workloads are safe; see its [trade-offs](/local-storage/overview#key-trade-offs).
-- **Files shared between containers over the network, with high availability** — [SeaweedFS](/seaweedfs/overview). Zerops runs the managed cluster, your services mount it with `weed mount` from their start commands or talk to its filer HTTP API. Not for databases, see its [storage engine behavior](/seaweedfs/overview#storage-engine-behavior).
-- **Existing Shared Storage setups** — the service is already a SeaweedFS service. Take over the mount with the [SeaweedFS migration guide](/seaweedfs/how-to/migrate-from-shared-storage), or move the data to Local Storage with [its guide](/local-storage/how-to/migrate-from-shared-storage).
+- **Uploads, media, backups, logs, exports**: [Object storage](/object-storage/overview). Highly available, cheapest per GB, and independent of any runtime service; the default for most application data.
+- **Anything that needs a real filesystem**: [Local Storage](/local-storage/overview). SQLite and other embedded databases, single-node stateful apps such as Prometheus or Gitea, and filesystem state shared between services (certificates, caches). It is the only storage type where lock-dependent workloads are safe; see its [trade-offs](/local-storage/overview#key-trade-offs).
+- **Files shared between containers over the network, with high availability**: [SeaweedFS](/seaweedfs/overview). Zerops runs the managed cluster, your services mount it with `weed mount` from their start commands or talk to its filer HTTP API. Not for databases, see its [storage engine behavior](/seaweedfs/overview#storage-engine-behavior).
+- **Existing Shared Storage setups**: the service is already a SeaweedFS service. See [Migrate from Shared Storage](/shared-storage/overview).
 
-For structured data, use a [managed database](/postgresql/overview) rather than files on any storage.
+For structured data, use a [managed database](/agents/choose-database) rather than files on any storage.
 
-<DocCardList
-  colSize={4}
-  items={[
-    {
-      type: 'link',
-      href: '/object-storage/overview',
-      label: 'Object Storage',
-      customProps: {
-        icon: Icons['cube-solid'],
-        description: 'S3 compatible storage for uploads, media, and backups.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/local-storage/overview',
-      label: 'Local Storage',
-      customProps: {
-        icon: Icons['circle-stack'],
-        description: 'Persistent local disk volume with full POSIX semantics.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/seaweedfs/overview',
-      label: 'SeaweedFS',
-      customProps: {
-        icon: Icons['seaweedfs'],
-        description: 'Managed distributed filesystem you mount from your services.',
-      },
-    },
-  ]}
-/>
-
-## Need help?
-
-Stuck, or want to share what you built? Our core team and community are on Discord.
-
-<DocCardList
-  colSize={6}
-  items={[
-    {
-      type: 'link',
-      href: 'https://discord.gg/zeropsio',
-      label: 'Discord',
-      customProps: {
-        icon: Icons['discord'],
-        description:
-          'Join the Zerops community on Discord. Ask questions and share your tips.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/references/cli',
-      label: 'zCLI',
-      customProps: {
-        icon: Icons['command-line'],
-        description: 'Get more out of Zerops with the command-line tool.',
-      },
-    },
-  ]}
-/>
+Only some of the storage services are backed up by Zerops. Object storage is [not backed up](/object-storage/overview#backups-and-data-protection), and a database kept as files on Local Storage needs a [consistent copy](/local-storage/overview#consistent-database-backups) of its own.

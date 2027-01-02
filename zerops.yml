@@ -1,8 +1,7 @@
 zerops:
   - setup: docs
     build:
-      os: ubuntu
-      base: nodejs@20
+      base: ubuntu/nodejs@22
       envVariables:
         URL: https://docs.zerops.io
         MEILISEARCH_HOST: https://docs-search.zerops.io
@@ -28,105 +27,63 @@ zerops:
         # emitted by src/theme/DocItem/Layout. The regex only matches
         # extensionless paths, so assets and the .md files themselves are
         # skipped; an empty value makes nginx omit the header entirely.
-        - printf 'map $request_uri $zerops_md_alternate {\n  default "";\n  /discord "";\n  /mate/tour "";\n  "~^(/[^.?#]*[^./?#])$" "<$1.md>; rel=alternate; type=text/markdown";\n}\nadd_header Link $zerops_md_alternate always;\n' | sudo tee /etc/nginx/conf.d/md-alternate.conf
-        # The static base falls back to /index.html for anything unmatched,
-        # which makes a bogus /foo.md answer 200 with the 260kB HTML shell --
-        # agents read that as a successful fetch. Narrow the .md location to a
-        # real 404. Self-reverting: if the config does not look the way we
-        # expect, the substitution simply no-ops, and a failed `nginx -t`
-        # restores the original file.
+        # Vary, because the same address answers in markdown when a request asks for it (see below).
+        - printf 'map $request_uri $zerops_md_alternate {\n  default "";\n  /discord "";\n  /mate/tour "";\n  "~^(/[^.?#]*[^./?#])$" "<$1.md>; rel=alternate; type=text/markdown";\n}\nadd_header Link $zerops_md_alternate;\nadd_header Vary Accept;\n' | sudo tee /etc/nginx/conf.d/md-alternate.conf
+        # Old addresses. The list is apps/docs/static/redirects.map, one line per moved page; Zerops
+        # builds nothing with more than about 220 rules under routing.redirects. The first map takes
+        # a slash at the end or .md off the address, the third gives .md back to the new one,
+        # without its section.
         - |
-          F=$(sudo grep -rl 'location[^{]*\.md' /etc/nginx/ 2>/dev/null | head -1)
-          if [ -n "$F" ]; then
-            sudo cp "$F" /tmp/nginx-md.bak
-            sudo perl -0777 -i -pe 's!(location[^{\n]*\.md[^{\n]*\{[^{}]*?)try_files[^;]*;!$1try_files \$uri =404;!' "$F"
-            sudo nginx -t || sudo cp /tmp/nginx-md.bak "$F"
+          sudo tee /etc/nginx/conf.d/redirects.conf <<'EOF'
+          map $uri $docs_page { default $uri; "~^(?<docs_address>/.+?)(/|[.]md)$" $docs_address; }
+          map $docs_page $docs_new_page { default ""; include /var/www/redirects.map; }
+          map "$uri $docs_new_page" $docs_moved_to {
+            default "";
+            "~[.]md (?<docs_path>/[^ #]+)" "$docs_path.md";
+            "~ (?<docs_target>/[^ ]+)$" $docs_target;
+          }
+          EOF
+        # What Zerops can't express under routing goes into the server block that it generates: the
+        # redirects, the real 404 page instead of the home page with status 200, and markdown for a
+        # request that accepts text/markdown. If the line can't go in, or if nginx refuses the
+        # configuration, this step fails.
+        - |
+          sudo tee /etc/nginx/docs-server.conf <<'EOF'
+          absolute_redirect off;
+          error_page 404 /404.html;
+
+          if ($docs_moved_to) { return 301 $docs_moved_to; }
+          if ($uri = /discord) { return 302 https://discord.gg/zeropsio; }
+          if ($uri ~ "^(?<docs_without_slash>/[A-Za-z0-9._/-]+)/$") { return 301 $docs_without_slash; }
+
+          set $docs_markdown "";
+          if ($http_accept ~* "text/markdown") { set $docs_markdown $uri.md; }
+          if (-f /var/www$docs_markdown) { rewrite ^ /.markdown$docs_markdown last; }
+
+          set $docs_file "";
+          if (-f /var/www$uri) { set $docs_file $uri; }
+          if (-f /var/www$uri.html) { set $docs_file $uri; }
+          if (-f /var/www$uri/index.html) { set $docs_file $uri; }
+          if ($docs_file = "") { return 404; }
+
+          # The home page in markdown has a name without an extension, so nginx can't tell its type
+          location = /.md { default_type text/plain; }
+          location ^~ /.markdown/ {
+            internal;
+            alias /var/www/;
+            types { }
+            default_type "text/markdown; charset=utf-8";
+            add_header Vary Accept;
+          }
+          EOF
+          F=/etc/nginx/sites-enabled/default.site
+          if ! sudo grep -q docs-server.conf "$F"; then
+            sudo awk '!done && /^[[:space:]]*location[[:space:]]/ { print "include /etc/nginx/docs-server.conf;"; done = 1 } { print }' "$F" > /tmp/default.site
+            sudo cp /tmp/default.site "$F"
           fi
-          true
+          sudo grep -n docs-server.conf "$F" && sudo nginx -t
         - sudo service nginx reload
       routing:
-        redirects:
-          - from: /company/payment
-            to: /billing/overview
-            status: 301
-          - from: /company/payment/
-            to: /billing/overview
-            status: 301
-          - from: /company/payment.md
-            to: /billing/overview.md
-            status: 301
-          - from: /company/billing
-            to: /billing/overview
-            status: 301
-          - from: /company/billing/
-            to: /billing/overview
-            status: 301
-          - from: /company/billing.md
-            to: /billing/overview.md
-            status: 301
-          - from: /company/pricing
-            to: /billing/pricing
-            status: 301
-          - from: /company/pricing/
-            to: /billing/pricing
-            status: 301
-          - from: /company/pricing.md
-            to: /billing/pricing.md
-            status: 301
-          - from: /keydb/overview
-            to: /valkey/overview
-            status: 301
-          - from: /keydb/overview/
-            to: /valkey/overview
-            status: 301
-          - from: /keydb/overview.md
-            to: /valkey/overview.md
-            status: 301
-          - from: /keydb/how-to/create
-            to: /valkey/overview
-            status: 301
-          - from: /keydb/how-to/create/
-            to: /valkey/overview
-            status: 301
-          - from: /keydb/how-to/create.md
-            to: /valkey/overview.md
-            status: 301
-          - from: /keydb/how-to/connect
-            to: /valkey/overview
-            status: 301
-          - from: /keydb/how-to/connect/
-            to: /valkey/overview
-            status: 301
-          - from: /keydb/how-to/connect.md
-            to: /valkey/overview.md
-            status: 301
-          - from: /keydb/how-to/manage
-            to: /valkey/overview
-            status: 301
-          - from: /keydb/how-to/manage/
-            to: /valkey/overview
-            status: 301
-          - from: /keydb/how-to/manage.md
-            to: /valkey/overview.md
-            status: 301
-          - from: /keydb/how-to/scale
-            to: /valkey/overview
-            status: 301
-          - from: /keydb/how-to/scale/
-            to: /valkey/overview
-            status: 301
-          - from: /keydb/how-to/scale.md
-            to: /valkey/overview.md
-            status: 301
-          - from: /keydb/how-to/control
-            to: /valkey/overview
-            status: 301
-          - from: /keydb/how-to/control/
-            to: /valkey/overview
-            status: 301
-          - from: /keydb/how-to/control.md
-            to: /valkey/overview.md
-            status: 301
         headers:
           - for: "~* \\.md$*"
             values:
@@ -157,6 +114,20 @@ zerops:
         - port: 4002
           httpSupport: true
         - port: 4003
+          httpSupport: true
+        - port: 4004
+          httpSupport: true
+        - port: 4005
+          httpSupport: true
+        - port: 4006
+          httpSupport: true
+        - port: 4007
+          httpSupport: true
+        - port: 4008
+          httpSupport: true
+        - port: 4009
+          httpSupport: true
+        - port: 4010
           httpSupport: true
       prepareCommands:
         - sudo sh -c 'u=https://github.com/zeropsio/zcp/releases/latest/download/zcp-devsup-linux-amd64; f=/usr/local/bin/zcp-devsup; if command -v curl >/dev/null; then curl -fsSL "$u" -o "$f"; else wget -qO "$f" "$u"; fi && chmod 0755 "$f"'

@@ -1,71 +1,129 @@
 ---
-title: Firewall at Zerops
-description: Learn more about the firewall at Zerops for keeping everything safe and secure.
+title: Outbound ports
+description: Which ports a Zerops service can connect to on the internet, how to send email, and how to ask for another port.
 ---
 
-Zerops includes a comprehensive firewall system implemented using [nftables](https://en.wikipedia.org/wiki/Nftables) to ensure platform security.
+Zerops filters **outbound** traffic so that the platform can't be misused for spam or network attacks. This protects Zerops and its users.
+Incoming traffic is a different matter: a service receives nothing from the internet until you [open it](/references/networking/public-access), and a public port has [its own firewall](/references/networking/public-access#firewall-configuration).
 
-The primary focus is on managing outbound communication to prevent potential platform misuse while maintaining the flexibility needed for legitimate applications.
+## Open and blocked ports {#port-access-rules}
 
-## What is a Firewall?
+| Protocol | Ports | Outbound connections |
+|---|---|---|
+| UDP | All | Allowed |
+| TCP | 1025-65535 | Allowed |
+| TCP | 1-1024 | Blocked, except the ports below |
 
-A Firewall is a network security system that monitors and controls incoming and outgoing network traffic based on predetermined security rules.
+The TCP ports from 1 to 1024 that are open:
 
-At Zerops, we implemented a robust firewall system to protect our platform and your applications.
+| Port | Used for |
+|---|---|
+| 22 | SSH |
+| 53 | DNS |
+| 80 | HTTP |
+| 123 | NTP, time synchronization |
+| 443 | HTTPS |
+| 587 | SMTP with STARTTLS, see [Sending email](#sending-email) |
+| 993 | IMAP over TLS, for reading mail |
+| 995 | POP3 over TLS, for reading mail |
 
-## Port Access Rules
+A usual web application needs nothing more: it can call HTTP and HTTPS APIs, resolve names and keep its clock in sync.
 
-### UDP Ports
-*No restrictions*
+The firewall is built with [nftables](https://en.wikipedia.org/wiki/Nftables).
 
-### TCP Ports
+## Sending email {#sending-email}
 
-#### **TCP ports 1-1024**
-The following specific ports are allowed:
+SMTP (Simple Mail Transfer Protocol) is the internet standard for sending email. It's the set of rules for how messages are formatted, encrypted and relayed between servers.
 
-- **22** - SSH
-- **53** - DNS
-- **80** - HTTP
-- **123** - NTP
-- **443** - HTTPS
-- **587** - SMTP (with STARTTLS)
-- **993** - IMAP over TLS
-- **995** - POP3 over TLS
+To send email from a service, connect to your mail provider's SMTP server on **port 587**, or use the provider's HTTPS API.
 
-*All other TCP ports in the range 1-1024 are **blocked** for security reasons, see below.*
+| Port | Status | What it is |
+|---|---|---|
+| 587 | Allowed | SMTP submission with STARTTLS |
+| 25 | Blocked | Traditional SMTP, a security risk |
+| 465 | Blocked | Legacy SMTPS, deprecated |
 
-#### **TCP ports 1025-65535**
-*No restrictions*
+Ports 25 and 465 are blocked for good. Support can't open them, see [Ask for another port](#requesting-firewall-modifications).
+Port 25 is the one most often misused for spam on cloud platforms. Email abuse gives the IP addresses a poor reputation, and that spreads over the whole infrastructure. It then affects more than email:
 
-## Security Measures
+- legitimate web applications
+- the response times of the platform
+- the overall reliability of the service
+- the applications of other customers
 
-These firewall rules are strategically implemented to:
+**How port 587 works.** Port 587 is the modern standard for a program that submits mail. It uses STARTTLS to make the connection secure:
 
-- Prevent unauthorized use of the Zerops infrastructure for spam or network attacks
-- Protect Zerops and its users from potential security threats
-- Maintain compliance with security best practices
+1. The client connects to the SMTP server.
+2. The server answers with the capabilities it offers.
+3. The client asks for the STARTTLS upgrade.
+4. The connection switches to encrypted TLS.
+5. The client signs in.
+6. The message is sent over the secure channel.
 
-## Common Use Cases
+TLS encryption and sign-in are required for every client.
 
-### Standard Web Applications (HTTP/HTTPS)
-- Full access to HTTP/HTTPS communication (ports 80/443)
-- Unrestricted DNS queries (port 53)
-- Time synchronization via NTP (port 123)
+### Choose a provider {#sending-emails-from-zerops}
 
-### Email Services
+You have two kinds of providers to send through:
 
-- SMTP access through port 587 (with STARTTLS)
-- Reading mail over IMAP (port 993) or POP3 (port 995) with TLS
-- For detailed SMTP configuration, see our [SMTP documentation](/references/smtp)
+- **Your mailbox provider**, such as Gmail or Office 365. Your app signs in as a client of their SMTP server and is subject to their sending limits and policies.
+- **An email delivery service**, such as SendGrid, Mailgun or Amazon SES. These are built for mail sent by applications. You get sending infrastructure of your own, higher limits with pricing that scales, and the provider takes care of deliverability, the reputation of the sending IP addresses, monitoring and analytics, bounce handling and spam protection.
 
-## Requesting Firewall Modifications
+The settings below are a starting point. Providers change them, so check the linked documentation. The port is 587 for all of them.
 
-If your application requires access to other outbound ports in the range 1-1024, Zerops support can open them for your project.
+**[Gmail](https://support.google.com/a/answer/176600?hl=en)**, for testing and low volumes
+
+- Host: `smtp.gmail.com`
+- User name: your Gmail address
+- Password: an App Password
+
+**[Google Workspace](https://support.google.com/a/answer/176600?hl=en)**, with higher limits, for business use
+
+- Host: `smtp-relay.gmail.com`
+- User name: your address on your domain
+- Password: your regular password, or an App Password if you use 2FA
+
+**[Office 365](https://learn.microsoft.com/en-us/exchange/mail-flow-best-practices/how-to-set-up-a-multifunction-device-or-application-to-send-email-using-microsoft-365-or-office-365)**, for testing and low volumes
+
+- Host: `smtp.office365.com`
+- User name: your address on your domain
+- Password: your account password
+
+**[SendGrid](https://www.twilio.com/docs/sendgrid/for-developers/sending-email/getting-started-smtp)**, with a free tier, real-time analytics, webhooks and spam detection
+
+- Host: `smtp.sendgrid.net`
+- User name: `apikey`
+- Password: your SendGrid API key
+
+**[Mailgun](https://documentation.mailgun.com/docs/mailgun/user-manual/sending-messages/#send-via-smtp)**, with a free tier, email validation, routing rules and delivery analytics
+
+- Host: `smtp.mailgun.org`
+- User name: `postmaster@your-domain.com`
+- Password: your Mailgun password
+
+**[Amazon SES](https://docs.aws.amazon.com/ses/latest/dg/send-email-smtp.html)**, paid as you go, with AWS integration, high deliverability and automatic scaling
+
+- Host: `email-smtp.us-east-1.amazonaws.com`
+- User name: your SES access key ID
+- Password: your SES secret access key
+
+If your mail library has a `secure` option, set it to `false` for port 587. The connection starts unencrypted and is upgraded with STARTTLS.
+
+### In your application {#best-practices}
+
+- Keep the SMTP user name and password in [secret environment variables](/features/env-variables#2-secret-variables), not in your code.
+- Handle errors and retry a failed send.
+- Send bulk mail through a queue, so that you don't hit the provider's rate limits.
+- Watch the delivery status and the bounce rate.
+- Keep your SMTP library and your mail configuration up to date.
+
+## Ask for another port {#requesting-firewall-modifications}
+
+If your application needs another outbound port from 1 to 1024, Zerops support can open it for your project.
 Your organization must be verified by a paid top-up first. Ports 25 and 465 stay blocked in every case.
 
-1. Contact Zerops support at [support@zerops.io](mailto:support@zerops.io).
-2. Include in your request:
-   - Specific ports and protocols needed.
-   - Detailed explanation of your use case.
-   - Your project ID and your organization ID.
-     The organization ID is the long ID that the Zerops GUI dashboard shows next to your organization's name. Click it to copy it.
+Write to [support@zerops.io](mailto:support@zerops.io) and include:
+
+- The ports and protocols you need
+- A detailed explanation of your use case
+- Your project ID and your organization ID. To copy the project ID, open the three dots menu beside the project's name and choose **Copy Project ID**. The organization ID is in [Organization Settings](https://app.zerops.io/settings/company), under **Organization ID**.

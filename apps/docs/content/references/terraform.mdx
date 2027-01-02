@@ -1,9 +1,11 @@
 ---
-title: Terraform / OpenTofu
-description: Configure Zerops resources, deployments, and imports with Terraform or OpenTofu.
+title: Terraform and OpenTofu
+description: Manage Zerops projects, services, deploys and routing as code with the Zerops provider for Terraform and OpenTofu.
 ---
 
-Use the Zerops provider to manage projects, services, deployments and routing as code. It works with both Terraform and OpenTofu.
+The Zerops provider lets you manage projects, services, deploys and routing as code. It works with both Terraform and OpenTofu. To describe a project in one YAML file without extra tooling, use an [import file](/references/import) instead.
+
+The rules under [Behavior and limitations](#behavior-and-limitations) also hold for the [Pulumi](/references/pulumi) and [Alchemy](/references/alchemy) providers, which use the same API.
 
 ## Install
 
@@ -38,9 +40,7 @@ You can configure the provider with the following settings:
 | None, environment only | `ZEROPS_ELASTICSEARCH_MIN_RAM_GB` | 2 GB. Elasticsearch RAM floor. |
 | `routing_force_sync` | `ZEROPS_ROUTING_FORCE_SYNC` | `false`. Synchronizes foreign staged routing changes only when enabled. |
 
-## Resource Map
-
-The following table maps Zerops concepts to provider resources and data sources.
+## Resource map {#resource-map}
 
 | Zerops concept | Resources | Data sources |
 | --- | --- | --- |
@@ -66,7 +66,7 @@ The following table maps Zerops concepts to provider resources and data sources.
 | Catalogs | None | [zerops_regions](https://registry.terraform.io/providers/zeropsio/zerops/latest/docs/data-sources/regions), [zerops_locations](https://registry.terraform.io/providers/zeropsio/zerops/latest/docs/data-sources/locations), [zerops_service_types](https://registry.terraform.io/providers/zeropsio/zerops/latest/docs/data-sources/service_types) |
 | Organization lookup | None | [zerops_organization](https://registry.terraform.io/providers/zeropsio/zerops/latest/docs/data-sources/organization) |
 
-## Minimal Example
+## Minimal example {#minimal-example}
 
 ```hcl title="main.tf"
 terraform {
@@ -139,12 +139,37 @@ resource "zerops_service_subdomain_access" "app" {
 
 ## Deploy
 
-| Source | Configuration | Use when |
-| --- | --- | --- |
-| Local directory | `source_dir` | Upload local source. `.git` directories are excluded. |
-| Archive | `archive_path`; `build = false` for prebuilt archives | Upload a local `.tar.gz` source or ready-to-run archive. |
-| Provider Git | `git = { mode = "provider", url = "...", ref = "..." }` | Pin a branch, tag, or full commit SHA. Use `ZEROPS_GIT_TOKEN` for private HTTPS repositories. |
-| Server Git | `git = { mode = "server", url = "...", ref = "..." }` | Build a public repository's branch HEAD on Zerops. |
+<table data-lead>
+  <thead>
+    <tr>
+      <th>Source</th>
+      <th>Configuration</th>
+      <th>Use when</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Local directory</td>
+      <td>`source_dir`</td>
+      <td>Upload local source. `.git` directories are excluded.</td>
+    </tr>
+    <tr>
+      <td>Archive</td>
+      <td>`archive_path`; `build = false` for prebuilt archives</td>
+      <td>Upload a local `.tar.gz` source or ready-to-run archive.</td>
+    </tr>
+    <tr>
+      <td>Provider Git</td>
+      <td>`git = { mode = "provider", url = "...", ref = "..." }`</td>
+      <td>Pin a branch, tag, or full commit SHA. Use `ZEROPS_GIT_TOKEN` for private HTTPS repositories.</td>
+    </tr>
+    <tr>
+      <td>Server Git</td>
+      <td>`git = { mode = "server", url = "...", ref = "..." }`</td>
+      <td>Build a public repository's branch HEAD on Zerops.</td>
+    </tr>
+  </tbody>
+</table>
 
 - Set exactly one source: `source_dir`, `archive_path`, or `git`.
 - Set `zerops_yaml` in every mode. See the
@@ -163,19 +188,23 @@ resource "zerops_service_subdomain_access" "app" {
 | `zerops_object_storage` | `STORAGE_SERVICE_ID` |
 | `zerops_project_env` | `PROJECT_ID/KEY` or canonical `ENV_ID` |
 | `zerops_service_env` | `SERVICE_ID/KEY` |
-| `zerops_public_http_routing`, `zerops_public_port_routing` | `ROUTING_ID` |
+| `zerops_public_http_routing` | `ROUTING_ID` |
+| `zerops_public_port_routing` | `ROUTING_ID` |
 | `zerops_project_dedicated_ipv4` | `PROJECT_ID` (existing allocation only) |
-| `zerops_service_backup_config`, `zerops_service_git_integration` | `SERVICE_ID` |
+| `zerops_service_backup_config` | `SERVICE_ID` |
+| `zerops_service_git_integration` | `SERVICE_ID` |
 | `zerops_service_subdomain_access` | `SERVICE_ID` (access already enabled) |
 | `zerops_project_vpn_peer` | `PROJECT_ID/PUBLIC_KEY` |
-| `zerops_project_l7_balancer_config`, `zerops_project_remote_logging`, `zerops_project_prometheus_config` | `PROJECT_ID` |
+| `zerops_project_l7_balancer_config` | `PROJECT_ID` |
+| `zerops_project_remote_logging` | `PROJECT_ID` |
+| `zerops_project_prometheus_config` | `PROJECT_ID` |
 | `zerops_integration_token` | `ORGANIZATION_ID/TOKEN_ID` (secret not recovered) |
 
 - `zerops_service_deploy`, `zerops_service_restart`, and
   `zerops_project_import` cannot be imported.
 - Routing imports do not synchronize staged changes.
 
-## Behavior and Limitations
+## Behavior and limitations {#behavior-and-limitations}
 
 - Resources wait for asynchronous Zerops processes. Set per-resource `timeouts`.
   Operations and defaults are listed in each resource schema.
@@ -192,12 +221,16 @@ resource "zerops_service_subdomain_access" "app" {
   catalog changes.
 - Project `max_credit_limit` is write-only: it cannot be read back or cleared.
 - Server-side Git supports only public repositories and branches.
-- A dedicated IPv4 address cannot be released. Destroying it only drops Terraform
-  ownership, and billing continues until project deletion.
+- The provider cannot release a dedicated IPv4 address. Destroying the resource only drops
+  Terraform ownership, and billing continues. To stop it, [release the address](/billing/overview#release)
+  in the dashboard. Deleting the project releases it too.
 - The Zerops public API is in beta, and the provider is pre-1.0. Breaking changes are
   possible in 0.x releases.
 - Avoid the reserved service hostnames `core` and `l7httpbalancer`.
 - Failed API calls may leave partial resources that require dashboard cleanup.
+- What the settings of each resource mean is on the Building blocks pages, for example
+  [HTTP balancer](/references/networking/l7-balancer-config), [log forwarding](/references/logging#log-forwarding)
+  and [backups](/features/backup).
 
 ## Links
 

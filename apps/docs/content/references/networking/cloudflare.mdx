@@ -1,363 +1,146 @@
 ---
-title: Cloudflare Configuration for Zerops
-description: Complete guide for configuring Cloudflare DNS records and proxy settings with your Zerops applications, including SSL/TLS setup and troubleshooting.
+title: Cloudflare
+description: Set up a domain that runs on Cloudflare so that proxying, certificates and firewall rules work with a Zerops project.
 ---
 
-This guide provides step-by-step instructions for configuring Cloudflare to work with your Zerops applications, covering DNS records, proxy settings, SSL/TLS configuration, and common troubleshooting scenarios.
+When your domain's DNS runs in Cloudflare and points to a Zerops project, you have to set a few things in Cloudflare, with or without its proxy. The DNS records themselves are the same as for any provider and live on [DNS records](/references/networking/dns).
 
-## Prerequisites
+## Before you start {#prerequisites}
 
-Before starting, ensure you have:
-- A Cloudflare account
-- A registered domain name
-- Access to your Zerops project with [domain access configured](/references/networking/public-access#custom-domain-access)
-- Your Zerops IP addresses (IPv4 and/or IPv6) from the Zerops GUI
+- A Cloudflare account with your domain in it
+- The domain [added in Zerops](/references/networking/public-access#custom-domain-access)
+- The IP addresses of your project or its CNAME target. The dashboard shows them when you add the domain.
 
-## DNS Record Configuration
+## DNS records {#dns-record-configuration}
 
-Configure your DNS records in Cloudflare using one of these approaches based on your needs:
+Create the records listed under [Which records you need](/references/networking/dns#dns-configuration) on the DNS records page. In Cloudflare, the **Proxy status** of a record is either **DNS only** (gray cloud) or **Proxied** (orange cloud), which match the **DNS only** and **Proxied** items of those lists.
 
-### Using CNAME Records
+Three things are specific to Cloudflare:
 
-CNAME can be used for non-apex domains (subdomains) or with DNS providers that support CNAME flattening at the apex (like Cloudflare). When you set up a CNAME in Zerops, it internally creates A and AAAA records pointing to your project.
+- **The simplest proxied setup is IPv6 only.** Create one proxied `AAAA` record with your project's IPv6 address. Cloudflare translates IPv4 to IPv6, so visitors on both reach your service, and you use the free IPv6 address of the project. Don't add a proxied `A` record with the shared IPv4 next to it.
+- **A CNAME works on the apex.** Cloudflare supports CNAME flattening, so you can point `example.com` itself to your project's [CNAME target](/references/networking/dns#using-cname-records). With a proxied CNAME, you must turn off **Shared IPv4 included in the CNAME** in the Zerops dashboard. If you use a DNS only CNAME, read [what turning it off does](/references/networking/dns#using-cname-records) first.
+- **Wildcards need one DNS only record.** For `*.<your-domain>`, follow [Wildcard domains](/references/networking/dns#wildcard-domain-configuration). Keep the `_acme-challenge` CNAME record **DNS only**.
 
-To find your CNAME target value, see [Using CNAME Records](/references/networking/dns#using-cname-records) in the DNS guide.
-```bash
-Type    Name              Content                         Proxy status       TTL
-CNAME   <your-domain>     <your-project-cname-target>     Proxied/DNS Only   Auto
-```
+## SSL/TLS settings {#cloudflare-ssltls-configuration}
 
-:::warning Cloudflare Proxy with Shared IPv4
-When using Cloudflare's proxy with CNAME records, you **must exclude the shared IPv4**. Turn off **Shared IPv4 included in the CNAME** in the Zerops GUI.
+These settings apply when the Cloudflare proxy is on.
 
-Zerops does a reverse lookup of the AAAA record of the domain for requests to our shared IPv4 address. If you use a shared IPv4 and also enable a proxy for the AAAA record, Zerops will not be able to correctly route the request.
+### Encryption mode {#essential-ssltls-settings}
 
-This setting affects all domains in your project. If you use a DNS-only CNAME, read [what turning it off does](/references/networking/dns#using-cname-records) first.
-:::
+1. In the Cloudflare dashboard, open **SSL/TLS** → **Overview**.
+2. Select **Full (strict)** for production, or **Full** for testing.
 
-### With Cloudflare Proxy
+Never use **Flexible**. With it, Cloudflare connects to Zerops over plain HTTP, Zerops [redirects to HTTPS](/references/networking/public-access#https--ssl-configuration), and the browser ends in a redirect loop.
 
-#### IPv6 only
-```bash
-Type    Name              Content                Proxy status   TTL
-AAAA    <your-domain>     <your-project-ipv6>    Proxied        Auto
-```
+Then open **SSL/TLS** → **Edge Certificates**. Turn on **Always Use HTTPS** for production, and keep **Automatic HTTPS Rewrites** on.
 
-Cloudflare handles IPv4 to IPv6 translation, making your service accessible to both IPv4 and IPv6 users. Uses Zerops' free dedicated IPv6 address.
+### Let Zerops issue its certificate {#certificate-validation-configuration}
 
-:::note
-Do not add a proxied A record with shared IPv4 when using this setup, as it would prevent proper IPv4 traffic routing.
-:::
+To get a certificate, Zerops has to answer a plain HTTP request to `/.well-known/acme-challenge/`. ACME is the protocol that Let's Encrypt uses to issue certificates, see [How certificates are verified](/references/networking/dns#certificate-verification-methods). **Always Use HTTPS** can get in the way of that request. Choose one:
 
-#### Dedicated IPv4
-```bash
-Type    Name              Content                Proxy status   TTL
-A       <your-domain>     <your-dedicated-ipv4>  Proxied        Auto
-# Optional
-AAAA    <your-domain>     <your-project-ipv6>    Proxied        Auto
-```
+- **For testing:** turn **Always Use HTTPS** off until the certificate is issued, then turn it back on.
+- **For production:** keep **Always Use HTTPS** on and add a Configuration Rule:
+  1. Open **Rules** → **Configuration Rules** and create a rule.
+  2. **Rule name:** `Allow ACME Challenge`
+  3. **Field:** URI Path, **Operator:** starts with, **Value:** `/.well-known/acme-challenge/`
+  4. **Action:** disable **Automatic HTTPS Rewrites**
 
-Uses your dedicated IPv4 address with Cloudflare's proxy features.
+The rule lets certificate validation through and keeps HTTPS enforced for everything else.
 
-:::tip
-Adding the AAAA record allows visitors with IPv6 support to connect directly via IPv6.
-:::
-
-#### Shared IPv4 *(not recommended)*
-```bash
-Type    Name              Content                Proxy status  TTL
-AAAA    <your-domain>     <your-project-ipv6>    DNS only      Auto
-A       <your-domain>     <zerops-shared-ipv4>   Proxied       Auto
-```
-
-:::tip Why Not?
-Zerops does a reverse lookup of the AAAA record of the domain for requests to our shared IPv4 address. If you use a shared IPv4 and also enable a proxy for the AAAA record, Zerops will not be able to correctly route the request.
-
-Consider using IPv6 only or dedicated IPv4 configurations instead.
-:::
-
-### DNS-Only Configuration (Without Cloudflare Proxy)
-
-If you prefer direct connections without Cloudflare's proxy features:
-
-#### Shared IPv4
-```bash
-Type    Name              Content                Proxy status   TTL
-A       <your-domain>     <zerops-shared-ipv4>   DNS only       Auto
-AAAA    <your-domain>     <your-project-ipv6>    DNS only       Auto
-```
-
-Uses Zerops' free shared IPv4.
-
-:::note Both A + AAAA Required
-Adding AAAA record is essential for shared IPv4 configuration as it serves as a [security measure](/references/networking/dns#understand-shared-ipv4) to prevent unauthorized domain claims.
-:::
-
-#### Dedicated IPv4
-```bash
-Type    Name              Content                Proxy status   TTL
-A       <your-domain>     <your-dedicated-ipv4>  DNS only       Auto
-# Optional
-AAAA    <your-domain>     <your-project-ipv6>    DNS only       Auto
-```
-
-Uses your dedicated IPv4 address.
-:::tip
-Adding the AAAA record allows visitors with IPv6 support to connect directly via IPv6.
-:::
-
-#### IPv6 only
-```bash
-Type    Name              Content                Proxy status   TTL
-AAAA    <your-domain>     <your-project-ipv6>    DNS only       Auto
-```
-
-Uses only Zerops' free dedicated IPv6.
-:::note
-This configuration will only work for users with IPv6 connectivity.
-:::
-
-## Wildcard Domain Configuration
-
-Zerops supports wildcard domains (`*.<your-domain>`) that allow routing all subdomains to your project.
-
-### DNS Records for Wildcards
-
-Configure wildcard domains using either method:
-
-#### Method A: Direct Wildcard Records
-```bash
-Type   Name              Content               Proxy status       TTL
-A      *.<your-domain>   <your-ipv4-address>   DNS only/Proxied   Auto
-AAAA   *.<your-domain>   <your-ipv6-address>   DNS only/Proxied   Auto
-```
-
-#### Method B: CNAME to Main Domain
-First ensure your main domain has proper A/AAAA records, then add:
-```bash
-Type    Name              Content         Proxy status       TTL
-CNAME   *.<your-domain>   <your-domain>   DNS only/Proxied   Auto
-```
-
-### Certificate Validation for Wildcards
-
-To enable automatic SSL certificate issuance for wildcard domains:
+## Check your setup {#validation-and-testing}
 
 ```bash
-Type    Name                            Content                     Proxy status   TTL
-CNAME   _acme-challenge.<your-domain>   <your-domain>.zerops.zone   DNS only       Auto
-```
-
-This CNAME record allows Zerops to handle the DNS-01 challenge required for wildcard SSL certificates.
-
-### Higher-Level Wildcard Subdomains
-
-You can also set up higher-level wildcard subdomains like `*.<subdomain>.<your-domain>`:
-
-#### Method A: Direct Configuration
-```bash
-Type   Name                          Content               Proxy status       TTL
-A      *.<subdomain>.<your-domain>   <your-ipv4-address>   DNS only/Proxied   Auto
-AAAA   *.<subdomain>.<your-domain>   <your-ipv6-address>   DNS only/Proxied   Auto
-```
-
-#### Method B: Using a CNAME Record
-```bash
-Type    Name                          Content                     Proxy status       TTL
-CNAME   *.<subdomain>.<your-domain>   <subdomain>.<your-domain>   DNS only/Proxied   Auto
-```
-or
-```bash
-Type    Name                          Content         Proxy status       TTL
-CNAME   *.<subdomain>.<your-domain>   <your-domain>   DNS only/Proxied   Auto
-```
-
-For certificate validation with higher-level wildcards:
-```bash
-Type    Name                                        Content                                 Proxy status   TTL
-CNAME   _acme-challenge.<subdomain>.<your-domain>   <subdomain>.<your-domain>.zerops.zone   DNS only       Auto
-```
-
-### Combining Main Domain and Wildcard Domain
-
-To use both `<your-domain>` and `*.<your-domain>`, specify both variants in your [Zerops configuration](/references/networking/public-access#http-routing-setup). Zerops automatically issues a single shared certificate for both the main domain and all its subdomains.
-
-## Cloudflare SSL/TLS Configuration
-
-### Essential SSL/TLS Settings
-
-1. **Set Encryption Mode**
-   - Navigate to **SSL/TLS** → **Overview** in your Cloudflare dashboard
-   - Select **Full (strict)** for production or **Full** for testing
-   - **Never use Flexible mode** - this will cause redirect loops
-
-2. **Edge Certificates**
-   - Go to **SSL/TLS** → **Edge Certificates**
-   - Ensure **Always Use HTTPS** is enabled for production
-   - Keep **Automatic HTTPS Rewrites** enabled
-
-### Certificate Validation Configuration
-
-For proper certificate issuance, especially with Let's Encrypt:
-
-#### Option A: Simple Setup (Testing/Development)
-- Temporarily disable **Always Use HTTPS** during initial certificate setup
-- Re-enable after certificates are issued
-
-#### Option B: Production Setup
-Keep **Always Use HTTPS** enabled and create a Configuration Rule:
-
-1. Go to **Rules** → **Configuration Rules**
-2. Create a new rule with these settings:
-   - **Rule name:** "Allow ACME Challenge"
-   - **Field:** URI Path
-   - **Operator:** starts with
-   - **Value:** `/.well-known/acme-challenge/`
-   - **Action:** Disable **Automatic HTTPS Rewrites**
-
-This rule allows certificate validation to work while maintaining HTTPS enforcement for all other traffic.
-
-## Validation and Testing
-
-### DNS Resolution Testing
-```bash
-# Check IPv4 resolution
+# What the domain resolves to
 dig A <your-domain>
-
-# Check IPv6 resolution
 dig AAAA <your-domain>
 
-# Check from specific DNS server
+# The same, asked at Cloudflare's own resolver
 dig @1.1.1.1 <your-domain>
-```
 
-### Connectivity Testing
-```bash
-# Basic HTTPS test
+# Whether HTTPS answers, also on a subdomain of a wildcard
 curl -vI https://<your-domain>
-
-# Test with specific subdomain (for wildcards)
 curl -vI https://api.<your-domain>
 
-# Test IPv4 specifically
+# Over IPv4 only, and over IPv6 only
 curl -4 -v https://<your-domain>
-
-# Test IPv6 specifically
 curl -6 -v https://<your-domain>
 ```
 
-### Cloudflare-Specific Checks
+In the Cloudflare dashboard:
 
-1. **Verify proxy status** in Cloudflare DNS dashboard (orange cloud = proxied)
-2. **Check SSL/TLS mode** in SSL/TLS → Overview
-3. **Confirm certificate issuance** in SSL/TLS → Edge Certificates
-4. **Test redirect behavior** by accessing `http://` version of your domain
+1. Check the proxy status of each record under **DNS**. An orange cloud means proxied.
+2. Check the mode under **SSL/TLS** → **Overview**.
+3. Check that the certificate is issued under **SSL/TLS** → **Edge Certificates**.
+4. Open the `http://` address of your domain and see that it redirects to HTTPS.
 
-## Troubleshooting Common Issues
+## When it doesn't work {#troubleshooting-common-issues}
 
-### SSL Certificate Problems
+### Too many redirects or SSL errors {#too-many-redirects-or-ssl-errors}
 
-#### Too Many Redirects or SSL Errors
+The usual causes are the wrong SSL/TLS mode in Cloudflare, a missing or invalid certificate, or a wrong HTTPS setting.
 
-**Possible causes:**
-- Incorrect SSL/TLS mode in Cloudflare
-- Invalid or missing certificates
-- Misconfigured HTTPS settings
+1. Set the SSL/TLS mode to **Full** or **Full (strict)**, not **Flexible**.
+2. Check that both Zerops and Cloudflare have a valid certificate. In Zerops, click **SSL** under the domain name in the [domain's row](/references/networking/public-access#domain-dns-check): the panel says whether the certificate is deployed and until when it is valid. Cloudflare shows its certificate under **SSL/TLS** → **Edge Certificates**.
+3. Check **Always Use HTTPS**, see [Let Zerops issue its certificate](#certificate-validation-configuration).
+4. For a new domain, reload the Cloudflare SSL/TLS page. It can show the settings incorrectly at first.
 
-**Solutions:**
-1. Verify SSL/TLS mode is set to **Full** or **Full (strict)**, not **Flexible**
-2. Check that both Zerops and Cloudflare have valid certificates
-3. Ensure **Always Use HTTPS** is properly configured
-4. For new domains, refresh the Cloudflare SSL/TLS page as settings may display incorrectly initially
+### The certificate of a wildcard domain isn't issued {#certificate-validation-fails-for-wildcard-domains}
 
-#### Certificate Validation Fails for Wildcard Domains
+The usual causes are a missing or wrong `_acme-challenge` CNAME record, or a change that hasn't spread yet.
 
-**Possible causes:**
-- Missing or incorrect `_acme-challenge` CNAME record
-- DNS propagation not complete
-- Incorrect CNAME target
+1. Check that the [`_acme-challenge` record](/references/networking/dns#certificate-validation) exists and points to `<your-domain>.zerops.zone`.
+2. Check with `dig` that the record is visible.
 
-**Solutions:**
-1. Verify the `_acme-challenge` CNAME record is correctly configured
-2. Ensure DNS propagation is complete (check with `dig` command)
-3. Confirm the CNAME points to `<your-domain>.zerops.zone`
+### Domain check fails in Zerops {#domain-verification-failed-dns-warning-in-zerops}
 
-#### Domain Verification Failed (DNS Warning in Zerops)
+[The DNS check](/references/networking/public-access#domain-dns-check) explains what Zerops checks and what a pending or failed check means.
+With Cloudflare, the usual cause is that the WAF (web application firewall) or another security feature blocks the `/.well-known/acme-challenge/` path, so Let's Encrypt can't finish its [HTTP-01 validation](/references/networking/dns#certificate-verification-methods).
 
-See [Domain DNS Check](/references/networking/public-access#domain-dns-check) for what Zerops checks and what a pending or failed check means.
+**Option 1: add a WAF skip rule (recommended)**
 
-**Possible causes:**
-- Cloudflare's WAF or security features blocking the `/.well-known/acme-challenge/` path
-- Let's Encrypt HTTP-01 validation being prevented
-
-**Solutions:**
-
-**Option 1: Create a WAF Skip Rule (Recommended)**
-
-1. Navigate to **Security** → **WAF** → **Custom rules** in Cloudflare
-2. Click **Create rule** and configure:
-   - **Rule name:** "Allow ACME Challenge"
-   - **Field:** URI Path
-   - **Operator:** starts with
-   - **Value:** `/.well-known/acme-challenge/`
+1. In Cloudflare, open **Security** → **WAF** → **Custom rules**.
+2. Click **Create rule** and set:
+   - **Rule name:** `Allow ACME Challenge`
+   - **Field:** URI Path, **Operator:** starts with, **Value:** `/.well-known/acme-challenge/`
    - **Choose action:** Skip
-   - **Which rules to skip:** Select all WAF components
-3. Move this rule to the **top** of your Custom rules list
-4. Wait a few minutes and check if the warning disappears in Zerops
+   - **Which rules to skip:** all WAF components
+3. Move the rule to the top of your custom rules.
+4. Wait a few minutes and check whether the warning in Zerops is gone.
 
-**Option 2: Modify Existing WAF Rules**
+**Option 2: change your existing WAF rule**
 
-1. Edit your existing WAF rule
-2. Add an additional condition:
-   - **Field:** URI Path
-   - **Operator:** does not start with
-   - **Value:** `/.well-known/acme-challenge/`
+Add a condition to it: **Field:** URI Path, **Operator:** does not start with, **Value:** `/.well-known/acme-challenge/`.
 
-:::tip CNAME Flattening and DNS Verification
-Cloudflare uses CNAME flattening, which converts CNAME records to A/AAAA records in DNS responses. This is normal behavior and doesn't affect Zerops' domain verification. However, if WAF or other security features block the ACME challenge endpoint, Zerops cannot complete the HTTP-01 validation required for certificate issuance.
+:::tip CNAME flattening doesn't break the check
+Cloudflare answers a flattened CNAME with A and AAAA records. That's normal and doesn't affect the DNS check of Zerops. A blocked ACME path does.
 :::
 
-### DNS Resolution Issues
+### The domain doesn't resolve {#domain-not-resolving}
 
-#### Domain Not Resolving
+1. Check the records in Cloudflare for typos in IP addresses and CNAME targets.
+2. Check that the proxy status is what you intended. An orange cloud means proxied.
+3. Wait for the change to spread. It typically takes 5 to 10 minutes and can take up to 24 hours worldwide.
+4. Test with `dig @1.1.1.1 <your-domain>`.
 
-**Possible causes:**
-- Incorrect DNS record configuration
-- DNS propagation delay
-- Typos in IP addresses
+### IPv4 visitors can't connect with the IPv6 only setup {#ipv4-traffic-not-working-with-ipv6-only-setup}
 
-**Solutions:**
-1. Confirm DNS records are correctly configured in Cloudflare
-2. Verify proxy status matches your intended setup (orange cloud = proxied)
-3. Check for typos in IP addresses or CNAME targets
-4. Wait for DNS propagation (typically 5-10 minutes, up to 24 hours globally)
-5. Test resolution using: `dig @1.1.1.1 <your-domain>`
+1. Check that the Cloudflare proxy is on for the `AAAA` record (orange cloud).
+2. Check the IPv6 address in the record.
+3. Check that no `A` record with the shared IPv4 exists next to it.
+4. Test with `curl -4 -v https://<your-domain>`.
 
-#### IPv4 Traffic Not Working with IPv6-Only Setup
-
-**Possible causes:**
-- Cloudflare proxy disabled
-- Incorrect IPv6 address
-- Conflicting DNS records
-
-**Solutions:**
-1. Ensure Cloudflare proxy is **enabled** (orange cloud icon)
-2. Verify IPv6 address is correct in AAAA record
-3. Confirm no conflicting A record with shared IPv4 exists
-4. Test with: `curl -4 -v https://<your-domain>`
-
-## Restrict Access to Cloudflare
+## Accept only requests that come through Cloudflare {#restrict-access-to-cloudflare}
 
 When your domain is proxied through Cloudflare, visitors can still reach your project directly on its IP addresses.
-To accept only requests that come through Cloudflare, use the [Access Policy](/references/networking/l7-balancer-config#access-policy-configuration) of the HTTP balancer:
+To accept only requests that come through Cloudflare, use the [access policy](/references/networking/l7-balancer-config#access-policy-configuration) of the HTTP balancer:
 
-1. Turn on **Access Policy** for every location of the domain access.
+1. Turn on **Access Policy** for every [location](/references/networking/l7-balancer-config#advanced-routing-features) of the domain access.
 2. Set **Default Policy** to deny.
 3. In **CIDR Blocks (one per line)**, list all of [Cloudflare's IPv4 and IPv6 ranges](https://www.cloudflare.com/ips/).
 
 Update the list when Cloudflare changes its ranges. Also turn off the Zerops subdomain access of the service, because the subdomain has its own routes that the policy doesn't cover. After you save the policy, check that your site still loads through Cloudflare.
 
-This doesn't work on the shared IPv4. There the balancer sees the Zerops shared proxy instead of Cloudflare, see [Client IP Address](/references/networking/l7-balancer-config#client-ip-address).
+This doesn't work on the shared IPv4. There the balancer sees the Zerops shared proxy instead of Cloudflare, see [Client IP address](/references/networking/l7-balancer-config#client-ip-address).
 
 :::warning Limits of the IP allowlist
 The allowlist only shows that a request came through Cloudflare. Someone who uses their own Cloudflare account can still get through it.
@@ -365,19 +148,17 @@ Cloudflare Authenticated Origin Pulls aren't supported yet. To accept only reque
 Then reject requests without that header in your application. The HTTP balancer itself can't check request headers.
 :::
 
-## Security Considerations
+## Security settings in Cloudflare {#security-considerations}
 
-- Always use **Full (strict)** SSL mode for production
-- Enable **HSTS (HTTP Strict Transport Security)** in Cloudflare
-- Consider enabling **Bot Fight Mode** for additional protection
-- Use Cloudflare's **Firewall Rules** to block malicious traffic
-- Regularly monitor SSL certificate expiration dates
+- Always use the **Full (strict)** SSL mode for production.
+- Enable **HSTS** (HTTP Strict Transport Security) in Cloudflare.
+- Consider enabling **Bot Fight Mode** for additional protection.
+- Use Cloudflare's **Firewall Rules** to block malicious traffic.
+- Regularly monitor the expiration dates of your SSL certificates.
 
-## Getting Help
+## More help {#getting-help}
 
-If you encounter issues not covered in this guide:
-- Check the [general DNS configuration guide](/references/networking/dns#technical-background) for additional context
-- Review your Zerops service logs for error messages
-- Verify your configuration against Cloudflare's documentation
-- Test with simple curl commands to isolate the problem
-- Contact Zerops support via [email](mailto:support@zerops.io) or reach out on [Discord](https://discord.gg/zeropsio)
+- [How the shared IPv4 and certificates work](/references/networking/dns#technical-background) gives the background.
+- Look for error messages in the [logs](/references/logging) of your service, and isolate the problem with the `curl` commands above.
+- Compare your settings with Cloudflare's documentation.
+- Write to [support@zerops.io](mailto:support@zerops.io) or ask on [Discord](https://discord.gg/zeropsio).

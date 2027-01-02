@@ -1,35 +1,166 @@
 ---
-title: Deno Getting Started
-description: Learn about working with Deno with ease in Zerops.
+title: Deno
+description: Run Deno on Zerops. The supported versions, a complete zerops.yaml, the tools in the containers and what is special about Deno.
 ---
 
-import DocCardList from '@theme/DocCardList';
-import Icons from '@theme/Icon';
-import LargeCardList from '@site/src/components/LargeCardList';
-import LargeCard from '@site/src/components/LargeCard';
+import data from '@site/static/data.json';
+import UnorderedList from '@site/src/components/UnorderedList';
+import UnorderedCodeList from '@site/src/components/UnorderedCodeList';
 import DeployButton from '@site/src/components/DeployButton';
-import CustomCard from '@site/src/components/CustomCard';
 
-[Deno ↗](https://deno.org/en) is an asynchronous event-driven JavaScript runtime, which is designed to build scalable network applications.
+[Deno](https://deno.com/) is an open-source JavaScript and TypeScript runtime with a built-in test runner, linter and formatter.
 
-:::tip
-Have you got any additional question? Join our **[Discord](https://discord.gg/zeropsio)** community to get help from our team and other members.
-:::
+## Versions {#versions}
 
+Zerops runs:
 
-As said, there is no need for coding yet, we have created a [Github repository ↗](https://github.com/zeropsio/recipe-deno), a **_recipe_**, containing the most simple Deno web application. The repo will be used as a source from which the app will be built.
+<UnorderedList data={data.deno.readable} />
 
-<CustomCard title="No Fuss, Just Deploy with Speed!" emoji="🚀">
-  This is the most bare-bones example of Deno app running in Zerops — as few libraries as possible,
-  just a simple endpoint with connect, read and write to a Zerops PostgreSQL database.
+You write the version with its operating system: as the `base` in `zerops.yaml`, and as the service `type` in an [import YAML](/references/import). Names on one line mean the same version:
 
-  <DeployButton link="deno" badgeWidth="200" />
-</CustomCard>
+<UnorderedCodeList data={data.deno.base} />
 
-1. Log in/sign up to [Zerops GUI ↗](https://app.zerops.io)
+Deno 2.9 runs on Ubuntu, and Deno 2.7 on Alpine. Write the operating system in the base, for example `ubuntu/deno@2.9` or `alpine/deno@2.7`. So a change of the version can also be a change of the operating system.
 
+To move a service to another version, see [Change the version of a runtime](/features/upgrade-runtime).
 
-2. In the **Projects** box click on **Import a project** and paste in the following YAML config ([source ↗](https://github.com/zeropsio/recipe-deno/blob/main/zerops-project-import.yaml)):
+## zerops.yaml {#zerops-yaml}
+
+`zerops.yaml` lies in the root of your repository and tells Zerops how to build and run your app. This is a complete example for Deno:
+
+```yaml
+zerops:
+  # define hostname of your service
+  - setup: app
+    # ==== how to build your application ====
+    build:
+      # REQUIRED. Set the base technology for the build environment:
+      base: ubuntu/deno@latest
+
+      # OPTIONAL. Customise the build environment by installing additional packages
+      # or tools to the base build environment.
+      # prepareCommands:
+      #   - sudo apt-get something
+      #   - curl something else
+
+      # OPTIONAL. Build your application
+      buildCommands:
+        - deno task build
+
+      # REQUIRED. Select which files / folders to deploy after
+      # the build has successfully finished
+      deployFiles:
+        - dist
+        - deno.jsonc
+
+      # OPTIONAL. Which files / folders you want to cache for the next build.
+      # Next builds will be faster when the cache is used.
+      # cache: directory
+
+    # ==== how to run your application ====
+    run:
+      # OPTIONAL. Sets the base technology for the runtime environment:
+      base: ubuntu/deno@latest
+
+      # OPTIONAL. Sets the internal port(s) your app listens on:
+      ports:
+        # port number
+        - port: 3000
+
+      # OPTIONAL. Customise the runtime Deno environment by installing additional
+      # dependencies to the base Deno runtime environment.
+      # prepareCommands:
+      #   - sudo apt-get something
+      #   - curl something else
+
+      # OPTIONAL. Run one or more commands each time a new runtime container
+      # is started or restarted. These commands are triggered before
+      # your Deno application is started.
+      # initCommands:
+      #  - rm -rf ./cache
+
+      # REQUIRED. Your Deno application start command
+      start: deno task start
+```
+
+Every key is explained in the [zerops.yaml reference](/zerops-yaml/specification).
+
+### When a build fails without a clear message {#verbose}
+
+Run the build commands with more output, for example with the `--log-level=debug` option, so that the [build log](/references/logging#build-logs) says more:
+
+```yaml
+buildCommands:
+  - deno install --log-level=debug
+  - deno task build
+```
+
+### Port and start command {#start}
+
+The example app listens on port `3000`. Another service of the project reaches it at `app:3000`, see [Private network](/features/access#internal-access).
+
+`run.start` is required for Deno. We recommend starting your Deno application with `deno task start`.
+
+## What the containers hold {#containers}
+
+| Container | Contents |
+| --- | --- |
+| Build | Ubuntu with Deno 2.9, Alpine Linux with Deno 2.7; the Deno version of `build.base`; [zCLI](/references/cli), the Zerops command-line tool; Git |
+| Runtime | Ubuntu with Deno 2.9, Alpine Linux with Deno 2.7; the Deno version of the service; zCLI; Deno and Git |
+
+If your app needs more, [install it](#extra-packages).
+
+## Read an environment variable {#env-variables}
+
+Your app reads a variable of its own service like this:
+
+```js
+process.env.YOUR_VARIABLE_KEY_HERE
+```
+
+How to set variables and secrets, and how to read the variables of another service, is in [Environment variables](/features/env-variables).
+
+## Install extra packages {#extra-packages}
+
+You add something to the runtime container of a Deno app when, for example:
+
+- Your app processes images, videos, or files and needs packages such as `imagemagick`.
+- You need CLI tools or utilities available system-wide.
+- Your Deno modules require system libraries that aren't in the default environment.
+
+Add the commands to `run.prepareCommands`. On a base that starts with `ubuntu/`:
+
+```yaml
+run:
+  prepareCommands:
+    - sudo apt-get update
+    - sudo apt-get install -y imagemagick
+    - deno install --allow-all --global some-tool
+```
+
+To use files of your repository in those commands, name them in `build.addToRunPrepare`. On a base that starts with `ubuntu/`:
+
+```yaml
+build:
+  addToRunPrepare:
+    - deno.json
+    - import_map.json
+run:
+  prepareCommands:
+    - sudo apt-get update
+    - sudo apt-get install -y imagemagick
+    - deno cache deps.ts
+```
+
+How this works, and what to keep in mind, is in [Customize the runtime and the web server](/features/customize-runtime).
+
+## Try it with a recipe {#recipe}
+
+A recipe is a ready-made project that you can import. The [Deno recipe](https://github.com/zeropsio/recipe-deno) holds the most simple Deno web application, with as few libraries as possible. It connects to a Zerops PostgreSQL database, reads from it and writes to it.
+
+<DeployButton link="deno" />
+
+To import it by hand, paste this YAML into the dashboard ([source](https://github.com/zeropsio/recipe-deno/blob/main/zerops-project-import.yml)). The steps are in [Import a project in the dashboard](/features/create-service#import).
 
 ```yaml
 project:
@@ -48,159 +179,22 @@ services:
     priority: 1
 ```
 
-3. Click on **Import project** and wait until all pipelines have finished.
-
-**That's it, your application is now up and running! :star: Let's check it works:**
-
-1. A _subdomain_ should have been enabled and visible in the project's **IP addressed & Public Routing Overview** box. Its format should look similar to this `https://api-7f6-8000.prg1.zerops.app`.
-2. Click or the `subdomain` URL to open it in a browser and you should see
+When all pipelines have finished, open the subdomain of the service. It looks like `https://api-7f6-8000.prg1.zerops.app`. The app answers:
 
 ```
 {"message":"This is a simple, basic Deno / Oak application running in Zerops.io,\n      each request adds an entry to the PostgreSQL database and returns a count.\n      See the source repository (https://github.com/zeropsio/recipe-deno) for more information.","newEntry":"274b0cc1-5b6d-4351-b8ec-53cf82bd9d0f","count":1}
 ```
 
-:::tip
-Do you have any questions? Check the step-by-step tutorial, browse the documentation and join our **[Discord](https://discord.gg/zeropsio)** community to get help from our team and other members.
-:::
+More Deno recipes are [on GitHub](https://github.com/zeropsio?q=deno&type=all&language=&sort=).
 
-## How to start
+## What works the same for every language {#everything-else}
 
-It doesn't matter whether it's your first curious introduction to Zerops, you have already mastered the basics and are looking for a tiny detail or inspiration. Below, choose a section that fits your needs:
-
-<DocCardList
-  colSize={4}
-  items={[
-    {
-      type: 'link',
-      href: '/deno/how-to/create',
-      label: 'Care for details?',
-      customProps: {
-        icon: Icons['academic-cap-solid'],
-        description:
-          'Dive in all Zerops has to offer for your Deno application.',
-      },
-    },
-    {
-      type: 'link',
-      href: 'https://github.com/zeropsio?q=deno&type=all&language=&sort=',
-      label: 'Deno recipes',
-      customProps: {
-        icon: Icons['github'],
-        description:
-          'Get inspired by already existing repositories, ready to be imported to Zerops.',
-      },
-    },
-  ]}
-/>
-
-## Feature Highlights
-
-<DocCardList
-  colSize={4}
-  items={[
-    {
-      type: 'link',
-      href: '/deno/how-to/create',
-      label: 'Create Deno service',
-      customProps: {
-        icon: Icons['deno'],
-        description: 'Start with creating a Deno service using GUI or zCLI.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/deno/how-to/build-pipeline#add-zeropsyaml-to-your-repository',
-      label: 'Zerops.yaml',
-      customProps: {
-        icon: Icons['puzzle'],
-        description:
-          'See a full example of zerops.yaml file to create your own app.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/deno/how-to/scaling',
-      label: 'Scaling configuration',
-      customProps: {
-        icon: Icons['adjustments'],
-        description:
-          'Set up scaling of your Deno application so that it runs smoothly while using only necessary resources.',
-      },
-    },
-  ]}
-/>
-
-{" "}
-
-<DocCardList
-  colSize={6}
-  items={[
-    {
-      type: 'link',
-      href: '/deno/how-to/build-process#customize-build-environment',
-      label: 'Customize build environment',
-      customProps: {
-        icon: Icons['sparkles'],
-      },
-    },
-    {
-      type: 'link',
-      href: '/deno/how-to/customize-runtime',
-      label: 'Customize runtime environment',
-      customProps: {
-        icon: Icons['sparkles-solid'],
-      },
-    },
-  ]}
-/>
-
-## When in doubt, reach out
-
-Don't know how to start or got stuck during the process? You might not be the first one, visit the FAQ section to find out.
-
-In case you haven't found an answer (and also if you have), we and our community are looking forward to hearing from you on Discord.
-
-Have you build something that others might find useful? Don't hesitate to share your knowledge!
-
-<DocCardList
-  colSize={6}
-  items={[
-    {
-      type: 'link',
-      href: 'https://discord.gg/zeropsio',
-      label: 'Discord',
-      customProps: {
-        icon: Icons['discord'],
-        description:
-          'Join our core team and Zerops community on Discord. Ask questions and share your tips with other members.',
-      },
-    },
-  ]}
-/>
-
-## Popular Guides
-
-<DocCardList
-  colSize={6}
-  items={[
-    {
-      type: 'link',
-      href: '/references/cli',
-      label: 'zCLI',
-      customProps: {
-        icon: Icons['command-line'],
-        description:
-          'Get even more out of Zerops with the zCLI command line tool.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/references/networking/vpn',
-      label: 'Zerops VPN',
-      customProps: {
-        icon: Icons['globe-europe'],
-        description: 'Connect to your services easily with Zerops VPN.',
-      },
-    },
-  ]}
-/>
+- [Create a service](/features/create-service): add the service in the dashboard or with zCLI.
+- [zerops.yaml](/zerops-yaml/specification): every key of the file.
+- [How a deploy works](/features/pipeline): deploy from GitHub, GitLab or zCLI, and what a build and a deploy do.
+- [Environment variables](/features/env-variables): set variables and secrets.
+- [Scaling and high availability](/features/scaling): set CPU, RAM, disk and the number of containers.
+- [Logs](/references/logging): read the build and runtime logs.
+- [Public access](/references/networking/public-access): open the app to the internet.
+- [Stop, start, restart and delete a service](/features/manage-service).
+- [Browse the files of a container](/features/file-browser).

@@ -1,0 +1,85 @@
+---
+title: Access tokens
+description: The two kinds of Zerops access tokens, personal and integration, how to create one, what it is allowed to do, and how to revoke it.
+---
+
+An access token lets a program act in Zerops without your sign-in: zCLI on a server, a CI job, Terraform, a coding agent or your own script that calls the API.
+
+Zerops has two kinds of tokens. Both are created on one page of the dashboard, [Access Tokens Management](https://app.zerops.io/settings/token-management) in the settings.
+
+## Which kind to use {#kinds}
+
+- **Personal token**: a personal access token (PAT) for zCLI and the API. It acts with your own account's permissions. **Sudo mode** controls sensitive data and operations: without it, the API returns secret values as `REDACTED` ([API](/references/api)). Use it for your own work, for example to log in zCLI on a machine without a browser.
+- **Integration token**: a token for a program, with its own access level that you set for each project. Use it for CI/CD pipelines, automation scripts and third-party integrations, and whenever the token should reach less than you do.
+
+## Create a personal token {#personal-token}
+
+1. Open [Access Tokens Management](https://app.zerops.io/settings/token-management).
+2. Click **Generate Personal Token**.
+3. Enter a **Token Name** that says what the token is for.
+4. Leave **Sudo mode** off unless the token needs it, see [Sudo mode](#sudo-mode).
+5. Click **Create Token**.
+6. Copy the token and store it safely. It is shown only once.
+
+You can create one or more personal tokens.
+
+<Shot name="token-personal-create" alt="The form Create User Access Token with a token name and Sudo mode off" />
+
+## Create an integration token {#creating-tokens}
+
+1. Open [Access Tokens Management](https://app.zerops.io/settings/token-management).
+2. Click **Generate Integration Token**.
+3. Enter a descriptive **Token Name**.
+4. Under **Primary Access**, select the [access level](#token-access-levels).
+5. If you use custom access per project, click **Set custom accesses**, add each project and set its permission level. With custom access, the form also shows the switch **Allow creating projects**.
+6. Leave **Sudo mode** off unless the token needs it, see [Sudo mode](#sudo-mode).
+7. Click **Create Token**.
+8. Copy the token and store it safely. It is shown only once.
+
+<Shot name="token-integration-create" alt="The form Create Integration Access Token with the three choices under Primary Access and Sudo mode off" />
+
+:::warning
+You cannot retrieve the token value later.
+:::
+
+### Access levels {#token-access-levels}
+
+- **Full access to all projects**: can perform all operations on all current and future projects.
+- **Read access to all projects**: can view all projects and their resources, but cannot make changes.
+- **Custom access per project**: no default access. Each project must be explicitly added with Full or Read only permission.
+
+What Full access and Read only allow in a project is in [Project access levels](/features/rbac#project-access-levels).
+
+### Sudo mode {#sudo-mode}
+
+Both kinds of tokens have a **Sudo mode** switch, which is off at first. The dashboard describes it this way: it grants access to sensitive data and operations, like secret environment variables, for as long as the token exists. Turning it on asks you to confirm your identity.
+
+### What your role lets you create {#token-permission-constraints}
+
+An integration token cannot have higher permissions than the user who creates it:
+
+- **Owner** and **Admin**: Full access, Read access, Custom per project.
+- **Developer** and **Guest**: Custom per project only.
+
+The roles are described in [Team and roles](/features/rbac#user-roles). Tokens also limit how a user's role can be lowered, see [What you cannot change](/features/rbac#role-change-restrictions).
+
+## Use a token {#use}
+
+- **zCLI**: `zcli login <token>`, or the `ZEROPS_TOKEN` environment variable for CI, see [Using access tokens](/references/cli#using-access-tokens).
+- **API**: send it as a Bearer token, see [API](/references/api).
+- **GitHub Actions and GitLab CI/CD**: see [CI](/references/github-integration#ci).
+- **Terraform and Pulumi**: see [Terraform](/references/terraform) and [Pulumi](/references/pulumi).
+- **A coding agent with ZCP**: it needs a token for exactly one project, see [Access and tokens](/zcp/security/tokens-and-project-access).
+
+## Change or revoke a token {#managing-tokens}
+
+You find your tokens on the same page, [Access Tokens Management](https://app.zerops.io/settings/token-management).
+
+- **Delete**: permanently removes the token. Anything that uses it stops working. Use it to revoke a token that is no longer needed or has leaked. You may delete an access token anytime.
+- **Regenerate** (integration tokens): creates a new token value while preserving all settings. The old token immediately stops working, so replace it everywhere it is used. The new value is shown only once.
+- **Edit**: the name, the access level and the per-project permissions of an integration token can be modified at any time. A personal token can be edited too. Save with **Update Token**.
+:::note
+Owners and Admins can see all integration tokens. Developers and Guests can only see their own tokens. Admins can manage tokens created by Developers and Guests, but cannot manage tokens created by other Admins or Owners.
+:::
+
+Logging out your other sessions does not stop a token, see [Log out other sessions](/features/account-security#log-out-other-sessions).

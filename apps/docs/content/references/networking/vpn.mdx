@@ -1,95 +1,91 @@
 ---
-title: Using Zerops VPN
-description: Interacting with Zerops network via zCLI with WireGuard VPN
+title: VPN
+description: Connect your computer to the private network of a Zerops project with zCLI, and fix the connection when it fails.
 ---
 
-At Zerops, security is our core priority. We ensure everything stays within a private network with zero exposure to the internet.
-Unlike typical consumer VPNs that focus on changing your public IP address, our WireGuard VPN implementation is specifically designed to give you secure access to your project's services.
+Every project has a private network, and `zcli vpn up` connects your computer to it.
+Use it to reach a database or another service by its hostname from your own machine, for development and debugging, without making the service public.
 
-## Prerequisites
+<Diagram name="vpn" />
 
-Before getting started, ensure you have:
+<Shot name="vpn" alt="The commands that connect your computer to the project" />
 
-- [WireGuard](https://www.wireguard.com/install) installed on your system
-- [zCLI](/references/cli) (serves as the WireGuard client)
+## Before you start {#prerequisites}
+
+You need:
+
+- [WireGuard](https://www.wireguard.com/install) installed on your computer
+- [zCLI](/references/cli), installed and signed in. It works as the WireGuard client.
 - A Zerops project with at least one service
 
-:::info Windows prerequisite
-zCLI VPN relies on WireGuard, which requires the **Virtual Machine Platform**
-feature to be enabled on Windows 11. Open `optionalfeatures.exe`, check
-**Virtual Machine Platform**, then reboot.
+:::info Windows
+On Windows 11, WireGuard needs the **Virtual Machine Platform** feature. Open `optionalfeatures.exe`, check **Virtual Machine Platform**, then reboot.
 :::
 
-## Usage
-
-You can interact with services within your project and even establish SSH connection to your services after connecting to project through VPN.
-
-### Start VPN
-
-Connects to the Zerops VPN.
+## Connect {#start-vpn}
 
 ```bash
 zcli vpn up [project-id] [flags]
 ```
 
-**Flags:**
-- `--auto-disconnect` - Automatically disconnect from VPN if already connected
-- `--help` - Display help for the vpn up command
-- `--mtu int` - Set custom MTU value for Wireguard interface (default: 1420)
-- `-P, --project-id string` - Required when you have access to multiple projects
-
-To connect to a specific project without using the interactive mode, use the project ID from your Zerops dashboard:
+If you have access to several projects, zCLI needs to know which one to connect to. Without a project ID, it asks you to pick one. To skip the question, pass the project ID from the dashboard, as the argument or with `--project-id`:
 
 ```bash
 zcli vpn up Evs8Je4NTvKeIkUqoUXp2w
 ```
 
-:::info
-First-time `zcli vpn up` usage requires installing the Zerops VPN daemon.
-Confirm with `y` when prompted (administrator privileges may be required).
-:::
+The first time, zCLI installs the Zerops VPN daemon, a program that runs in the background and keeps the connection. Confirm with `y` when it asks. Your system may ask for administrator rights.
 
-Upon connection, you'll have secure access to your project's private network with the following characteristics:
+| Flag | What it does |
+|---|---|
+| `--auto-disconnect` | Automatically disconnect from VPN if already connected |
+| `--mtu int` | Set a custom MTU value for the WireGuard interface (default: 1420) |
+| `-P`, `--project-id string` | The project to connect to. Required when you have access to multiple projects. |
+| `--help` | Display help for the `vpn up` command |
 
-- All services are accessible via their hostnames
-- Only one project connection is possible at a time (new connections automatically close existing ones)
-- The VPN daemon maintains connection stability with automatic reconnection
-- Environment variables are not available through VPN connections
+## What you can do when connected {#usage}
 
-### Stop VPN
+- **Reach every service by its hostname**, with its internal port, for example `http://app:3000`. Use `http://`, not `https://`. The VPN encrypts the traffic, and the private network is isolated from other projects.
+- **Open a shell** in a container of a service with [SSH](/references/networking/ssh).
+- **Environment variables don't come with it.** Your computer doesn't get the variables of the services. Take the values you need, such as a database password, from the service's [environment variables](/features/env-variables).
+- **One project at a time.** A new connection closes the existing one.
+- The VPN daemon keeps the connection stable and reconnects automatically.
 
-Disconnects from the Zerops VPN.
+## Disconnect {#stop-vpn}
 
 ```bash
 zcli vpn down [flags]
 ```
 
-**Flags:**
-- `--help` - Display help for the vpn down command
+The only flag is `--help`, which displays help for the `vpn down` command.
 
-## Troubleshooting
+## When it doesn't work {#troubleshooting}
 
-#### 1. Interface Already Exists
-**Problem**: When running `zcli vpn up`, you get an error like:
+### Interface already exists {#1-interface-already-exists}
+
+`zcli vpn up` fails with an error like:
+
 ```
 ERR /opt/homebrew/bin/wg-quick up /opt/homebrew/etc/wireguard/zerops.conf: [+] Interface for zerops is utun6 wg-quick: 'zerops' already exists as 'utun6'
 ```
 
-**Solution**: Reset the VPN connection by running:
+Reset the connection:
+
 ```bash
 zcli vpn down
 zcli vpn up
 ```
 
-#### 2. Hostname Resolution
-**Problem**: Even with VPN successfully connected, hostname resolution fails with errors like:
+### Hostnames don't resolve {#2-hostname-resolution}
+
+The VPN is connected, but a hostname isn't found:
+
 ```
 could not translate host name "hostname" to address: nodename nor servname provided, or not known
 ```
 
-* The issue is known to happen rarely on Windows
+This is known to happen rarely on Windows. Append `.zerops` to the hostname:
 
-**Solution**: Append `.zerops` to the hostname, even when VPN shows as connected:
 ```bash
 # Instead of
 psql -h [hostname] -U [user]
@@ -98,40 +94,41 @@ psql -h [hostname] -U [user]
 psql -h [hostname].zerops -U [user]
 ```
 
-:::tip Windows OS tip
-In the Advanced TCP/IP Settings dialog, navigate to the DNS tab and confirm that "zerops" appears in the "Append these DNS suffixes (in order)" list. If missing, add it using the Add button.
+:::tip Windows
+In the Advanced TCP/IP Settings dialog, open the DNS tab and check that `zerops` is in the list "Append these DNS suffixes (in order)". If it's missing, add it with the Add button.
 :::
 
-#### 3. WSL2 VPN Connection
-**Problem**: VPN not running in WSL2
+### The VPN doesn't run in WSL2 {#3-wsl2-vpn-connection}
 
-**Solution**: This might occur because `systemd` is not running in WSL2 by default. To fix:
-1. Run `sudo -e /etc/wsl.conf`
-2. Add `system=true` to `[boot]` section
-3. Comment out the first line `LABEL=cloudimg-rootfs / ext4 defaults 0 1`
-4. In `cmd.exe/PowerShell` run `wsl --shutdown` to restart WSL2
+`systemd` doesn't run in WSL2 by default. To turn it on:
 
-#### 4. VPN Connection Conflicts
-**Problem**: When another VPN connection is active concurrently with Zerops VPN, users may experience degraded network performance or connection timeouts due to packet fragmentation issues.
+1. Run `sudo -e /etc/wsl.conf`.
+2. Add `system=true` to the `[boot]` section.
+3. Comment out the first line, `LABEL=cloudimg-rootfs / ext4 defaults 0 1`.
+4. Run `wsl --shutdown` in `cmd.exe` or PowerShell to restart WSL2.
 
-**Solution**: Run the VPN with a reduced MTU (Maximum Transmission Unit) size:
+### Another VPN is active {#4-vpn-connection-conflicts}
+
+With another VPN connected at the same time, the network can get slow or connections can time out, because packets get fragmented.
+Run the Zerops VPN with a smaller MTU (Maximum Transmission Unit, the largest packet size):
+
 ```bash
 zcli vpn up --mtu 1350
 ```
 
-This resolves packet size conflicts that can occur when multiple VPN connections are active simultaneously.
+### wg-quick fails on Ubuntu 25.* {#5-wg-quick-issues-on-ubuntu-25}
 
-#### 5. wg-quick Issues on Ubuntu 25.*
-**Problem**: VPN fails to start due to wg-quick errors on Ubuntu 25.* systems.
+The VPN doesn't start because of `wg-quick` errors. Install the AppArmor utilities and put `wg-quick` in complain mode:
 
-**Solution**: Install and configure AppArmor utilities:
 ```bash
 sudo apt install apparmor-utils
 sudo aa-complain wg-quick
 ```
 
-#### 6. No Connection after `zcli vpn up` on Windows
-**Problem**: On Windows, `zcli vpn up` prints:
+### No connection after `zcli vpn up` on Windows {#6-no-connection-after-zcli-vpn-up-on-windows}
+
+`zcli vpn up` prints:
+
 ```
 Wireguard adapter was created, but we are not able to establish a connection
 ```
@@ -139,19 +136,15 @@ Wireguard adapter was created, but we are not able to establish a connection
 After it sets up the tunnel, zCLI tries to reach your project a few times and shows this warning if it can't.
 The tunnel or the `.zerops` DNS suffix may just not have been ready yet.
 
-**Solution**:
 1. Run `ping logger.core.zerops`. If it answers, the VPN works.
-2. Check the Windows tips in [Hostname Resolution](#2-hostname-resolution) and the [Virtual Machine Platform](#prerequisites) prerequisite.
+2. Check the Windows tips in [Hostnames don't resolve](#2-hostname-resolution) and the [Virtual Machine Platform](#prerequisites) feature.
 3. Run `zcli vpn up` again.
 
 If zCLI still can't connect, open the WireGuard app for Windows. zCLI has already added a tunnel named `zerops` there. Check that the tunnel is active, and activate it if it isn't.
 
-## Enhanced Security with WireGuard
+## How it works {#enhanced-security-with-wireguard}
 
-Zerops uses **WireGuard** to create secure VPN tunnel connections to your project's private network. This provides enhanced security compared to traditional **SSH** connections.
+The VPN uses [WireGuard](https://www.wireguard.com), a free, lightweight and open-source VPN protocol. Each Zerops project runs a WireGuard server, and zCLI is the client.
 
-WireGuard eliminates the need for **passwords** or **IP address management** that SSH typically requires. As a free, lightweight, **open-source** communication protocol, WireGuard employs advanced **cryptography** to establish secure connections.
-
-The system creates encrypted tunnels using **UDP** for traffic transmission and relies on **public/private key pairs** for user authorization.
-
-Each Zerops project runs a **WireGuard server**, while the **zCLI** (Zerops Command Line Interface) functions as a **WireGuard client**. This architecture enables authorized users to securely interact with their Zerops projects through the command line interface.
+WireGuard sends the traffic through an encrypted tunnel over UDP. It identifies you by a pair of public and private keys. So you type no password and keep no list of IP addresses that may connect, both of which access over SSH typically requires.
+Unlike a consumer VPN, this one doesn't change your public IP address. It only gives you access to the services of your project, which stay off the internet.

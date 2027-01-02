@@ -7,9 +7,7 @@ import {
 import DocCard from '@theme/DocCard';
 import type { Props } from '@theme/DocCardList';
 
-type ModifiedProps = {
-  colSize?: string;
-} & Props;
+type ModifiedProps = Props;
 
 function DocCardListForCurrentSidebarCategory({
   className,
@@ -29,7 +27,7 @@ export default function DocCardList(props: ModifiedProps): JSX.Element {
   );
   return (
     <section
-      className={clsx('cards-grid', `grid-${props.colSize || '4'}`, className)}
+      className={clsx('cards-grid', className)}
     >
       {filteredItems.map((item, index) => (
         <DocCard item={item} key={index} />

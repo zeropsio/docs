@@ -3,17 +3,17 @@
 // First release dialog (PlaceConfirms.tsx) and plan choices (putLiveShapes).
 const PUT_LIVE = {
     title: 'Put live',
-    ask: 'Who is it for?',
+    ask: 'How should Night Walk run?',
     choices: [
         {
-            title: 'Trying it out', core: 'Lightweight Core',
+            title: 'Standard', core: 'Lightweight Core',
             web: 'Single container', db: 'Single node',
-            summary: 'uses free Lightweight Core for a small test setup.',
+            summary: 'uses free Lightweight Core and one container for each service.',
         },
         {
-            title: 'For real customers', core: 'Serious Core',
+            title: 'High availability', core: 'Serious Core',
             web: 'Redundant runtime', db: 'High availability (HA)',
-            summary: 'uses paid Serious Core for a redundant web service. Night Walk’s Production configuration already specifies high availability (HA) for PostgreSQL.',
+            summary: 'uses paid Serious Core, a redundant web service and PostgreSQL with high availability (HA).',
         },
     ],
     whatGoesOut: 'Goes out',
@@ -26,7 +26,7 @@ const PUT_LIVE = {
 const TOUR = [
     {
         id: 'start', duration: 8, intro: 3, cue: 0, title: 'Start a project with Zerops Mate',
-        caption: 'Your Mate is an AI developer with a cloud computer in your Zerops organization. You can try changes, review the code and decide what goes live. In this example, you name your Mate Fen and your project Night Walk.',
+        caption: 'Your Mate is a workspace with a cloud computer in your Zerops organization, where your coding agents work. You can try changes, review the code and decide what goes live. In this example, you name your Mate Fen and your project Night Walk.',
     },
     {
         id: 'connect', duration: 7, cue: 7.23, title: 'Connect your coding agents',
@@ -40,7 +40,7 @@ const TOUR = [
     },
     {
         id: 'infrastructure', duration: 9, cue: 22, title: 'Inspect your development services',
-        caption: 'Fen starts a real web service and saves the code in private Git. Choose Fen → Services to see the Draft pool beside Fen’s computer. Each Draft runs in its own sandbox with a Git branch and a dev server. Several can run in parallel and share a development database.',
+        caption: 'Fen starts a real web service and saves the code in private Git. Choose Fen → Services to see the Draft pool beside Fen’s computer. Each Draft runs in its own container with a Git branch and a dev server. Several can run in parallel and share a development database.',
     },
     {
         id: 'draft', duration: 9, cue: 30.77, title: 'Try and refine the Draft',
@@ -72,7 +72,7 @@ const TOUR = [
     },
     {
         id: 'publish', duration: 10, cue: 76.54, title: 'Put live',
-        caption: 'Choose Trying it out for this example and confirm. Lightweight Core is free. Zerops still charges for running services. Production gets its own web service and database. Test bookings stay in development.',
+        caption: 'Choose Standard for this example and confirm. Lightweight Core is free. Zerops still charges for running services. Production gets its own web service and database. Test bookings stay in development.',
     },
     {
         id: 'visitor', duration: 9, cue: 86.87, title: 'Check that production data is separate',
@@ -118,7 +118,7 @@ const TOUR = [
     },
     {
         id: 'domain', duration: 12, cue: 153.85, title: 'Use your own domain',
-        guide: { label: 'Connect a domain', to: '/mate/running-your-app#domain' },
+        guide: { label: 'Connect a domain', to: '/mate/domains' },
         caption: 'The site is already live. In Projects & Mates, open the project menu and choose Put it on your domain. Enter a domain you own. Copy the records Mate shows you to your DNS provider, then choose Check now. Once Mate confirms DNS and HTTPS, open the new address. This example uses go.matewalk.com.',
     },
     {
@@ -132,7 +132,7 @@ const TOUR = [
     },
     {
         id: 'demo', duration: 7, cue: 183, title: 'Keep a demo ready',
-        guide: { label: 'Set up a Stage', to: '/mate/which-address#need-stage' },
+        guide: { label: 'Set up a Stage', to: '/mate/stages#need-stage' },
         caption: 'For a stable demo address, choose Add a Stage… on the project page. Name it Demo and open More options. Build from main, choose Only manually and use sample data. The Stage runs in a separate Zerops project and incurs its own charges.',
     },
     {

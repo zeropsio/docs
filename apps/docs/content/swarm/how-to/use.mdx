@@ -1,76 +1,27 @@
 ---
-title: Work with the pool
+title: Work with a Swarm pool
 description: Use the Swarm API to create and reserve containers, run commands in them, keep them clean with snapshots, fork them, and handle errors and takeovers.
 ---
 
-This page walks through the control API the way you would use it: get a container, run something in it, give it back. For the exact schema of every request and response, open the API reference your own orchestrator serves at `http://orch.<hostname>.zerops/swagger`. It always matches the version you run.
+With the control API of a [Swarm](/swarm/overview) service you get a container, run something in it and give it back. For the exact schema of every request and response, open the API reference your own orchestrator serves at `http://orch.<hostname>.zerops/swagger`. It always matches the version you run.
 
-All examples use a Swarm service with the hostname `sandbox`, called from the [VPN](/swarm/how-to/connect#from-your-workstation). From a service, add the `Authorization: Bearer` header with the [API token](/swarm/how-to/connect#tokens).
+All examples use a Swarm service with the hostname `sandbox`, called from the [VPN](/swarm/overview#from-your-workstation). From a service, add the `Authorization: Bearer` header with the [API token](/swarm/overview#tokens).
 
 ## The API at a glance
 
-<table className="w-full my-1.5">
-  <thead>
-    <tr>
-      <th className="w-fit" style={{ minWidth: '290px' }}>Endpoint</th>
-      <th className="w-fit">What it does</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td className="w-fit"><code>GET /container</code>, <code>GET /container/&#123;id&#125;</code></td>
-      <td className="w-fit">List the pool, or get one container.</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><code>POST /container</code></td>
-      <td className="w-fit">Create one or more containers.</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><code>POST /container/acquire</code></td>
-      <td className="w-fit">Reserve a free container, creating one only if needed. Returns a lease.</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><code>POST /container/&#123;id&#125;/release</code>, <code>/renew</code></td>
-      <td className="w-fit">Give a reserved container back, or extend the reservation.</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><code>POST /container/&#123;id&#125;/exec</code></td>
-      <td className="w-fit">Run a command in a specific container and stream its output.</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><code>POST /container/run</code></td>
-      <td className="w-fit">Run a command in whichever container is free and clean up afterwards.</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><code>GET</code>, <code>POST /container/&#123;id&#125;/snapshot</code>, <code>DELETE .../snapshot/&#123;name&#125;</code></td>
-      <td className="w-fit">List, create and delete snapshots of a container.</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><code>POST /container/&#123;id&#125;/restore</code></td>
-      <td className="w-fit">Restore a container to a snapshot.</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><code>POST /container/&#123;id&#125;/fork</code></td>
-      <td className="w-fit">Copy a container, with everything on its disk, into a new one.</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><code>POST /container/&#123;id&#125;/stop</code>, <code>/start</code></td>
-      <td className="w-fit">Stop or start a container.</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><code>DELETE /container/&#123;id&#125;</code>, <code>DELETE /container</code></td>
-      <td className="w-fit">Remove one container, or several (or all) at once.</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><code>POST /container/rollout</code></td>
-      <td className="w-fit">Replace containers that run an <a href="/swarm/how-to/deploy#roll-out-a-new-image">outdated image</a>.</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><code>GET /pool</code>, <code>/health</code>, <code>/admin/check</code></td>
-      <td className="w-fit">Pool limits, orchestrator health, and a check of the admin token.</td>
-    </tr>
-  </tbody>
-</table>
+- `GET /container`, `GET /container/{id}`: List the pool, or get one container.
+- `POST /container`: Create one or more containers.
+- `POST /container/acquire`: Reserve a free container, creating one only if needed. Returns a lease.
+- `POST /container/{id}/release`, `/renew`: Give a reserved container back, or extend the reservation.
+- `POST /container/{id}/exec`: Run a command in a specific container and stream its output.
+- `POST /container/run`: Run a command in whichever container is free and clean up afterwards.
+- `GET`, `POST /container/{id}/snapshot`, `DELETE .../snapshot/{name}`: List, create and delete snapshots of a container.
+- `POST /container/{id}/restore`: Restore a container to a snapshot.
+- `POST /container/{id}/fork`: Copy a container, with everything on its disk, into a new one.
+- `POST /container/{id}/stop`, `/start`: Stop or start a container.
+- `DELETE /container/{id}`, `DELETE /container`: Remove one container, or several (or all) at once.
+- `POST /container/rollout`: Replace containers that run an [outdated image](/swarm/overview#roll-out-a-new-image).
+- `GET /pool`, `/health`, `/admin/check`: Pool limits, orchestrator health, and a check of the admin token.
 
 Create, start, stop, restore and fork answer when the work is done. For a VM pool that can take minutes, so give your HTTP client a timeout to match.
 
@@ -78,44 +29,13 @@ Create, start, stop, restore and fork answer when the work is done. For a VM poo
 
 Every call that returns a container returns the same object. The fields you will use most:
 
-<table className="w-full my-1.5">
-  <thead>
-    <tr>
-      <th className="w-fit" style={{ minWidth: '150px' }}>Field</th>
-      <th className="w-fit">Meaning</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td className="w-fit"><code>id</code>, <code>name</code>, <code>hostname</code></td>
-      <td className="w-fit">The id is what the API takes. The hostname is the container's address on the private network.</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><code>status</code></td>
-      <td className="w-fit">What Zerops says about the container: usually <code>ACTIVE</code>, <code>STOPPED</code>, <code>FAILED</code> or <code>ACTION_FAILED</code>.</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><code>lockState</code></td>
-      <td className="w-fit">What the orchestrator says about it. Empty means free, <code>reserved</code> means somebody holds it. <code>running</code>, <code>restoring</code>, <code>stopping</code>, <code>starting</code> and <code>deleting</code> mean work is in progress, and the container is not handed out until it ends.</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><code>lease</code>, <code>leaseExpiresAt</code></td>
-      <td className="w-fit">The <a href="#leases">lease</a> is returned once, to the caller that reserved the container. Nobody else ever sees it.</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><code>dirty</code></td>
-      <td className="w-fit">Whether a command has run in the container since it was created or last <a href="#clean-and-dirty-containers">reset</a>.</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><code>current</code></td>
-      <td className="w-fit">Whether the container runs the image of the latest deploy. See <a href="/swarm/how-to/deploy">Custom image & rollout</a>.</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><code>unreachableSince</code></td>
-      <td className="w-fit">Set when the container stopped answering on the private network. See <a href="#unreachable-containers">Unreachable containers</a>.</td>
-    </tr>
-  </tbody>
-</table>
+- `id`, `name`, `hostname`: The id is what the API takes. The hostname is the container's address on the private network.
+- `status`: What Zerops says about the container: usually `ACTIVE`, `STOPPED`, `FAILED` or `ACTION_FAILED`.
+- `lockState`: What the orchestrator says about it. Empty means free, `reserved` means somebody holds it. `running`, `restoring`, `stopping`, `starting` and `deleting` mean work is in progress, and the container is not handed out until it ends.
+- `lease`, `leaseExpiresAt`: The [lease](#leases) is returned once, to the caller that reserved the container. Nobody else ever sees it.
+- `dirty`: Whether a command has run in the container since it was created or last [reset](#clean-and-dirty-containers).
+- `current`: Whether the container runs the image of the latest deploy. See [Custom image & rollout](/swarm/overview#deploy).
+- `unreachableSince`: Set when the container stopped answering on the private network. See [Unreachable containers](#unreachable-containers).
 
 ## Reserve a container
 
@@ -223,42 +143,17 @@ Both calls answer with newline-delimited JSON, one object per line:
 
 When something other than the command itself ended it, the last line has a `reason`:
 
-<table className="w-full my-1.5">
-  <thead>
-    <tr>
-      <th className="w-fit" style={{ minWidth: '190px' }}>reason</th>
-      <th className="w-fit">What happened</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td className="w-fit"><code>preempted</code></td>
-      <td className="w-fit">Somebody took the container with a forced stop, delete or restore, and the command was killed. Run it again in another container.</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><code>command-timeout</code></td>
-      <td className="w-fit">The command ran longer than its <code>timeoutSeconds</code>.</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><code>command-start-failed</code></td>
-      <td className="w-fit">The command could not be started, for example because the executable does not exist. Nothing has run. The error text is on <code>stderr</code>.</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><code>command-killed</code></td>
-      <td className="w-fit">A signal killed the command. What it did until then stays done.</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><code>orchestrator-restarting</code></td>
-      <td className="w-fit">The orchestrator had to <a href="#orchestrator-restarts">restart</a> and the command did not end in time, so it was killed. What it did until then stays done.</td>
-    </tr>
-  </tbody>
-</table>
+- `preempted`: Somebody took the container with a forced stop, delete or restore, and the command was killed. Run it again in another container.
+- `command-timeout`: The command ran longer than its `timeoutSeconds`.
+- `command-start-failed`: The command could not be started, for example because the executable does not exist. Nothing has run. The error text is on `stderr`.
+- `command-killed`: A signal killed the command. What it did until then stays done.
+- `orchestrator-restarting`: The orchestrator had to [restart](#orchestrator-restarts) and the command did not end in time, so it was killed. What it did until then stays done.
 
 A command that ran and exited by itself has no `reason`, whatever its exit code.
 
 ## Clean and dirty containers
 
-When a container is created via Orchestrator API, Zerops takes a snapshot of it named `zerops-primary`. It is the container as the pool made it: booted from the service's image, with your [deployed application](/swarm/how-to/deploy) and everything its `run.prepareCommands` installed, and nothing a consumer left behind. You cannot delete it.
+When a container is created via Orchestrator API, Zerops takes a snapshot of it named `zerops-primary`. It is the container as the pool made it: booted from the service's image, with your [deployed application](/swarm/overview#deploy) and everything its `run.prepareCommands` installed, and nothing a consumer left behind. You cannot delete it.
 
 A container becomes **dirty** the moment a command runs in it. It becomes clean again only by a **reset**, a restore to the primary snapshot. There are three ways to get one:
 
@@ -283,7 +178,7 @@ curl -s -X POST "http://orch.sandbox.zerops/container/<id>/restore?lease=<lease>
 You can snapshot a running container at any point, as long as no command is running in it, and restore to it later. Snapshots are for state that belongs to one container and one piece of work, like a checked-out repository or a half-finished job you want to retry from.
 
 :::tip
-Do not use snapshots or forks to distribute tools and dependencies. Whatever every pool container needs belongs in the image: install it with `run.prepareCommands` and [roll it out](/swarm/how-to/deploy).
+Do not use snapshots or forks to distribute tools and dependencies. Whatever every pool container needs belongs in the image: install it with `run.prepareCommands` and [roll it out](/swarm/overview#deploy).
 :::
 
 - A container holds at most 5 snapshots, the primary one included. Names can contain letters, digits, `.`, `_` and `-`, and names starting with `zerops-` are reserved.
@@ -307,7 +202,7 @@ Fork takes an [idempotency key](#retry-safely) too. Repeating the request return
 
 ## Take a container from somebody else
 
-Sooner or later a consumer hangs with a container reserved or a command running. `force=true` is the way out, and because it destroys somebody's work it needs the [admin token](/swarm/how-to/connect#tokens):
+Sooner or later a consumer hangs with a container reserved or a command running. `force=true` is the way out, and because it destroys somebody's work it needs the [admin token](/swarm/overview#tokens):
 
 ```bash
 curl -s -X POST "http://orch.sandbox.zerops/container/<id>/stop?force=true" \
@@ -357,87 +252,20 @@ A refused request answers with HTTP 400 and a body like this:
 
 The message is for people. In code, read `meta[].metadata.reason` and `retryable`. A retryable error can succeed later without you changing anything, so back off and try again. For the others something has to change first.
 
-<table className="w-full my-1.5">
-  <thead>
-    <tr>
-      <th className="w-fit" style={{ minWidth: '210px' }}>reason</th>
-      <th className="w-fit" style={{ minWidth: '80px' }}>Retry</th>
-      <th className="w-fit">Meaning</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td className="w-fit"><code>held-by-other</code></td>
-      <td className="w-fit">yes</td>
-      <td className="w-fit">Another consumer holds the container. Send its lease, wait, or force.</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><code>container-busy</code>, <code>command-running</code></td>
-      <td className="w-fit">yes</td>
-      <td className="w-fit">A command or another operation is in progress in the container.</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><code>containers-preparing</code></td>
-      <td className="w-fit">yes</td>
-      <td className="w-fit">Free containers are being created. Wait for them.</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><code>all-reserved</code></td>
-      <td className="w-fit">yes</td>
-      <td className="w-fit">Every container is taken and another one could not be created.</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><code>orchestrator-restarting</code></td>
-      <td className="w-fit">yes</td>
-      <td className="w-fit">The orchestrator is finishing its work before a <a href="#orchestrator-restarts">restart</a>.</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><code>container-unreachable</code>, <code>container-not-ready</code></td>
-      <td className="w-fit">yes</td>
-      <td className="w-fit">The container does not answer on the private network, or has no address yet.</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><code>container-not-running</code></td>
-      <td className="w-fit">no</td>
-      <td className="w-fit">The container is stopped. Start it first.</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><code>container-deleting</code></td>
-      <td className="w-fit">no</td>
-      <td className="w-fit">The container is being removed.</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><code>container-not-found</code>, <code>snapshot-not-found</code></td>
-      <td className="w-fit">no</td>
-      <td className="w-fit">No such container in the pool, or no such snapshot of the container.</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><code>no-primary-snapshot</code></td>
-      <td className="w-fit">no</td>
-      <td className="w-fit">Zerops created the container to fill the <a href="/swarm/how-to/create#size-the-pool">minimum</a> of the pool, so it can't be reset. Use it without a reset, or lower the minimum and delete it.</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><code>unknown-lease</code></td>
-      <td className="w-fit">no</td>
-      <td className="w-fit">The lease does not hold this container, usually because the reservation expired.</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><code>pool-capacity-exceeded</code>, <code>pool-at-minimum</code>, <code>pool-fixed-size</code></td>
-      <td className="w-fit">no</td>
-      <td className="w-fit">The request does not fit within the <a href="/swarm/how-to/create#size-the-pool">pool limits</a>.</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><code>admin-token-required</code>, <code>admin-token-invalid</code></td>
-      <td className="w-fit">no</td>
-      <td className="w-fit">The request takes a container from its holder and the admin token is missing or wrong.</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><code>invalid-request</code>, <code>empty-command</code>, <code>reserved-snapshot-name</code></td>
-      <td className="w-fit">no</td>
-      <td className="w-fit">The request itself is wrong. The message names the problem.</td>
-    </tr>
-  </tbody>
-</table>
+- `held-by-other` (retry: yes): Another consumer holds the container. Send its lease, wait, or force.
+- `container-busy`, `command-running` (retry: yes): A command or another operation is in progress in the container.
+- `containers-preparing` (retry: yes): Free containers are being created. Wait for them.
+- `all-reserved` (retry: yes): Every container is taken and another one could not be created.
+- `orchestrator-restarting` (retry: yes): The orchestrator is finishing its work before a [restart](#orchestrator-restarts).
+- `container-unreachable`, `container-not-ready` (retry: yes): The container does not answer on the private network, or has no address yet.
+- `container-not-running` (retry: no): The container is stopped. Start it first.
+- `container-deleting` (retry: no): The container is being removed.
+- `container-not-found`, `snapshot-not-found` (retry: no): No such container in the pool, or no such snapshot of the container.
+- `no-primary-snapshot` (retry: no): Zerops created the container to fill the [minimum](/swarm/overview#size-the-pool) of the pool, so it can't be reset. Use it without a reset, or lower the minimum and delete it.
+- `unknown-lease` (retry: no): The lease does not hold this container, usually because the reservation expired.
+- `pool-capacity-exceeded`, `pool-at-minimum`, `pool-fixed-size` (retry: no): The request does not fit within the [pool limits](/swarm/overview#size-the-pool).
+- `admin-token-required`, `admin-token-invalid` (retry: no): The request takes a container from its holder and the admin token is missing or wrong.
+- `invalid-request`, `empty-command`, `reserved-snapshot-name` (retry: no): The request itself is wrong. The message names the problem.
 
 Two kinds of errors look different. A missing or wrong API token is a `401`. Refusals that come from Zerops itself, like the snapshot limit or a removal refused because another one is running, have the `containerAction` code but no `reason`.
 

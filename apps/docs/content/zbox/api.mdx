@@ -1,0 +1,135 @@
+---
+title: HTTP API
+description: The HTTP API of a Zerops Box workspace - its address, how to sign requests, the request limits, operations, paging, idempotency keys and errors.
+---
+
+With the HTTP API of a workspace, your own code creates and controls sandboxes.
+
+## Address and authorization {#http-api}
+
+The API URL is the Zerops subdomain of the workspace's port 8080, for example `https://zbox-6da-8080.prg1.zerops.app` ([subdomain access](/zbox/workspace-service#subdomain-access)). `zbox workspace` prints it on the `API` line. Other services in the project reach the API at `http://<hostname>:8080` ([project network](/zbox/workspace-service#project-network)). Every route is under `/api/rest/`.
+
+Send the API key or a [scoped token](/zbox/access#scoped-tokens) as a bearer token in the `Authorization` header, on every request including WebSocket upgrades. A key in the query string is refused. Only `GET /api/rest/ping` and the [API reference](#openapi-document) answer without the key.
+
+```bash
+export ZBOX_WORKSPACE_URL=https://zbox-6da-8080.prg1.zerops.app
+export ZBOX_API_KEY=$(zbox workspace key)
+
+# the workspace: capacity, usage, domains, policy
+curl -H "Authorization: Bearer $ZBOX_API_KEY" "$ZBOX_WORKSPACE_URL/api/rest/workspace"
+# live sandboxes, newest first
+curl -H "Authorization: Bearer $ZBOX_API_KEY" "$ZBOX_WORKSPACE_URL/api/rest/sandbox-list"
+```
+
+The shortest full example of a request that changes something, one that creates a sandbox, is under [idempotency keys](#idempotency-keys).
+
+The CLI, when logged in to Zerops, uses a different path: it calls the API through Zerops with a short-lived access token minted from your login, so no key is stored on your machine.
+
+## Request limits
+
+On the Zerops subdomains, the API URL on port 8080 and the [sandbox port URLs](/zbox/networking#port-hostnames) on port 8081, every request passes the Zerops edge, which limits it:
+
+| Limit | What happens |
+|---|---|
+| Request body at most 50 MiB, the [upload limit of the Zerops subdomain](/references/networking/public-access#limitations) | A larger body answers `413`, a chunked body is cut off with `413` when it passes the limit. |
+| A response must send something within 60 seconds | Otherwise the request answers `504 Gateway Time-out`. |
+| Small writes of a response are buffered | A response that sends a little now and then reaches the client only at its end. Large responses stream. |
+
+Inside the project, none of these apply. Services of the project, and your machine over the [Zerops VPN](/references/networking/vpn), reach the API at `http://<hostname>.zerops:8080` and the sandbox ports at `http://<hostname>.zerops:8081` ([reach a sandbox from the project](/zbox/networking#reach-a-sandbox-from-the-project)), with any body size and without the 60 second limit. The CLI logged in to Zerops and the web console reach the API another way, with no limit on the body size. A request there still has a time limit, so a very large upload over a slow connection can fail.
+
+For what this means for commands and uploads, see [long commands](/zbox/commands#timeouts-and-output-limits) and [transfer files](/zbox/commands#transfer-files).
+
+## OpenAPI document
+
+Each workspace serves its API reference without the key:
+
+- Swagger UI: `<API URL>/api/rest/swagger/`
+- OpenAPI 3 document: `<API URL>/api/rest/swagger/openapi.yml`
+
+The document describes the whole contract, including a few routes and fields that Zerops Box does not act on yet. These docs describe only what works today. Generate a client from the document if you need one. There are no published SDKs.
+
+## Operations
+
+Requests that create, park, wake, fork, snapshot, restore, export, import or terminate sandboxes, and pull or build bases, answer right away with an **operation** and do the work in the background ([which verbs are operations](/zbox/lifecycle#operations)). An operation has an `id`, a `kind`, a `status` (`PENDING`, `RUNNING`, `FINISHED` or `FAILED`), a `result` when it finished and an `error` when it failed. Creating a template answers the template itself, whose `status` is `BUILDING` until it is `READY` or `FAILED`.
+
+To wait for one, long-poll it. `waitSeconds` holds the answer until the operation finishes or fails, for at most 30 seconds. If it is still running when the time is up, you get it as it is, so ask again:
+
+```bash
+curl -H "Authorization: Bearer $ZBOX_API_KEY" "$ZBOX_WORKSPACE_URL/api/rest/operation/<operation-id>?waitSeconds=30"
+```
+
+Creating a sandbox (`POST /api/rest/sandbox`) also takes `waitSeconds` in its body. The answer then carries the finished operation and the sandbox in its final state.
+
+The CLI waits for every operation by default. `--no-wait` prints the operation instead, `--timeout` stops waiting while the work goes on, and `zbox operation wait <id>` picks the wait up again.
+
+## Paging lists
+
+`GET /api/rest/operation-list` lists operations newest first, 100 of them unless `limit` asks for another number (at most 1000). Filter it with `sandboxId`, `status` and `kind`. To read older ones, pass the `id` of the last operation of a page as `beforeId`, and the answer continues from there. The CLI does the same:
+
+```bash
+# the newest 100 operations
+zbox operation list
+# filtered, and older than a given operation
+zbox operation list --sandbox app --status failed --kind wake --before <operation-id>
+# every operation, paged back from the newest
+zbox operation list --all
+```
+
+`GET /api/rest/sandbox-list` pages the same way with `beforeId` and `limit` (at most 1000), but answers every matching sandbox when you pass no `limit`. Filter it with `status` (repeatable), `lineageId` and `parentId`. `zbox list` takes `--status`, `--lineage`, `--parent`, `--limit` and `--before`.
+
+## Idempotency keys
+
+The requests that consume capacity require an `Idempotency-Key` header: create, fork, park, wake, snapshot, restore and terminate a sandbox, export, import from an export or a bucket, pull a base and create a template. Use a new unique value for each logical request, and reuse it only when you retry that same request.
+
+- The same key with the same request within 24 hours replays the first answer. Nothing runs twice.
+- The same key with a different body or route is refused with `409 idempotencyKeyConflict`, also after the sandbox the first request created was terminated. The error's `route` metadata names the operation the key was first used with, as its OpenAPI `operationId`, for example `PostSandbox`.
+- The same key while the first request is still in progress is refused the same way, with `state: inFlight` in the error.
+- A request that failed releases its key, so you can retry with it.
+- Keys are shared by the whole workspace, not per client.
+
+```bash
+curl -X POST "$ZBOX_WORKSPACE_URL/api/rest/sandbox" \
+  -H "Authorization: Bearer $ZBOX_API_KEY" \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "app", "baseDigest": "<digest>", "networkMode": "PROJECT_INTERNET", "waitSeconds": 30}'
+```
+
+The CLI and the console send the header for you.
+
+## Errors
+
+Errors use the HTTP status code and one JSON shape. `code` is stable for your code to match on, and `meta[].metadata` lists problems by field:
+
+```json
+{"error": {"code": "invalidUserInput", "message": "Invalid user input", "meta": [{"code": "invalidUserInput", "error": "Invalid user input", "metadata": {"networkMode": ["field is required"]}}]}}
+```
+
+| Status | Code | Meaning |
+|---|---|---|
+| 400 | `invalidUserInput` | A field is missing or wrong, `meta` names it |
+| 401 | `unauthorized` | No bearer, a wrong key, or an unknown, revoked or expired token |
+| 403 | `forbidden` | The token's scopes don't cover the route, the `scope` metadata says what does ([scoped tokens](/zbox/access#scoped-tokens)) |
+| 404 | `sandboxNotFound`, `baseNotFound`, `templateNotFound`, `snapshotNotFound`, `operationNotFound`, `lineageNotFound`, `exportNotFound`, `integrationNotFound`, `integrationAttachmentNotFound`, `webhookNotFound`, `ingressCredentialNotFound`, `sessionNotFound`, `quarantineNotFound`, `connectorNotFound`, `tokenNotFound` | The object doesn't exist |
+| 404 | `pathNotFound` | The path doesn't exist inside the sandbox |
+| 404 | `pageNotFound` | No such route |
+| 409 | `sandboxNotRunning` | The request needs a running sandbox |
+| 409 | `invalidSandboxStatus` | The sandbox's status doesn't allow the request ([sandbox statuses](/zbox/lifecycle#sandbox-statuses)) |
+| 409 | `operationInFlight` | Another operation runs on the sandbox ([operations](/zbox/lifecycle#operations)) |
+| 409 | `secretsStale` | The sandbox's [secrets are stale](/zbox/secrets#stale-secrets), wake it with `redeliverSecrets` |
+| 409 | `secretBearing` | The sandbox received secrets, so it can't be forked, snapshotted with memory or exported ([secret-bearing sandboxes](/zbox/secrets#secret-bearing-sandboxes)) |
+| 409 | `policyGenerationConflict` | The policy changed since you read it, read it again |
+| 409 | `nameConflict` | The name is taken |
+| 409 | `baseNotReady`, `templateNotReady` | The base or template isn't `READY` yet, or its pull or build failed |
+| 409 | `idempotencyKeyConflict` | The [idempotency key](#idempotency-keys) was used with another request, or that request still runs |
+| 409 | `inUse` | Something still uses the object, the error says what |
+| 409 | `resizeNeedsColdBoot` | A memory image keeps its size ([resize a sandbox](/zbox/lifecycle#resize-a-sandbox)) |
+| 409 | `workspaceFull` | No room for the request, `meta` has `resource`, `requested`, `free` and `usable` ([when the workspace is full](/zbox/workspace-settings#when-the-workspace-is-full)) |
+| 409 | `exportRunning`, `exportHasNoFile` | The export still runs, or has no file on the workspace ([export](/zbox/export)) |
+| 422 | `policyViolation` | The request goes over a ceiling of the template or the [workspace policy](/zbox/workspace-settings#workspace-policy) |
+| 501 | `notSupportedBySubstrate` | The workspace doesn't support the request |
+| 502 | `substrateFailed`, `guestFailed` | The workspace or the sandbox's agent failed |
+| 503 | `internalServerError`, `serviceUnavailable` | An internal error, retry later |
+| 504 | `guestTimeout` | The sandbox's agent didn't answer in time |
+
+An operation that fails after it was accepted has no error code of its own: the failed operation carries the reason in its `error`, for example a disk that can't shrink to the size you asked for ([resize a sandbox](/zbox/lifecycle#resize-a-sandbox)). Requests to sandbox ports answer the router's own errors ([error responses](/zbox/networking#error-responses)). On the Zerops subdomain, the edge can replace the body of a `502` or `504` answer with its own page.

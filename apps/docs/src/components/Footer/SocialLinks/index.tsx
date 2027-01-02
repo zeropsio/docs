@@ -30,6 +30,15 @@ const SocialLinks: React.FC<SocialLinksProps> = ({ links = [] }) => {
     ),
   };
 
+  // A sign alone says nothing to a screen reader, and little to a reader who doesn't know it: each link has a name
+  const names = {
+    model: 'Docs as plain text for AI tools (llms.txt)',
+    discord: 'Zerops on Discord',
+    twitter: 'Zerops on Twitter',
+    linkedin: 'Zerops on LinkedIn',
+    github: 'Zerops on GitHub',
+  };
+
   return (
     <div className="flex items-center">
       {links.map((link) => (
@@ -37,6 +46,8 @@ const SocialLinks: React.FC<SocialLinksProps> = ({ links = [] }) => {
           className="group ml-1 first:ml-0"
           href={link.href}
           key={link.type}
+          aria-label={names[link.type]}
+          data-tip={names[link.type]}
         >
           {socialIcons[link.type]}
         </Link>

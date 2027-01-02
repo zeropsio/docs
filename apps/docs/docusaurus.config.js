@@ -69,7 +69,6 @@ const config = {
   ],
   plugins: [
     './src/plugins/markdown-source',
-    require.resolve("docusaurus-plugin-image-zoom"),
     async function tailwindPlugin() {
       return {
         name: "docusaurus-tailwindcss",
@@ -168,41 +167,30 @@ const config = {
         },
       },
     },
-    zoom: {
-      selector: ".markdown :not(.no-zoom-img) > img:not(.no-zoom-img)",
-    },
+    // The contents of a page go down to its settings (h4)
+    tableOfContents: { minHeadingLevel: 2, maxHeadingLevel: 4 },
     navbar: {
       hideOnScroll: false,
       logo: {
         alt: "Zerops",
         src: "img/logo-icon.png",
         srcDark: "img/logo-icon-dark.png",
-        width: 23,
-        height: 20,
+        width: 30,
+        height: 26,
       },
       items: [
-        {
-          type: "docSidebar",
-          sidebarId: "homepage",
-          label: "Docs",
-          position: "left",
-        },
+        { type: "custom-productTab", product: "mate", label: "Mate", to: "/mate/overview", position: "left" },
+        { type: "custom-productTab", product: "cloud", label: "Cloud", to: "/cloud/overview", position: "left" },
+        { type: "custom-productTab", product: "box", label: "Box", to: "/zbox/overview", position: "left" },
+        { type: "custom-productTab", product: "blocks", label: "Building blocks", to: "/features/infrastructure", position: "left" },
         {
           type: "search",
           position: "right",
         },
       ],
     },
-    navbarActions: [],
-    mobileLogo: {
-      alt: "Zerops",
-      src: "img/logo-mobile.png",
-      srcDark: "img/logo-mobile-dark.png",
-      width: 23,
-      height: 20,
-    },
     footer: {
-      copyright: `Docs theme & components by the amazing medusajs.com <br/> © ${new Date().getFullYear()} Zerops s.r.o..`,
+      copyright: `© ${new Date().getFullYear()} Zerops s.r.o.`,
     },
     socialLinks: [
       {
@@ -211,7 +199,7 @@ const config = {
       },
       {
         type: "discord",
-        href: "https://docs.zerops.io/discord",
+        href: "https://discord.gg/zeropsio",
       },
       {
         type: "twitter",
@@ -234,7 +222,6 @@ const config = {
     docs: {
       sidebar: {
         hideable: true,
-        autoCollapseCategories: true,
       },
     },
     cloudinaryConfig: {
@@ -258,9 +245,13 @@ const config = {
           routeBasePath: "/",
           remarkPlugins: [
             [require("@docusaurus/remark-plugin-npm2yarn"), { sync: true }],
-            require('./src/plugins/remark-mdx-table-component'),
           ],
-          rehypePlugins: [require('./src/plugins/rehype-wrap-tables')],
+          rehypePlugins: [
+            require('./src/plugins/rehype-wrap-tables'),
+            require('./src/plugins/rehype-link-rows'),
+            require('./src/plugins/rehype-step-heads'),
+            [require('./src/plugins/rehype-tie-sentences'), { within: ['z-home__work'] }],
+          ],
           showLastUpdateTime: false,
           showLastUpdateAuthor: false,
           // breadcrumbs: false,
@@ -280,7 +271,12 @@ const config = {
           showLastUpdateAuthor: false,
         },
         theme: {
-          customCss: require.resolve("./src/css/custom.css"),
+          customCss: [
+            require.resolve("./src/css/custom.css"),
+            require.resolve("./src/css/zerops.css"),
+            require.resolve("./src/css/menu.css"),
+            require.resolve("./src/css/look.css"),
+          ],
         },
         ...(gtagTrackingId
           ? {
@@ -298,7 +294,10 @@ const config = {
   customFields: {
     meilisearchHost:
       process.env.MEILISEARCH_HOST || "https://docs-search.zerops.io",
-    meilisearchApiKey: process.env.MEILISEARCH_API_KEY || "foo",
+    // The public key, for search only. Every visitor's browser gets it.
+    meilisearchApiKey:
+      process.env.MEILISEARCH_API_KEY ||
+      "bfbc1c6fd31c47d525ce15f40af701d22b16a679baa99810c1a67a1f1d784731",
     meilisearchIndexUid: process.env.MEILISEARCH_INDEX_UID || "docs",
   },
 }

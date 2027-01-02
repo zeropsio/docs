@@ -4,6 +4,7 @@ import type { Props } from '@theme/Footer/Layout';
 import { ThemeConfig } from '@medusajs/docs';
 import { useThemeConfig } from '@docusaurus/theme-common';
 import SocialLinks from '@site/src/components/Footer/SocialLinks';
+import { toTop } from '@site/src/utils/to-top';
 
 export default function FooterLayout({
   style,
@@ -14,37 +15,30 @@ export default function FooterLayout({
   const { socialLinks } = useThemeConfig() as ThemeConfig;
 
   return (
-    <footer
-      className={clsx(
-        'footer',
-        'border-t border-x-0 border-b-0 border-solid border-medusa-border-base',
-        'pt-[108px] pb-4 mt-2',
-        {
-          'footer--dark': style === 'dark',
-        }
-      )}
-    >
-      <div
-        className={clsx(
-          'container container-fluid',
-          'flex !px-0',
-          '[&_.col]:!px-0',
-          'lg:flex-row flex-col',
-          '!pt-0'
-        )}
-      >
-        {(logo || copyright || socialLinks) && (
-          <div className="col col--9">
-            <div className={clsx('lg:mb-0 mb-2')}>
-              {logo && <div>{logo}</div>}
-              {copyright}
-            </div>
-          </div>
-        )}
-        <div className={clsx('col col--3 row lg:justify-end justify-start')}>
-          {socialLinks && <SocialLinks links={socialLinks} />}
-          {links}
+    <footer className={clsx('footer', 'z-foot', style === 'dark' && 'footer--dark')}>
+      {/* The way back up where no button floats beside the text, see zerops.css */}
+      <div className="z-foot__up">
+        <a
+          className="z-foot__top"
+          href="#"
+          onClick={(event) => {
+            event.preventDefault();
+            toTop();
+          }}
+        >
+          Back to top
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M4 7l4-4 4 4" /></svg>
+        </a>
+      </div>
+      {(logo || copyright) && (
+        <div className="z-foot__owner">
+          {logo}
+          {copyright}
         </div>
+      )}
+      <div className="z-foot__links">
+        {socialLinks && <SocialLinks links={socialLinks} />}
+        {links}
       </div>
     </footer>
   );

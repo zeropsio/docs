@@ -1,94 +1,94 @@
 ---
-title: Import & Export YAML Configuration
-description: Learn how to define, import and export projects and services using YAML configuration files
+title: Import and export YAML
+description: Describe a project and its services in one YAML file, create them from it in the dashboard or with zCLI, and export what you already have.
 ---
 
-import { Dropdown, DropdownItem } from '/src/components/Dropdown';
 import YamlConfigsNote from '/src/components/YamlConfigsNote';
 
-The Import YAML configuration provides powerful capabilities for both importing and exporting projects and services. This documentation covers how to define your infrastructure as code and move configurations between environments.
+An import file is a YAML file that describes a project, its services, their scaling and their environment variables. Zerops creates all of it from the file in one step. Use it to set up the same project again, to share a setup with others, or to keep your infrastructure in a repository.
+
+Every field of the file is described here. To manage Zerops from Terraform, Pulumi or Alchemy instead, see [Terraform and others](/references/terraform).
 
 <YamlConfigsNote />
 
-## YAML Configuration Basics
+## Import a file {#yaml-configuration-basics}
 
-The Import YAML configuration can be used to create or replicate services in Zerops. You can import configurations in two ways:
+A file with a `project` section creates a new project. A file with only `services` adds services to a project you already have.
 
-- **Using the GUI**:
-  - **For projects**: In the Zerops dashboard, click on **Import a project** in the Projects section
-  - **For services**: Navigate to a project's details page and click **Import services** in the services section
-- **Using the [CLI](/references/cli)**: Run `zcli project project-import` for projects or `zcli project service-import` for individual services
+- **In the dashboard:**
+  - **A project**: click **Import a project** beside **Add new project** in the list of projects, paste the YAML and click **Import project**.
+  - **Services**: open the project's page, click **Import services** beside **Add new service**, paste the YAML and click **Import service**. The same entry is in the three-dot menu beside the project's name.
+- **With [zCLI](/references/cli):** run [`zcli project project-import`](/references/zcli/commands#project-project-import) for a project, or `zcli project service-import` for services.
 
-Both methods provide straightforward ways to migrate or replicate infrastructure as needed.
+<Shot name="project-import" alt="The dialog for importing a project from YAML" />
 
-<Dropdown>
-<DropdownItem title="Comprehensive example of an import YAML configuration">
+## A complete example {#example}
 
-This section provides a comprehensive example of an import YAML configuration file, allowing you to define and import a project and its services with environment variables.
+This file creates a project with three services: an app that is built from a Git repository, a database and an object storage.
+
+It uses the Serious core, dedicated CPU, several containers and a highly available database, which all cost money, see [Pricing](/billing/pricing). For the smallest shape, change `corePackage` to `LIGHT`, the database type to `postgresql:single@17` and `minContainers` to 1, and leave out `cpuMode`.
 
 ```yaml
-# ==== Define a project to import ====
+#yamlPreprocessor=on
+# ==== The project ====
 project:
   # REQUIRED. Name of your project
   name: project0
-  # Project description
   description: "This project is an example only"
-  # Project core package - LIGHT/SERIOUS
+  # Project core package: LIGHT or SERIOUS
   corePackage: SERIOUS
-  # List of project tags for filtering
+  # Tags for filtering
   tags:
     - test
     - dev
-  # Project-level environment variables
+  # Project environment variables
   vault:
     LOG_LEVEL: info
     API_VERSION: v1
-# ==== Define a list of services to import into the project ====
+
+# ==== The services ====
 services:
-  # REQUIRED. Name of your service
+  # REQUIRED. Hostname of the service
   - hostname: app
-    # REQUIRED. Choose from list of supported technologies and their versions
+    # REQUIRED. Type and version
     type: alpine/nodejs@22
     # Environment variables: plain KEY: value, or value + sensitive: true for secrets
     vault:
       SECRET_KEY:
-        value: <@generateRandomString(<32>)>
+        value: <@generateRandomString(<32>)>   # generated at import
         sensitive: true
       LOG_FORMAT: json
-    # Environment variables defined in .env format (automatically creates secret envs)
+    # Secret variables in .env format
     dotEnvSecrets: |
       APP_KEY=<@generateRandomString(<32>)>
-      DB_PASSWORD=secure123
-    # Object storage size in GB
-    objectStorageSize: 2
-    # Choose object storage policy from a predefined list
-    objectStoragePolicy: public-read-write
-    # One time build git repository
+      DB_PASSWORD=<@generateRandomString(<24>)>
+    # Plain variables in .env format
+    dotEnvVariables: |
+      MAIL_HOST=smtp.example.com
+    # Repository for a one-time build
     buildFromGit: https://github.com/myorg/myapp
-    # true or false
+    # Public access through a Zerops subdomain
     enableSubdomainAccess: true
-    # The higher the sooner the service is created
+    # The higher, the sooner the service is created
     priority: 1
-    # Vertical autoscaling configuration object
+    # true replaces an existing runtime service with the same hostname
+    override: false
     verticalAutoscaling:
       minCpu: 1
       maxCpu: 3
-      # Choose SHARED or DEDICATED
-      cpuMode: DEDICATED
-      minRam: 1
+      cpuMode: DEDICATED          # SHARED or DEDICATED
+      minRam: 1                   # GB
       maxRam: 4
-      minDisk: 1
+      minDisk: 1                  # GB
       maxDisk: 10
       startCpuCoreCount: 2
       minFreeCpuCores: 0.5
       minFreeCpuPercent: 20
       minFreeRamGB: 0.5
       minFreeRamPercent: 20
-    # Minimum number of containers
     minContainers: 2
-    # Maximum number of containers
     maxContainers: 6
-    # Zerops.yaml configuration
+    # Which setup of zerops.yaml to use, and the zerops.yaml itself
     zeropsSetup: backendapi
     zeropsYaml:
       zerops:
@@ -104,108 +104,63 @@ services:
             initCommands:
               - npm run db:migrate
             start: npm start
-    # When set to true, enables overriding an existing runtime service with the same hostname and triggers a redeploy
-    override: false
-  # REQUIRED. Name of your other service
-  - hostname: teststorage1
-    type: seaweedfs:ha@3.85
-    ...
+
+  - hostname: db
+    type: postgresql:ha@17
+
+  - hostname: upload
+    type: object-storage
+    objectStorageSize: 2                       # GB
+    objectStoragePolicy: public-read-write
 ```
-</DropdownItem>
-</Dropdown>
 
-:::note
-The example above is a general guideline; not all keys are valid for every service type. For technology-specific details, refer to the **Create service** page in the **How To** section of the Zerops documentation.
+- Not every key is valid for every service type. What each service accepts is on its own page, see the [list of services](/features/services).
+- A key marked `REQUIRED` must be filled if its parent object is in the file. All other keys are optional.
+- The first line, `#yamlPreprocessor=on`, turns on the [generated values](/references/import-yaml/pre-processor) such as `<@generateRandomString(<32>)>`. Without it they are not generated.
 
-- `REQUIRED.` If a parent object is defined, the key-value pair is required to be filled. All other key-value pairs are optional.
-:::
+## Project fields {#project-configuration}
 
-## Project Configuration
+<span id="usage"></span>
 
-The project configuration is used to define the project you want to import.
+The `project` section defines the project to create.
 
-### Usage
-
-<table className="w-full my-1.5">
-  <thead>
-    <tr>
-      <th className="w-fit">Field</th>
-      <th className="w-fit">Type</th>
-      <th className="w-fit">Description</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td className="w-fit font-semibold">project</td>
-      <td className="w-fit">object</td>
-      <td className="w-fit">_REQUIRED, if a whole project is imported_ <br/>Only one project can be defined.</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">name</td>
-      <td className="w-fit">string, REQUIRED</td>
-      <td className="w-fit">The name of the new project. Duplicates are allowed.</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">description</td>
-      <td className="w-fit">string</td>
-      <td className="w-fit">Description of the new project.</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">corePackage</td>
-      <td className="w-fit">string</td>
-      <td className="w-fit">[Core package](/features/infrastructure#project-core-options) of the new project. <br/>Values: <b>LIGHT</b>/<b>SERIOUS</b> (default LIGHT)</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">tags</td>
-      <td className="w-fit">list of strings</td>
-      <td className="w-fit">One or more string tags.<br/>Tags provide better orientation in projects.</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">vault</td>
-      <td className="w-fit">map</td>
-      <td className="w-fit">[Project-level environment variables](/features/env-variables#project-variables) that are available to all runtime services in the project. Each entry is either a plain `KEY: value` pair or an object with `value` and `sensitive: true`, which stores the variable encrypted. See [vault entries](#vault-entries).</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">envVariables</td>
-      <td className="w-fit">map[string]string</td>
-      <td className="w-fit">_Deprecated, use `vault`._ Plain project-level environment variables.</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">envSecrets</td>
-      <td className="w-fit">map[string]string</td>
-      <td className="w-fit">_Deprecated, use `vault`._ Sensitive project-level environment variables.</td>
-    </tr>
-  </tbody>
-</table>
+| Field | Type | Description |
+| --- | --- | --- |
+| `project` | object | Required if a whole project is imported. Only one project can be defined. |
+| `name` | string, required | The name of the new project. Duplicates are allowed. |
+| `description` | string | Description of the new project. |
+| `corePackage` | string | [Core package](/features/infrastructure#project-core-options) of the new project. Values: `LIGHT` or `SERIOUS`, default `LIGHT`. |
+| `tags` | list of strings | One or more tags. Tags make it easier to find your way among projects. |
+| `vault` | map | [Project environment variables](/features/env-variables#project-variables), available to all runtime services in the project. Each entry is a plain `KEY: value` pair or an object with `value` and `sensitive: true`, which stores the variable encrypted. See [vault entries](#vault-entries). |
+| `envIsolation` | string | Which services may read the environment variables of a service. Services inherit the value unless they set their own. See [environment variable isolation](/features/env-variables#environment-variable-isolation). |
+| `sshIsolation` | string | Who may reach the services over SSH. See [SSH access control](/references/networking/ssh#ssh-access-control). |
+| `sharedIpv4` | boolean | When on, the project's domain has an A record with the shared IPv4 address next to its AAAA records. When off, it has no A record. A project with a dedicated IPv4 always has an A record with that address. See [CNAME records](/references/networking/dns#using-cname-records). |
+| `location` | string | The primary and fallback location of the project: `eu-central`, `us-east-1` or `us-west-1`. |
+| `envVariables` | map[string]string | _Deprecated, use `vault`._ Plain project environment variables. |
+| `envSecrets` | map[string]string | _Deprecated, use `vault`._ Sensitive project environment variables. |
 
 :::important
-The `corePackage` value can be upgraded later from Lightweight to Serious Core, but cannot be downgraded. Upgrades involve a brief service disruption and are partially destructive (logs/statistics are lost). Make sure to choose a suitable core package for your project. Learn more about [core upgrade process](/features/infrastructure#project-core-upgrade) and about [what the core means during maintenance](/help/maintenance#who-is-affected).
+You can upgrade `corePackage` later from Lightweight to Serious, but you can't downgrade it. The upgrade briefly disrupts the services and is partly destructive: logs and statistics are lost. Choose with care, and see the [core upgrade](/features/infrastructure#project-core-upgrade) and [what the core means during maintenance](/help/maintenance#who-is-affected).
 :::
 
-This example will create a project named `project0` with [lightweight core](/features/infrastructure#lightweight-core) package and the description `This project is an example only`. The project will have two tags: `test` and `dev`, and two environment variables: `LOG_LEVEL` and `API_VERSION`:
+This example creates a project named `project0` with the [Lightweight core](/features/infrastructure#lightweight-core), the description `This project is an example only`, the tags `test` and `dev`, and the environment variables `LOG_LEVEL` and `API_VERSION`:
 
 ```yaml
-# ==== Define a project to import ====
 project:
-  # REQUIRED. Name of your project
   name: project0
-  # Project description
   description: "This project is an example only"
-  # Project core package
   corePackage: LIGHT
-  # List of project tags for filtering
   tags:
     - test
     - dev
-  # Project-level environment variables
   vault:
     LOG_LEVEL: info
     API_VERSION: v1
 ```
 
-### Vault Entries
+### Vault entries {#vault-entries}
 
-The `vault` key holds environment variables at project level and at service level. Each entry is one of:
+The `vault` key holds environment variables, at project level and at service level. Each entry is one of:
 
 - **Plain**: `KEY: value`. Unquoted numbers and booleans are accepted as values.
 - **Object**: `value`, plus `sensitive: true` for a sensitive variable. Sensitive values are encrypted at rest.
@@ -221,375 +176,108 @@ vault:
 
 The object accepts only the `value` and `sensitive` keys. Any other key is rejected, so a typo such as `sensitve` can't store a secret as a plain variable.
 
-Write sensitive entries in block form, as above, not inline as `{ value: ..., sensitive: true }`. [Preprocessor functions](/references/import-yaml/pre-processor) can contain commas and brackets, which break inline YAML.
+Write sensitive entries in block form, as above, not inline as `{ value: ..., sensitive: true }`. [Generated values](/references/import-yaml/pre-processor) can contain commas and brackets, which break inline YAML.
 
-## Service Configuration
+## Service fields {#service-configuration}
 
-The service configuration defines one or more services to import into your project. Services are specified as an array under the `services` key, allowing you to configure multiple services in a single YAML file. You need at least one service and either an existing project to import into or a project defined in the YAML file.
+The `services` key holds a list of one or more services to create. You need at least one service, and either a project to import into or a `project` section in the same file.
 
-The Service Configuration section is divided into multiple subsections for better organization:
-- [**Service Basic Configuration**](#service-basic-configuration) - Core parameters like hostname, type, and environment variables
-- [**Service Vertical Autoscaling**](#service-vertical-autoscaling) - CPU, RAM, and disk scaling settings
-- [**Service Horizontal Autoscaling**](#service-horizontal-autoscaling) - Container count scaling settings
-- [**Service zerops.yaml Configuration**](#service-zeropsyaml-configuration) - Build and run configurations
+The fields come in four groups:
 
-<Dropdown>
-<DropdownItem title="Complete Service Configuration Example">
+- [Basic fields](#service-basic-configuration): hostname, type, environment variables, the first build
+- [Vertical autoscaling](#service-vertical-autoscaling): CPU, RAM and disk of each container
+- [Horizontal autoscaling](#service-horizontal-autoscaling): the number of containers
+- [zerops.yaml](#service-zeropsyaml-configuration): how the service is built and run
+
+### Basic fields {#service-basic-configuration}
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `services` | list of objects, required | At least one service is required. |
+| `hostname` | string, required | The unique name of the service. No duplicates in one project. Maximum 40 characters, lowercase ASCII letters (a-z) or numbers (0-9) only, starting with a letter. |
+| `type` | enum, required | The service type and version. See the [list of service types](/references/import-yaml/type-list). |
+| `mode` | enum | Deprecated. Choose the mode of a database or storage with its type instead, for example `postgresql:ha@17` or `postgresql:single@17`. What a type without the variant creates is under [service types](/references/import-yaml/type-list). A runtime service has no mode, its availability depends on `minContainers`. See [high availability](/features/scaling#high-availability). |
+| `os` | string | Deprecated. Write the operating system in `type` instead, for example `alpine/nodejs@22`. |
+| `vault` | map | [Service environment variables](/features/env-variables#2-secret-variables). Each entry is a plain `KEY: value` pair or an object with `value` and `sensitive: true`, which creates an encrypted secret variable. See [vault entries](#vault-entries). |
+| `dotEnvVariables` | string (multiline) | Plain environment variables in .env file format. |
+| `dotEnvSecrets` | string (multiline) | Environment variables in .env file format that are created as sensitive (secret) variables. |
+| `envVariables` | map[string]string | _Deprecated, use `vault`._ Plain environment variables. |
+| `envSecrets` | map[string]string | _Deprecated, use `vault`._ Sensitive environment variables, stored encrypted. |
+| `envIsolation` | string | Which services may read the environment variables of this service. Replaces the project's setting for this service. See [environment variable isolation](/features/env-variables#environment-variable-isolation). |
+| `sshIsolation` | string | Who may reach this service over SSH. Overrides the project's setting. See [SSH access control](/references/networking/ssh#ssh-access-control). |
+| `objectStorageSize` | integer | Object storage size in GB. For an [object storage](/object-storage/overview#create) service. |
+| `objectStoragePolicy` | enum | A predefined AWS S3 bucket access policy: `private`, `public-read`, `public-objects-read`, `public-write` or `public-read-write`. |
+| `objectStorageRawPolicy` | json | Custom bucket policies aren't supported. Don't use this field or the `custom` value of `objectStoragePolicy`. |
+| `enableCdn` | boolean | Set `true` to turn on the [CDN](/features/cdn) for the bucket of an object storage service. |
+| `profile` | string | The autoscaling profile of a managed service, for example of [PostgreSQL](/postgresql/overview) or [Valkey](/valkey/overview). |
+| `profileOverrides` | list | Overrides for the selected profile. A `profile` must be selected. |
+| `buildFromGit` | string (URL) | The URL of a GitHub or GitLab repository for a one-time build of the service. See [buildFromGit](#buildfromgit). |
+| `startWithoutCode` | boolean | Default `false`. Set `true` to start the containers of a runtime service without waiting for a first deploy. See [startWithoutCode](#startwithoutcode). |
+| `enableSubdomainAccess` | boolean | Default `false`. Set `true` to turn on public access through a [Zerops subdomain](/references/networking/public-access#zerops-subdomain-access). Not suitable for production. See [enableSubdomainAccess](#enablesubdomainaccess). |
+| `priority` | integer | Services are sorted by priority in descending order before they are created: the higher the priority, the sooner the service is created. |
+| `override` | boolean | Default `false`. Works for **runtime** services only. Replaces an existing runtime service with the same hostname by triggering a redeploy if the service already exists. |
+
+#### buildFromGit {#buildfromgit}
+
+- The repository must be public. A private repository fails at clone time: the build ends as FAILED with no build log.
+- Use the plain repository URL without a trailing `.git`, which fails the same way.
+- To build a specific branch, add `@` and the branch name, for example `https://github.com/myorg/myapp@develop`. Only branches are supported, not tags or commit SHAs.
+
+#### startWithoutCode {#startwithoutcode}
+
+Useful when the code arrives later, with a subsequent pipeline run, or when you want a live container to [SSH](/references/networking/ssh) into and try things out. Once your setup steps work, put them into [`run.prepareCommands`](/zerops-yaml/specification#preparecommands--1), so that they survive when a container is replaced.
+
+#### enableSubdomainAccess {#enablesubdomainaccess}
+
+On a runtime service, it takes effect only together with `buildFromGit` or `zeropsYaml`, because the ports of the service come from its `zerops.yaml`. Otherwise it is ignored, and you turn on the subdomain after the first deploy.
+
+#### Example {#service-basic-configuration-example}
 
 ```yaml
 #yamlPreprocessor=on
 services:
-  - hostname: app           # REQUIRED: Unique service identifier
-    type: alpine/nodejs@22          # REQUIRED: Service type and version
-
-    # Environment variables
+  - hostname: app
+    type: alpine/nodejs@22
     vault:
-      SECRET_KEY:                   # Sensitive variable, stored encrypted
-        value: <@generateRandomString(<32>)>  # Generated random string
+      SECRET_KEY:
+        value: <@generateRandomString(<32>)>
         sensitive: true
-      LOG_LEVEL: info               # Plain variable
-    dotEnvSecrets: |                # Sensitive environment vars in .env format
+    dotEnvSecrets: |
       APP_KEY=<@generateRandomString(<32>)>
-    dotEnvVariables: |              # Plain environment vars in .env format
-      MAIL_HOST=smtp.example.com
-
-    # Storage configuration
-    objectStorageSize: 2            # Object storage size in GB
-    objectStoragePolicy: public-read-write  # Predefined S3 bucket policy
-
-    # Build and deployment
-    buildFromGit: https://github.com/myorg/myapp  # Git repo for one-time build
-    enableSubdomainAccess: true     # Enable public access via Zerops subdomain
-    priority: 1                     # Higher priority services are created sooner
-    override: true                  # When true, triggers redeploy of existing service
-
-    # Vertical autoscaling
-    verticalAutoscaling:
-      minCpu: 1                     # Minimum number of virtual CPUs
-      maxCpu: 3                     # Maximum number of virtual CPUs
-      cpuMode: DEDICATED            # SHARED or DEDICATED CPU mode
-      minRam: 1                     # Minimum RAM in GB
-      maxRam: 4                     # Maximum RAM in GB
-      minDisk: 1                    # Minimum disk space in GB
-      maxDisk: 10                   # Maximum disk space in GB
-      startCpuCoreCount: 2          # Initial CPU core count
-      minFreeCpuCores: 0.5          # Min free CPU cores before scaling
-      minFreeCpuPercent: 20         # Min free CPU percentage before scaling
-      minFreeRamGB: 0.5             # Min free RAM in GB before scaling
-      minFreeRamPercent: 20         # Min free RAM percentage before scaling
-
-    # Horizontal autoscaling
-    minContainers: 2                # Minimum number of containers (default: 1, max: 10)
-    maxContainers: 6                # Maximum number of containers (max: 10)
-
-    # Zerops.yaml configuration
-    zeropsSetup: backendapi          # Service setup name from zeropsYaml or repo
-    zeropsYaml:                     # Full zerops.yaml configuration
-      zerops:
-        - setup: backendapi
-          build:
-            base: alpine/nodejs@22
-            buildCommands:
-              - npm ci
-              - npm run build
-            deployFiles: ./
-            cache: node_modules
-          run:
-            initCommands:
-              - npm run db:migrate
-            start: npm start
-
-  # A second, simpler service example
-  - hostname: teststorage1
-    type: seaweedfs:ha@3.85
+    buildFromGit: https://github.com/myorg/myapp
+    enableSubdomainAccess: true
+    priority: 1
+    override: false
 ```
 
-This example includes all possible configuration options for Zerops services. Not all options are required or applicable to every service type. The example shows two services in the same YAML file: a fully configured Node.js API service and a simpler static frontend service.
-</DropdownItem>
-</Dropdown>
+This creates an `alpine/nodejs@22` service named `app` with:
 
-### Service Basic Configuration
+- the sensitive variable `SECRET_KEY` from `vault` and the sensitive variable `APP_KEY` from `dotEnvSecrets`, both generated, which needs `#yamlPreprocessor=on`
+- a one-time build from the repository `https://github.com/myorg/myapp`
+- public access through a Zerops subdomain
+- priority 1, and no override of an existing service
 
-<table className="w-full my-1.5">
-  <thead>
-    <tr>
-      <th className="w-fit">Field</th>
-      <th className="w-fit">Type</th>
-      <th className="w-fit">Description</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td className="w-fit font-semibold">services</td>
-      <td className="w-fit">list of objects, REQUIRED</td>
-      <td className="w-fit">At least one service is required.</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">hostname</td>
-      <td className="w-fit">string, REQUIRED</td>
-      <td className="w-fit">
-        The unique service identifier.
-        Limitations:
-        - duplicates in the same project forbidden
-        - maximum 40 characters, lowercase ASCII letters (a-z) or numbers (0-9) only, starting with a letter
-      </td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">type</td>
-      <td className="w-fit">enum, REQUIRED</td>
-      <td className="w-fit">Specifies the service type and version. See [supported types](/references/import-yaml/type-list).</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">mode</td>
-      <td className="w-fit">enum</td>
-      <td className="w-fit">Deprecated. Choose the mode of a database or storage with its type instead, for example <code>postgresql:ha@17</code> or <code>postgresql:single@17</code>. A type without the variant creates the HA variant. A runtime service has no mode, its availability depends on <code>minContainers</code>. See <a href="/help/maintenance#high-availability">high availability</a>.</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">vault</td>
-      <td className="w-fit">map</td>
-      <td className="w-fit">[Service environment variables](/features/env-variables#2-secret-variables). Each entry is either a plain `KEY: value` pair or an object with `value` and `sensitive: true`, which creates an encrypted secret variable. See [vault entries](#vault-entries).</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">dotEnvVariables</td>
-      <td className="w-fit">string (multiline)</td>
-      <td className="w-fit">Plain environment variables in .env file format.</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">dotEnvSecrets</td>
-      <td className="w-fit">string (multiline)</td>
-      <td className="w-fit">Environment variables in .env file format that are created as sensitive (secret) variables.</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">envVariables</td>
-      <td className="w-fit">map[string]string</td>
-      <td className="w-fit">_Deprecated, use `vault`._ Plain environment variables.</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">envSecrets</td>
-      <td className="w-fit">map[string]string</td>
-      <td className="w-fit">_Deprecated, use `vault`._ Sensitive environment variables, stored encrypted.</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">objectStorageSize</td>
-      <td className="w-fit">integer</td>
-      <td className="w-fit">Object storage size in GB.</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">objectStoragePolicy</td>
-      <td className="w-fit">enum</td>
-      <td className="w-fit">
-        Values: **private / public-read / public-objects-read / public-write / public-read-write**
-        Select a predefined AWS S3 bucket access policy.
-      </td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">objectStorageRawPolicy</td>
-      <td className="w-fit">json</td>
-      <td className="w-fit">
-        Custom bucket policies aren't supported. Don't use this field or the `custom` value of `objectStoragePolicy`.
-      </td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">buildFromGit</td>
-      <td className="w-fit">string (URL)</td>
-      <td className="w-fit">
-        A URL of a Github or Gitlab repository used for a one-time build of your service.
-        The repository must be publicly accessible — a private repository fails at clone
-        time (the build ends FAILED with no build log). Use the plain repository URL
-        without a trailing `.git` suffix, which fails the same way.
-        To build a specific branch, add `@` and the branch name, for example
-        `https://github.com/myorg/myapp@develop`. Only branches are supported,
-        not tags or commit SHAs.
-      </td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">startWithoutCode</td>
-      <td className="w-fit">boolean</td>
-      <td className="w-fit">
-        Default: `false`<br/>
-        Set `true` to start a runtime service's containers without waiting for a first
-        deploy. Useful when the code arrives later (a subsequent pipeline run), or when
-        you want a live container to [SSH](/references/networking/ssh) into and play
-        around in — once your setup steps work, version them into
-        [`run.prepareCommands`](/zerops-yaml/specification#preparecommands--1) so they
-        persist across container replacements.
-      </td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">enableSubdomainAccess</td>
-      <td className="w-fit">boolean</td>
-      <td className="w-fit">
-        Default: `false`<br/>
-        Set `true`, if you want to enable a public access to your service via a Zerops subdomain. Not suitable for production.<br/><br/>
-        On a runtime service, it takes effect only together with `buildFromGit` or `zeropsYaml`, because the ports of the service come from its `zerops.yaml`. Otherwise it is ignored, and you enable the subdomain after the first deploy. See [Zerops subdomain](/references/networking/public-access#zerops-subdomain-access).
-      </td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">priority</td>
-      <td className="w-fit">integer</td>
-      <td className="w-fit">
-        Services are sorted before creation by priority in descending order, i.e. the higher the priority the sooner the service is created.
-      </td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">override</td>
-      <td className="w-fit">boolean</td>
-      <td className="w-fit">
-        Default: `false`<br/>
-        This only works for **runtime** services.<br/>
-        The parameter allows you to replace an existing runtime service with the same hostname byt triggering a redeploy if the service already exists.
-      </td>
-    </tr>
-  </tbody>
-</table>
+### Vertical autoscaling {#service-vertical-autoscaling}
 
-<Dropdown>
-<DropdownItem title="Service Basic Configuration Example">
-```yaml
-#yamlPreprocessor=on
-services:
-# REQUIRED: Name of your service
-- hostname: app
-  # REQUIRED: Choose from list of supported technologies and their versions
-  type: alpine/nodejs@22
-  # Environment variables: plain KEY: value, or value + sensitive: true for secrets
-  vault:
-    SECRET_KEY:
-      value: <@generateRandomString(<32>)>
-      sensitive: true
-  # Sensitive environment variables in .env format
-  dotEnvSecrets: |
-    APP_KEY=<@generateRandomString(<32>)>
-  # Object storage size in GB
-  objectStorageSize: 2
-  # Choose object storage policy from a predefined list
-  objectStoragePolicy: public-read-write
-  # One time build git repository
-  buildFromGit: https://github.com/myorg/myapp
-  # Enables public access via zerops.app subdomain
-  enableSubdomainAccess: true
-  # The higher the sooner the service is created
-  priority: 1
-  # When set to true, triggers a redeploy of an existing runtime service with the same hostname
-  override: false
-```
+`verticalAutoscaling` sets the limits between which Zerops scales the CPU, RAM and disk of each container. How the scaling behaves is on [Scaling](/features/scaling#part-1-resource-management).
 
-This yaml will create an `alpine/nodejs@22` service named `app` with the following configurations:
-- Environment variables:
-  - From `vault`: `SECRET_KEY` as a sensitive variable (requires yamlPreprocessor)
-  - From `dotEnvSecrets`: `APP_KEY` in .env format as a sensitive variable (requires yamlPreprocessor)
-- Object storage: 2GB with `public-read-write` policy
-- Git repository: `https://github.com/zeropsio/recipe-nodejs`
-- Public access enabled via Zerops subdomain
-- Priority: 1
-- Override existing service: `false`
-</DropdownItem>
-</Dropdown>
+| Field | Type | Description |
+| --- | --- | --- |
+| `minCpu` | integer | Minimum number of virtual CPUs. |
+| `maxCpu` | integer | Maximum number of virtual CPUs. |
+| `cpuMode` | enum | `SHARED` or `DEDICATED`. |
+| `minRam` | float | Minimum RAM in GB that each container can scale down to. |
+| `maxRam` | float | Maximum RAM in GB that each container can scale up to. |
+| `minDisk` | float | Minimum disk space in GB that each container can scale down to. |
+| `maxDisk` | float | Maximum disk space in GB that each container can scale up to. |
+| `startCpuCoreCount` | integer | Number of CPU cores with which each container starts. |
+| `minFreeCpuCores` | float | Minimum number of unused CPU cores before a container starts scaling. |
+| `minFreeCpuPercent` | float | Minimum percentage of unused CPU cores before a container starts scaling. |
+| `minFreeRamGB` | float | Minimum unused memory in GB before a container starts scaling. |
+| `minFreeRamPercent` | float | Minimum percentage of unused memory before a container starts scaling. |
+| `swapEnabled` | boolean | Whether the containers use swap memory. Swap is on by default. |
+| `cpu`, `ram`, `disk` | integer, float, float | A fixed number of virtual CPUs, RAM in GB and disk space in GB for each container, instead of a minimum and a maximum. |
 
-The `services` object allows you to define one or more services in the same yaml file.
-
-:::caution
-The `yamlPreprocessor` option in your project & service import YAML is required to generate random secret values, passwords, and public/private key pairs. For more information, see the [yamlPreprocessor](/references/import-yaml/pre-processor) page.
-
-Store generated values as sensitive `vault` entries in block form (`value:` and `sensitive: true` on separate lines). Preprocessor functions can contain commas and brackets, which break inline YAML.
-:::
-
-### Service Vertical Autoscaling
-
-The vertical autoscaling configuration defines how the service can scale its resources vertically.
-
-<table className="w-full my-1.5">
-  <thead>
-    <tr>
-      <th className="w-fit">Field</th>
-      <th className="w-fit">Type</th>
-      <th className="w-fit">Description</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td className="w-fit font-semibold">minCpu</td>
-      <td className="w-fit">integer</td>
-      <td className="w-fit">Minimum number of virtual CPUs</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">maxCpu</td>
-      <td className="w-fit">integer</td>
-      <td className="w-fit">Maximum number of virtual CPUs</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">cpuMode</td>
-      <td className="w-fit">enum</td>
-      <td className="w-fit">Values: **SHARED / DEDICATED**</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">minRam</td>
-      <td className="w-fit">float</td>
-      <td className="w-fit">
-        Minimum RAM in GB that each container of the service can scale down to.
-      </td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">maxRam</td>
-      <td className="w-fit">float</td>
-      <td className="w-fit">
-        Maximum RAM in GB that each container of the service can scale up to.
-      </td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">minDisk</td>
-      <td className="w-fit">float</td>
-      <td className="w-fit">
-        Minimum disk space in GB that each container of the service can scale down to.
-      </td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">maxDisk</td>
-      <td className="w-fit">float</td>
-      <td className="w-fit">
-        Maximum disk space in GB that each container of the service can scale up to.
-      </td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">startCpuCoreCount</td>
-      <td className="w-fit">integer</td>
-      <td className="w-fit">
-        Number of CPU cores with which each container starts.
-      </td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">minFreeCpuCores</td>
-      <td className="w-fit">float</td>
-      <td className="w-fit">
-        Minimum number of unused CPU cores before a container starts scaling.
-      </td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">minFreeCpuPercent</td>
-      <td className="w-fit">float</td>
-      <td className="w-fit">
-        Minimum percentage of unused CPU cores before a container starts scaling.
-      </td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">minFreeRamGB</td>
-      <td className="w-fit">float</td>
-      <td className="w-fit">
-        Minimum unused memory in GB before a container starts scaling.
-      </td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">minFreeRamPercent</td>
-      <td className="w-fit">float</td>
-      <td className="w-fit">
-        Minimum percentage of unused memory before a container starts scaling.
-      </td>
-    </tr>
-  </tbody>
-</table>
-
-<Dropdown>
-<DropdownItem title="Vertical Autoscaling Configuration Example">
 ```yaml
 services:
   - hostname: app
@@ -611,95 +299,56 @@ services:
       minFreeRamPercent: 20         # Min free RAM percentage before scaling
 ```
 
-This yaml will create a service with the hostname `app` with `alpine/nodejs@22` runtime and this vertical autoscaling:
+This creates a service with the hostname `app` and the `alpine/nodejs@22` runtime, scaled between:
 
-- CPU: `1-3` virtual CPUs in `DEDICATED` mode
-- RAM: `1-4 GB`
-- Disk Space: `1-10 GB`
+- CPU: 1 to 3 virtual CPUs in `DEDICATED` mode
+- RAM: 1 to 4 GB
+- Disk space: 1 to 10 GB
 
-</DropdownItem>
-</Dropdown>
+### Horizontal autoscaling {#service-horizontal-autoscaling}
 
-### Service Horizontal Autoscaling
+These two fields set between how many containers Zerops scales the service. In a Swarm service they mean something else: they bound what your API calls may create, and Zerops doesn't scale the pool by load, see [Size the pool](/swarm/overview#size-the-pool).
 
-The horizontal autoscaling configuration is used to define the horizontal autoscaling settings for the service.
-
-<table className="w-full my-1.5">
-  <thead>
-    <tr>
-      <th className="w-fit">Field</th>
-      <th className="w-fit">Type</th>
-      <th className="w-fit">Description</th>
-    </tr>
-  </thead>
-  <tbody>
-<tr>
-  <td className="w-fit font-semibold">minContainers</td>
-  <td className="w-fit">integer</td>
-  <td className="w-fit">Minimum number of containers of the service.<br/>Default: 1, maximum value: 10</td>
-</tr>
-<tr>
-  <td className="w-fit font-semibold">maxContainers</td>
-  <td className="w-fit">integer</td>
-  <td className="w-fit">Maximum number of containers of the service.<br/>Maximum value: 10</td>
-</tr>
-</tbody>
-</table>
+| Field | Type | Description |
+| --- | --- | --- |
+| `minContainers` | integer | Minimum number of containers of the service. Default 1, maximum 10. For the exception of Swarm, see [Minimum and maximum containers](/features/scaling#setting-horizontal-scaling-parameters). |
+| `maxContainers` | integer | Maximum number of containers of the service. Maximum 10. |
 
 ```yaml
 services:
   - hostname: app
     type: alpine/nodejs@22
-    buildFromGit: https://github.com/zeropsio/recipe-php
+    buildFromGit: https://github.com/myorg/myapp
     enableSubdomainAccess: true
-    # Minimum number of containers
     minContainers: 2
-    # Maximum number of containers
     maxContainers: 6
 ```
 
-The `minContainers` and `maxContainers` parameters allow you to define the minimum and maximum number of containers for the service. The service will automatically scale between these values as needed. With `minContainers: 2` or more, the service stays available during [maintenance](/help/maintenance#high-availability).
+The service scales between these two values as needed. With `minContainers: 2` or more, the service stays available during [maintenance](/help/maintenance#who-is-affected), on two conditions: no Local Storage volume ties its containers to one server, and the project has the Serious core, so that it stays reachable from the internet.
 
-### Shared Storage Mount (removed)
+### Shared storage mount (removed) {#shared-storage-mount-removed}
 
 :::warning Removed
-The `mount:` field of the deprecated [Shared Storage](/shared-storage/overview) is no longer accepted, an import containing it fails with `yamlMountDeprecated`. Mount a [SeaweedFS](/seaweedfs/overview) service from the runtime's [`startCommands`](/zerops-yaml/specification#startcommands-) in zerops.yaml, or mount a [Local Storage](/local-storage/overview) volume through the [`volume` field](/zerops-yaml/specification#volume-). Existing setups can be moved with the [SeaweedFS migration guide](/seaweedfs/how-to/migrate-from-shared-storage).
+The `mount:` field of the deprecated [Shared Storage](/shared-storage/overview) is no longer accepted, an import containing it fails with `yamlMountDeprecated`. Mount a [SeaweedFS](/seaweedfs/overview) service from the runtime's [`startCommands`](/zerops-yaml/specification#startcommands-) in zerops.yaml, or mount a [Local Storage](/local-storage/overview) volume through the [`volume` field](/zerops-yaml/specification#volume-). Existing setups can be moved with the [SeaweedFS migration guide](/shared-storage/overview#seaweedfs).
 :::
 
-### Service zerops.yaml Configuration
+### zerops.yaml of the service {#service-zeropsyaml-configuration}
 
-The `zeropsSetup` and `zeropsYaml` parameters provide flexibility in how you define and use your service configurations. Both parameters are optional and work together in the following ways:
+`zeropsSetup` and `zeropsYaml` say how the service is built and run. Both are optional.
 
-<table className="w-full my-1.5">
-  <thead>
-    <tr>
-      <th className="w-fit">Field</th>
-      <th className="w-fit">Type</th>
-      <th className="w-fit">Description</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td className="w-fit font-semibold">zeropsSetup</td>
-      <td className="w-fit whitespace-nowrap">string</td>
-      <td className="w-fit">Specifies which service setup to use. This should match a setup name found in either the `zeropsYaml` parameter (if provided) or the `zerops.yaml` file in the repository root. If not specified, defaults to the service hostname.</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">zeropsYaml</td>
-      <td className="w-fit whitespace-nowrap">object</td>
-      <td className="w-fit">Contains the full [zerops.yaml configuration](/zerops-yaml/specification). If provided, this will be used instead of looking for a `zerops.yaml` file in the repository.</td>
-    </tr>
-  </tbody>
-</table>
+| Field | Type | Description |
+| --- | --- | --- |
+| `zeropsSetup` | string | Which setup to use. It must match a setup name in `zeropsYaml`, if given, or in the `zerops.yaml` file in the root of the repository. Defaults to the hostname of the service. |
+| `zeropsYaml` | object | The full [zerops.yaml](/zerops-yaml/specification). If given, it is used instead of a `zerops.yaml` file in the repository. |
 
 ```yaml
 services:
   - hostname: app
     type: alpine/nodejs@22
     buildFromGit: https://github.com/myorg/myapp
-    # Specify which setup to use from zerops.yaml
+    # Which setup of zerops.yaml to use
     zeropsSetup: backendapi
-    # Full zerops.yaml configuration
+    # The full zerops.yaml
     zeropsYaml:
       zerops:
         - setup: backendapi
@@ -716,35 +365,43 @@ services:
             start: npm start
 ```
 
-#### How They Work Together
+#### How the two work together {#how-they-work-together}
 
-- **Neither parameter specified**:
-  - The system looks for a `zerops.yaml` file in the repository root
-  - It searches for a setup with a name that matches the service hostname
-- **Only `zeropsSetup` specified**:
-  - The system looks for a setup with the specified name in the `zerops.yaml` file in the repository root
-- **Only `zeropsYaml` specified**:
-  - The system uses the provided YAML configuration instead of looking for a file in the repository
-  - It searches for a setup with a name that matches the service hostname
-- **Both parameters specified**:
-  - The system uses the provided `zeropsYaml` configuration
-  - It specifically looks for the setup named in `zeropsSetup` within that YAML
+- **Neither is given:** Zerops looks for a `zerops.yaml` file in the root of the repository, and in it for a setup named like the hostname of the service.
+- **Only `zeropsSetup`:** Zerops looks for the setup with that name in the `zerops.yaml` file in the root of the repository.
+- **Only `zeropsYaml`:** Zerops uses the given YAML instead of a file in the repository, and looks in it for a setup named like the hostname of the service.
+- **Both:** Zerops uses the given `zeropsYaml` and looks in it for the setup named in `zeropsSetup`.
 
-If the specified `zeropsSetup` does not exist in the available YAML configuration (either provided in `zeropsYaml` or found in the repository), the import will fail.
+If the setup named in `zeropsSetup` doesn't exist in the YAML that is used, the import fails.
 
-## Export
+## Export {#export}
 
-Zerops provides the ability to export your existing projects and services as YAML configurations through the GUI. This feature is particularly useful for:
-- Creating backups of your project configurations
-- Replicating project or service setups across different environments
-- Sharing project templates with team members
-- Creating version-controlled infrastructure configurations
+You can export a project or a service you already have as YAML in the dashboard. This is useful to:
 
-The exported YAML follows the same structure as the import YAML configuration detailed above. It will contain all the configuration parameters you've set for your project and services. Environment variables are always exported under `vault`.
+- keep a copy of the configuration of your project
+- create the same project or service in another environment
+- share a project as a template with your team
+- keep your infrastructure in version control
 
-### Sensitive Values in Exports
+The exported YAML has the same structure as an import file and holds all the settings of your project and services. Environment variables are always exported under `vault`.
 
-By default, sensitive variables are exported with their value replaced:
+### How to export {#how-to-export}
+
+<span id="exporting-a-single-service"></span><span id="exporting-an-entire-project"></span>
+
+1. For a project, open the three-dot menu (⋮) beside the project's name on the project page. For a service, open the three-dot menu beside the service's name on the service page.
+2. Choose **Export project as yaml** or **Export service as yaml**. A dialog shows the YAML. The export of a project starts with `project:` followed by `services:`, the export of a service has only `services:`.
+3. Click **Copy to clipboard and close** and paste the YAML into a file.
+
+<Shot name="project-menu" alt="The open menu of a project with Export project as yaml" />
+
+<Shot name="export-dialog" alt="The export dialog with the YAML of a project, the switch Reveal secret values off and sensitive values shown as REDACTED" />
+
+The dialog has a switch, **Reveal secret values**, which is off by default and shown only to people with full access to the project. While it is off, the values of sensitive variables are replaced, see below.
+
+### Sensitive values in exports {#sensitive-values-in-exports}
+
+By default, with **Reveal secret values** off, sensitive variables are exported with their value replaced:
 
 ```yaml
 vault:
@@ -753,32 +410,23 @@ vault:
     sensitive: true
 ```
 
-To export the real values through the API, call the [project export ↗](https://api.app-prg1.zerops.io/api/rest/public/swagger/#/PublicProject) or [service export ↗](https://api.app-prg1.zerops.io/api/rest/public/swagger/#/PublicServiceStack) endpoint with `reveal=true`. This requires [sudo mode](/features/env-variables#reading-sensitive-values). The project env file endpoint accepts the same `reveal` parameter.
+To export the real values through the API, call the [project export](https://api.app-prg1.zerops.io/api/rest/public/swagger/#/PublicProject) or [service export](https://api.app-prg1.zerops.io/api/rest/public/swagger/#/PublicServiceStack) endpoint with `reveal=true`. This requires [sudo mode](/features/env-variables#reading-sensitive-values). The project env file endpoint accepts the same `reveal` parameter.
 
 :::warning
-Importing a file with `value: REDACTED` stores the literal string `REDACTED` as the variable's value. Replace these values before you import an exported file.
+Importing a file with `value: REDACTED` stores the literal string `REDACTED` as the value of the variable. Replace these values before you import an exported file.
 :::
 
-### How to Export
+### Use an exported file {#using-exported-configurations}
 
-#### Exporting a Single Service
-Navigate to your service dashboard in the Zerops GUI, click the three-dot menu (⋮) in the top-right corner of the service card, and choose **Export service as yaml**.
+An exported file works with:
 
-#### Exporting an Entire Project
-In the Zerops GUI, go to the project dashboard, click the three-dot menu (⋮) in the top-right corner of the project card, and select **Export project as yaml**.
+- the import in the dashboard
+- the `zcli project project-import` command
+- the `zcli project service-import` command, for the export of a single service
 
-### Using Exported Configurations
+## Editor support (JSON Schema) {#editor-support-json-schema}
 
-The exported YAML files are compatible with:
-- The Zerops GUI import functionality
-- The `zcli project project-import` command
-- The `zcli project service-import` command (for single service exports)
-
-This allows you to easily move configurations between environments or create new instances of your infrastructure.
-
-## Editor support (JSON Schema)
-
-Zerops publishes an official [JSON Schema ↗](https://json-schema.org/) for the Import YAML:
+Zerops publishes an official [JSON Schema](https://json-schema.org/) for the Import YAML:
 
 ```
 https://api.app-prg1.zerops.io/api/rest/public/settings/import-project-yml-json-schema.json
@@ -788,19 +436,19 @@ With the schema attached, your editor gives you:
 
 - **Autocomplete** for every key and nested field (project, services, autoscaling, nginx, embedded `zeropsYaml`, …)
 - **Inline documentation** on hover
-- **Validation** — typos, wrong types, and missing required fields are flagged as you type
+- **Validation**: typos, wrong types, and missing required fields are flagged as you type
 - **Enum suggestions** for fields like `corePackage`, `cpuMode`, service `type`, and more
 
-### Auto-detection via SchemaStore
+### Automatic detection through SchemaStore {#auto-detection-via-schemastore}
 
-The schema is registered with [SchemaStore ↗](https://www.schemastore.org/), so most YAML-aware editors apply it automatically — no setup required — when the file matches:
+The schema is registered with [SchemaStore](https://www.schemastore.org/), so most YAML-aware editors apply it automatically, with no setup, when the file matches:
 
 - `zerops-import.yml`, `zerops-import.yaml`
 - `zerops-*-import.yml`, `zerops-*-import.yaml` (e.g., `zerops-project-import.yaml`, `zerops-service-import.yaml`)
 
-This covers VS Code (with the [YAML extension by Red Hat ↗](https://marketplace.visualstudio.com/items?itemName=redhat.vscode-yaml)), all JetBrains IDEs, and any editor backed by [`yaml-language-server` ↗](https://github.com/redhat-developer/yaml-language-server) (Neovim, Helix, Sublime LSP, …).
+This covers VS Code (with the [YAML extension by Red Hat](https://marketplace.visualstudio.com/items?itemName=redhat.vscode-yaml)), all JetBrains IDEs, and any editor backed by [`yaml-language-server`](https://github.com/redhat-developer/yaml-language-server) (Neovim, Helix, Sublime LSP, …).
 
-### Manual attachment
+### Manual attachment {#manual-attachment}
 
 If your file is named differently, add a modeline at the top:
 

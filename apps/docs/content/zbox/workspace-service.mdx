@@ -1,15 +1,74 @@
 ---
-title: Workspace as a Zerops service
-description: How a Box Workspace runs as a managed Zerops service, what you can change on it in Zerops, and what each change does to your sandboxes.
+title: The Box Workspace service
+description: Create a Box Workspace service, and see what restarting, stopping, resizing or deleting it in Zerops does to your sandboxes.
 ---
 
-A workspace is one Zerops service of the type **Box Workspace** (`ubuntu/zbox@1`): a single Ubuntu VM in your project. It is a managed service, like a database. Zerops runs the VM and the orchestrator inside it, and you manage the sandboxes through the workspace's API. This page covers the Zerops side: the service lifecycle, resizing, environment variables and networking.
+import data from '@site/static/data.json';
+import UnorderedCodeList from '@site/src/components/UnorderedCodeList';
+
+A workspace is one Zerops service of the type **Box Workspace** (`ubuntu/zbox@1`): a single Ubuntu VM in your project. Zerops runs the VM and the orchestrator inside it, and you manage the sandboxes through the workspace's API.
+
+## Create the service {#create}
+
+Box Workspaces are available [in one region](/zbox/getting-started#create-a-workspace) for now. There are three ways to create one.
+
+**With `zbox setup`.** [Your first sandbox](/zbox/getting-started#create-a-workspace) says what it sets up. Its flags choose the project, the name and the size:
+
+```bash
+# add the workspace to an existing project, with your own service name
+zbox setup --project-id <project-id> --name mybox
+# set the VM size: CPU cores, RAM in GiB, disk in GiB
+# without these flags the VM gets 2 shared cores, 4 GiB RAM and 10 GiB disk
+zbox setup --cpu 4 --ram 8 --disk 20
+# dedicated CPU cores instead of shared ones
+zbox setup --cpu 4 --cpu-mode dedicated
+# create the project in another of your organizations
+zbox setup --organization <id-or-name>
+```
+
+For the minimum and maximum sizes, and what a later resize does, see [resizing](/zbox/workspace-service#resizing). `--base` and `--build` give the workspace your own bases in place of the default image, and `--template` warms templates on them, see [Images](/zbox/images).
+
+**In the Zerops Box app.** **New workspace** asks for the same things in a form ([in the Zerops Box app](/zbox/getting-started#in-the-zerops-box-app)).
+
+**In the Zerops dashboard or with import YAML.** In the Zerops dashboard, choose **Add new service** in your project and pick **Box Workspace** from the service catalog. Or describe it in a `zerops-import.yaml`:
+
+```yaml title="zerops-import.yaml"
+services:
+  - hostname: box
+    type: ubuntu/zbox@1
+    enableSubdomainAccess: true
+```
+
+Import it with the [zCLI](/references/cli), or paste the YAML in the dashboard (**Import services** in the left menu of your project):
+
+```bash
+zcli project service-import zerops-import.yaml
+```
+
+<Shot name="service-add-box" alt="The form for a new Box Workspace in the Zerops dashboard, with the hostname and the CPU, RAM and disk of its one virtual machine" />
+
+Supported versions:
+
+<UnorderedCodeList data={data.zbox.import} />
+
+A workspace created this way starts empty: it has no base and no [domain](/zbox/networking#domains) for sandbox ports. Add both in its console, a base on the **Images** page and the domain on the **Settings** page, or store the workspace in the CLI and add them there:
+
+```bash
+# find the service ID of the workspace
+zbox workspace list
+# store it in the CLI; it becomes the current one if you have no other
+zbox workspace authorize <service-id>
+# pull a base, here the default sandbox image
+zbox base add https://storage.cdn.zerops.app/4ga3k-boxstorage/zbox/zbox-base.tar.gz --name default
+# publish sandbox ports under the Zerops subdomain of port 8081
+zbox workspace domain add <port-8081-subdomain> --form dash
+```
+
+The domain needs [subdomain access](/zbox/workspace-service#subdomain-access) turned on for the service. The dashboard's service form leaves it off by default. To find the subdomain of port 8081, see [Zerops subdomain](/zbox/networking#zerops-subdomain). If you have several workspaces, see [Several workspaces](/zbox/cli#several-workspaces).
 
 ## What Zerops manages
 
-Zerops provides and runs:
-
-- **The VM and its operating system.** You don't deploy anything to it. A Box Workspace has no `zerops.yaml`, build, deploy or pipelines. The Zerops GUI offers no web terminal, file browser or backups for it.
+- **The VM and its operating system.** You don't deploy anything to it. A Box Workspace has no `zerops.yaml`, build, deploy or pipelines. The Zerops dashboard offers no web terminal, file browser or backups for it.
 - **The orchestrator**, which runs your sandboxes as microVMs and serves the API. It starts on its own whenever the VM boots. New orchestrator versions come with the platform. The orchestrator restarts itself to pick up a new version, and running sandboxes keep running while it does.
 - **The data disk.** Bases, templates, sandboxes and snapshots live on a separate, encrypted disk of the VM ([isolation](/zbox/isolation)). The disk persists across restarts, stops and resizes, and it is deleted only with the service.
 
@@ -22,12 +81,32 @@ zbox workspace
 
 Everything inside the workspace is yours to manage through the [API, the CLI or the console](/zbox/access). That includes sandboxes, bases, templates, the workspace policy, domains, integrations and webhooks. On the Zerops side you manage only the service itself:
 
-| The service (Zerops GUI, Zerops Box app, `zbox workspace`, zCLI, import YAML) | In the workspace (API, `zbox`, console) |
-|---|---|
-| Restart, stop, start, reload, delete | Sandboxes, bases, templates, snapshots |
-| Size: CPU cores, RAM, disk | The [workspace policy and capacity](/zbox/workspace-settings) |
-| Service environment variables | Domains, integrations, connectors, webhooks |
-| Subdomain access, logs | Events and sandbox metrics |
+<table data-lists>
+  <thead>
+    <tr>
+      <th>The service (Zerops dashboard, Zerops Box app, `zbox workspace`, zCLI, import YAML)</th>
+      <th>In the workspace (API, `zbox`, console)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Restart, stop, start, reload, delete</td>
+      <td>Sandboxes, bases, templates, snapshots</td>
+    </tr>
+    <tr>
+      <td>Size: CPU cores, RAM, disk</td>
+      <td>The [workspace policy and capacity](/zbox/workspace-settings)</td>
+    </tr>
+    <tr>
+      <td>Service environment variables</td>
+      <td>Domains, integrations, connectors, webhooks</td>
+    </tr>
+    <tr>
+      <td>Subdomain access, logs</td>
+      <td>Events and sandbox metrics</td>
+    </tr>
+  </tbody>
+</table>
 
 ## Service lifecycle
 
@@ -41,7 +120,7 @@ Every lifecycle action of the service also affects the sandboxes inside it:
 | **Resize** ([below](#resizing)) | Reboots at once with the new size | Parked with their memory first, within 30 seconds, `PARKED` when the workspace is back | Stay parked with their memory |
 | **Delete** | Deleted, with its data disk | Deleted, nothing is parked | Deleted |
 
-You find these actions in the workspace's menu in the [Zerops Box app](/zbox/access#web-console), on the service in the Zerops GUI, and in the CLI. A reload is the one that leaves the sandboxes running:
+You find these actions in the workspace's menu in the [Zerops Box app](/zbox/access#web-console), on the service in the Zerops dashboard, and in the CLI. A reload is the one that leaves the sandboxes running:
 
 ```bash
 # the current workspace; stop and restart ask for confirmation
@@ -68,13 +147,21 @@ If Zerops shuts down or reboots the server that runs the workspace, for example 
 The workspace stops within a minute, and its sandboxes get 30 seconds of it for their parks. How many fit depends on how much memory they hold: a park writes the sandbox's memory to the workspace disk. Sandboxes that the 30 seconds don't reach come back `PARKED` without a memory image. Their processes are gone and the next wake is a cold boot, but their disk keeps everything they wrote up to the disk sync at the start of the stop. With several large sandboxes, park them yourself before you restart, stop or resize the workspace.
 :::
 
+### Delete the workspace {#delete}
+
 :::caution Deleting the service deletes everything
 Zerops does not back up a workspace. Deleting the service deletes its data disk and every base, template, sandbox and snapshot on it.
 :::
 
+`zbox workspace teardown` deletes the current workspace's service. The CLI forgets the workspace. The project stays, together with any other services in it; delete an empty project in the Zerops dashboard. You can also delete the workspace in the Zerops Box app (**Delete workspace** in its menu), or the service in the Zerops dashboard like any other service.
+
+```bash
+zbox workspace teardown
+```
+
 ## Resizing
 
-A workspace is a single VM with fixed resources. It scales **vertically only**, and only when you change its size: CPU cores, RAM and disk. It never autoscales and never adds a second VM. `zbox setup` and the Zerops Box app's **New workspace** set the size at create time ([getting started](/zbox/getting-started)). To change it later, use **Resize** in the workspace's menu in the Zerops Box app, the service's scaling settings in the Zerops GUI, or the CLI:
+A workspace is a single VM with fixed resources. It scales **vertically only**, and only when you change its size: CPU cores, RAM and disk. It never autoscales and never adds a second VM. The size is set when the workspace is [created](#create). To change it later, use **Resize** in the workspace's menu in the Zerops Box app, the service's scaling settings in the Zerops dashboard, or the CLI:
 
 ```bash
 # what no flag names stays as it is
@@ -89,9 +176,9 @@ zbox workspace resize --cpu-mode dedicated
 | RAM | 2 GiB | 4 GiB | 48 GiB |
 | Disk | 10 GiB | 10 GiB | 1024 GiB |
 
-Your Zerops account can have lower maximums than the technical ones. The resize form of the Zerops Box app and the scaling settings in the Zerops GUI show the limits that apply to you. A larger value is lowered to them silently: the change succeeds with the lowered size and no error, so check the size afterwards.
+Your Zerops account can have lower maximums than the technical ones. The resize form of the Zerops Box app and the scaling settings in the Zerops dashboard show the limits that apply to you. A larger value is lowered to them silently: the change succeeds with the lowered size and no error, so check the size afterwards.
 
-To resize through the [Zerops API](/references/api), use [`PUT /api/rest/public/service-stack/{id}/autoscaling` ↗](https://api.app-prg1.zerops.io/api/rest/public/swagger/#/PublicServiceStack/ConfigureAutoscaling). The body must wrap the sizes in `customAutoscaling`, and the keys differ from import YAML: `cpuCoreCount`, `memoryGBytes` and `diskGBytes` under `minResource` and `maxResource`. Set both to the same size. A body without the wrapper, or with the import YAML keys such as `minDisk`, changes nothing.
+To resize through the [Zerops API](/references/api), use [`PUT /api/rest/public/service-stack/{id}/autoscaling`](https://api.app-prg1.zerops.io/api/rest/public/swagger/#/PublicServiceStack/ConfigureAutoscaling). The body must wrap the sizes in `customAutoscaling`, and the keys differ from import YAML: `cpuCoreCount`, `memoryGBytes` and `diskGBytes` under `minResource` and `maxResource`. Set both to the same size. A body without the wrapper, or with the import YAML keys such as `minDisk`, changes nothing.
 
 ```bash
 curl -X PUT "https://api.app-prg1.zerops.io/api/rest/public/service-stack/<workspace-service-id>/autoscaling" \
@@ -119,26 +206,43 @@ The service creates two environment variables of its own:
 
 The orchestrator reads `ZBOX_WORKSPACE_API_KEY` only when it starts, so an edited key takes effect on the next **reload**, **restart**, or **stop and start** of the service, never on its own. A reload (`zbox workspace reload`) applies it without parking the sandboxes. See [rotate the API key](/zbox/access#rotate-the-api-key) for the steps.
 
-Your own service variables, and the project variables the service sees, are where sandbox secrets and integration credentials come from ([secrets](/zbox/secrets)). Edits to them apply right away, without a reload or restart: new sandboxes and integrations use the new value, and sandboxes that were given the old one become [stale](/zbox/secrets#stale-secrets). Connector credentials you store through the API are saved as service variables too ([connectors](/zbox/connectors)). The bucket keys for an [export to a bucket](/zbox/export#export-to-a-bucket) are service variables as well. For how Zerops variables work in general, see [environment variables](/features/env-variables).
+Your own service variables, and the project variables the service sees, are where sandbox secrets and integration credentials come from ([secrets](/zbox/secrets)). A workspace differs from other services in two ways here. Unlike a database, it reads the project variables. And unlike any other service, it picks up edits right away, without a reload or restart: new sandboxes and integrations use the new value, and sandboxes that were given the old one become [stale](/zbox/secrets#stale-secrets). Connector credentials you store through the API are saved as service variables too ([connectors](/zbox/connectors)). The bucket keys for an [export to a bucket](/zbox/export#export-to-a-bucket) are service variables as well. For how Zerops variables work in general, see [environment variables](/features/env-variables).
 
 ## Subdomain access
 
 A workspace publishes two HTTP ports. With Zerops subdomain access enabled, each gets its own Zerops subdomain:
 
-| Port | Serves | Example |
-|---|---|---|
-| 8080 | The API | `https://zbox-6da-8080.prg1.zerops.app` |
-| 8081 | Sandbox ingress: the ports your sandboxes expose | `https://<port>-<sandbox-id>-zbox-6da-8081.prg1.zerops.app` |
+<table data-lead>
+  <thead>
+    <tr>
+      <th>Port</th>
+      <th>Serves</th>
+      <th>Example</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>8080</td>
+      <td>The API</td>
+      <td>`https://zbox-6da-8080.prg1.zerops.app`</td>
+    </tr>
+    <tr>
+      <td>8081</td>
+      <td>Sandbox ingress: the ports your sandboxes expose</td>
+      <td>`https://<port>-<sandbox-id>-zbox-6da-8081.prg1.zerops.app`</td>
+    </tr>
+  </tbody>
+</table>
 
-`zbox setup` and the Zerops Box app's **New workspace** turn subdomain access on and add the 8081 subdomain as the workspace's first domain ([domains](/zbox/workspace-settings#domains)).
+The 8081 subdomain becomes a public address of sandbox ports once it is one of the workspace's [domains](/zbox/networking#domains).
 
-Turning subdomain access off doesn't touch the sandboxes. Both subdomains stop answering (`502`): the API URL and every sandbox port URL on the Zerops subdomain. The workspace still lists the subdomain among its domains and in the sandboxes' URLs. The API stays reachable through Zerops with your Zerops login, the way the web console and a logged-in CLI reach it. To give sandbox ports public URLs without it, route [your own wildcard domain](/zbox/workspace-settings#your-own-domain) to port 8081. Turning subdomain access on again brings back the same URLs. For Zerops subdomains in general, see [public access](/features/access#zerops-subdomain).
+Turning subdomain access off doesn't touch the sandboxes. Both subdomains stop answering (`502`): the API URL and every sandbox port URL on the Zerops subdomain. The workspace still lists the subdomain among its domains and in the sandboxes' URLs. The API stays reachable through Zerops with your Zerops login, the way the web console and a logged-in CLI reach it. To give sandbox ports public URLs without it, route [your own wildcard domain](/zbox/networking#your-own-domain) to port 8081. Turning subdomain access on again brings back the same URLs. For Zerops subdomains in general, see [public access](/references/networking/public-access#zerops-subdomain-access).
 
 ## Project network
 
 A workspace is a service in your project's private network, like any other Zerops service.
 
-- **Sandboxes reach other services** of the project by hostname when their network mode includes the project network, which the default mode does. See [project services](/zbox/networking#project-services) for the details.
+- **Sandboxes reach other services** of the project by hostname, written `<hostname>.zerops` inside a sandbox, when their network mode includes the project network, which the default mode does. See [project services](/zbox/networking#project-services) for the details.
 - **Other services reach the workspace API** at `http://<hostname>:8080` with the API key as a bearer token, for example a runtime service that creates sandboxes for its users. Over the [Zerops VPN](/references/networking/vpn), your own machine can reach it the same way.
 - **Other services reach sandbox ports** at `http://<hostname>:8081` with the bare `{port}-{id}` as the `Host` header, without any workspace domain. See [reach a sandbox from the project](/zbox/networking#reach-a-sandbox-from-the-project).
 

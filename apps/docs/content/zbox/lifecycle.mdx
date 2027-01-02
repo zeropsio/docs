@@ -3,46 +3,7 @@ title: Sandbox lifecycle
 description: Create, park, wake, fork, snapshot and remove Zerops Box sandboxes, and what each step keeps, frees and changes.
 ---
 
-A sandbox is created from a base or a template, runs, can be parked to free its CPU and memory and woken again, forked into copies, snapshotted and restored, and finally removed. This page describes each step and what it does to the sandbox's disk, memory and running processes.
-
-## Sandbox statuses
-
-| Status | Meaning |
-|---|---|
-| `CREATING` | The sandbox is being created or forked. |
-| `RESTORING` | The sandbox is being restored from a snapshot or [imported](/zbox/export#import-a-sandbox). |
-| `RUNNING` | The VM is up. It reserves its CPU and memory on the workspace. |
-| `PARKING` | The sandbox is being parked. |
-| `PARKED` | The VM is stopped. The disk, and the memory image if one was kept, stay on the workspace disk. No CPU or memory is reserved. |
-| `WAKING` | The sandbox is being woken. |
-| `FORKING` | The sandbox is being forked. It returns to `RUNNING` or `PARKED` when the children are up. |
-| `FAILED` | Something went wrong, see [Failed sandboxes](#failed-sandboxes). |
-| `TERMINATING` | The sandbox is being removed. It keeps its memory reservation until the removal is done. |
-| `TERMINATED` | The sandbox was removed. Only its record remains. |
-| `ARCHIVED` | The sandbox was removed because its [absolute TTL](#idle-and-absolute-ttl) ran out. Only its record remains. |
-
-While an [operation](#operations) runs on a sandbox, the sandbox carries it as `operation` with its `id`, `kind` and `since`, in `GET /api/rest/sandbox/{id}` and in the list. Without one, `operation` is `null`.
-
-`zbox list` shows live sandboxes only. Removed ones are listed on request, for 7 days after their removal ([retention](#retention)):
-
-```bash
-zbox list
-zbox list --status running,parked
-# removed sandboxes
-zbox list --status terminated,archived
-```
-
-### Failed sandboxes
-
-A sandbox ends up `FAILED` when it could not boot (on create, fork, restore or a wake from disk), when its removal could not clean up or was interrupted by a workspace restart, or when a workspace restart finds the sandbox still being created or its VM gone. `zbox get <sandbox>` shows the **Reason**. A sandbox whose removal failed or was interrupted needs one more `zbox remove`.
-
-Try `zbox wake <sandbox>` first: it boots the sandbox again from its disk if the disk is still there. Otherwise remove it. To remove all failed sandboxes at once:
-
-```bash
-zbox remove -y $(zbox list -q --status failed)
-```
-
-A sandbox whose VM stops on its own, for example because the workspace ran out of memory, keeps showing `RUNNING` and keeps its reservation until the workspace restarts or you remove the sandbox.
+A sandbox is created from a base or a template, runs, can be parked to free its CPU and memory and woken again, forked into copies, snapshotted and restored, and finally removed.
 
 ## Create a sandbox
 
@@ -136,14 +97,40 @@ zbox set app --idle-ttl 0
 
 Each activity moves the idle deadline:
 
-| Counts as activity | Doesn't count |
-|---|---|
-| A boot or a wake | Reading the sandbox, lists, `zbox set` and policy changes |
-| A `zbox exec`, when it ends | A background process running on its own |
-| Starting a `zbox process` | Reading a session's output, `zbox ps` |
-| File operations | Traffic on a WebSocket after it opened |
-| A shell or SSH connection, for as long as it stays open | |
-| Requests to the sandbox's ports, recorded at most every 10 seconds | |
+<table data-lists>
+  <thead>
+    <tr>
+      <th>Counts as activity</th>
+      <th>Doesn't count</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>A boot or a wake</td>
+      <td>Reading the sandbox, lists, `zbox set` and policy changes</td>
+    </tr>
+    <tr>
+      <td>A `zbox exec`, when it ends</td>
+      <td>A background process running on its own</td>
+    </tr>
+    <tr>
+      <td>Starting a `zbox process`</td>
+      <td>Reading a session's output, `zbox ps`</td>
+    </tr>
+    <tr>
+      <td>File operations</td>
+      <td>Traffic on a WebSocket after it opened</td>
+    </tr>
+    <tr>
+      <td>A shell or SSH connection, for as long as it stays open</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td>Requests to the sandbox's ports, recorded at most every 10 seconds</td>
+      <td></td>
+    </tr>
+  </tbody>
+</table>
 
 :::caution Long jobs and the idle TTL
 A `zbox exec` counts only when it ends, and a background process doesn't count at all. A sandbox with an idle TTL shorter than such a job can be parked while the job runs. Choose an idle TTL longer than your longest job, or keep a shell open.
@@ -152,6 +139,62 @@ A `zbox exec` counts only when it ends, and a background process doesn't count a
 `zbox get` shows each TTL with its deadline. The [workspace policy](/zbox/workspace-settings#workspace-policy) and a template can cap both TTLs; a value over the cap is refused with `policyViolation`. A cap applies only to TTLs you set, so a sandbox without TTLs is always allowed. Forks and restored sandboxes inherit both TTLs, and their absolute TTL counts from their own creation.
 
 `zbox set` changes only the flags you pass, `--name ""` or a TTL of `0` clears one, and `zbox rename` keeps both TTLs. The API's `PUT /api/rest/sandbox/{id}` replaces the name and both TTLs together, so send all three, and leave out or null only what you want cleared.
+
+### Why a sandbox was parked or archived {#why-parked}
+
+A sandbox is parked when:
+
+- Its idle TTL ran out, and it is parked with its memory. When its absolute TTL runs out, it is removed and `ARCHIVED` ([idle and absolute TTL](#idle-and-absolute-ttl)).
+- The workspace was restarted, stopped, resized or moved to another server ([service lifecycle](/zbox/workspace-service#service-lifecycle)).
+- Someone parked it with `zbox park`, the console or the API.
+
+The workspace never parks a sandbox to make room ([when the workspace is full](/zbox/workspace-settings#when-the-workspace-is-full)). The sandbox's events and operations show when it was parked, `zbox get` shows its TTL deadlines, and an `ARCHIVED` event carries the reason `absoluteTtl`:
+
+```bash
+zbox events --sandbox <sandbox-id>
+zbox operation list --sandbox <sandbox-id>
+```
+
+## Sandbox statuses
+
+<Diagram name="boxstates" />
+
+| Status | Meaning |
+|---|---|
+| `CREATING` | The sandbox is being created or forked. |
+| `RESTORING` | The sandbox is being restored from a snapshot or [imported](/zbox/export#import-a-sandbox). |
+| `RUNNING` | The VM is up. It reserves its CPU and memory on the workspace. |
+| `PARKING` | The sandbox is being parked. |
+| `PARKED` | The VM is stopped. The disk, and the memory image if one was kept, stay on the workspace disk. No CPU or memory is reserved. |
+| `WAKING` | The sandbox is being woken. |
+| `FORKING` | The sandbox is being forked. It returns to `RUNNING` or `PARKED` when the children are up. |
+| `FAILED` | Something went wrong, see [Failed sandboxes](#failed-sandboxes). |
+| `TERMINATING` | The sandbox is being removed. It keeps its memory reservation until the removal is done. |
+| `TERMINATED` | The sandbox was removed. Only its record remains. |
+| `ARCHIVED` | The sandbox was removed because its [absolute TTL](#idle-and-absolute-ttl) ran out. Only its record remains. |
+
+While an [operation](#operations) runs on a sandbox, the sandbox carries it as `operation` with its `id`, `kind` and `since`, in `GET /api/rest/sandbox/{id}` and in the list. Without one, `operation` is `null`.
+
+`zbox list` shows live sandboxes only. Removed ones are listed on request, for 7 days after their removal ([retention](#retention)):
+
+```bash
+zbox list
+zbox list --status running,parked
+# removed sandboxes
+zbox list --status terminated,archived
+```
+
+### Failed sandboxes
+
+A sandbox ends up `FAILED` when it could not boot (on create, fork, restore or a wake from disk), when its removal could not clean up or was interrupted by a workspace restart, or when a workspace restart finds the sandbox still being created or its VM gone. `zbox get <sandbox>` shows the **Reason**. A sandbox whose removal failed or was interrupted needs one more `zbox remove`.
+
+Try `zbox wake <sandbox>` first: it boots the sandbox again from its disk if the disk is still there. Otherwise remove it. To remove all failed sandboxes at once:
+
+```bash
+zbox remove -y $(zbox list -q --status failed)
+```
+
+A sandbox whose VM stops on its own, for example because the workspace ran out of memory, keeps showing `RUNNING` and keeps its reservation until the workspace restarts or you remove the sandbox.
 
 ## Retention
 
@@ -162,7 +205,7 @@ The workspace deletes old records on its own, every hour:
 | A removed or archived sandbox, with its events, operations, sessions, snapshot records, metrics and webhook deliveries | 7 days after its removal |
 | A closed [session](/zbox/commands#sessions) with its output | 7 days after it closed. Removing the sandbox deletes the output at once. |
 
-A removed sandbox is kept as long as the workspace keeps the record of any of its children. [Metrics](/zbox/monitoring#metrics), [webhook deliveries](/zbox/monitoring#delivery-log) and [idempotency keys](/zbox/access#idempotency-keys) have retention periods of their own.
+A removed sandbox is kept as long as the workspace keeps the record of any of its children. [Metrics](/zbox/monitoring#metrics), [webhook deliveries](/zbox/monitoring#delivery-log) and [idempotency keys](/zbox/api#idempotency-keys) have retention periods of their own.
 
 ## Fork a sandbox
 
@@ -182,7 +225,7 @@ A child has the parent's size unless you give it another one. A child of another
 
 The CLI's `--cpus`, `--memory` and `--disk` give every child of the fork the same size. In the API, the fork body can list the children as `children`, each with an optional `name`, `cpus`, `memoryBytes` and `diskBytes`, so every child can have its own size. `children` replaces `count` and `names`, a body with both is refused.
 
-Each child is a new sandbox with its own ID, hostname, network address and SSH host key. It inherits the parent's network mode, policy, ports, TTLs and integration attachments, and joins the parent's [lineage](/zbox/lineages). Children without `--name` have no name. After the fork, the parent and the children are independent: removing one doesn't affect the others.
+Each child is a new sandbox with its own ID, hostname, network address and SSH host key. It inherits the parent's network mode, policy, ports, TTLs and integration attachments, and joins the parent's [lineage](#lineages). Children without `--name` have no name. After the fork, the parent and the children are independent: removing one doesn't affect the others.
 
 Each child needs free capacity like a new sandbox. One child failing doesn't stop its siblings; the fork's operation lists the outcome per child. A sandbox that received [secrets](/zbox/secrets#secret-bearing-sandboxes) can't be forked, because its memory holds them.
 
@@ -207,7 +250,7 @@ You can snapshot a running or a parked sandbox. Snapshot names are lowercase let
 A disk-only snapshot of a running sandbox contains only what the guest has already written to its disk. Recent writes still in the guest's memory are missing from it. Run `zbox exec app -- sync` right before the snapshot, or take it with `--with-memory`.
 :::
 
-A restore never changes the original sandbox. It creates a new sandbox with the original's current policy, a fresh identity like a fork child, the original as its parent and the same [lineage](/zbox/lineages). The new sandbox is `RESTORING` until it runs. With `--with-memory` and a snapshot that has memory, the new sandbox resumes the captured processes; otherwise it boots cold from the snapshot's disk.
+A restore never changes the original sandbox. It creates a new sandbox with the original's current policy, a fresh identity like a fork child, the original as its parent and the same [lineage](#lineages). The new sandbox is `RESTORING` until it runs. With `--with-memory` and a snapshot that has memory, the new sandbox resumes the captured processes; otherwise it boots cold from the snapshot's disk.
 
 A snapshot records the sandbox's size at the time it was taken (`cpus`, `memoryBytes` and `diskBytes`, `null` on older snapshots), and a restore gets that size by default. An older snapshot without a recorded size restores at the original's current size. A disk restore takes any other size within the [ranges and ceilings](#create-a-sandbox), and its disk shrinks only down to what its files take. A memory restore keeps the snapshot's size and refuses another one with `409 resizeNeedsColdBoot`:
 
@@ -229,6 +272,60 @@ Removing a sandbox deletes its snapshots. They still appear in `zbox snapshot li
 Scheduled snapshots: the sandbox or template policy will snapshot a running sandbox's disk at a set interval and keep a set number of them, so you can go back to an earlier point without taking snapshots by hand.
 :::
 
+## Lineages {#lineages}
+
+A **lineage** is a sandbox together with everything that descends from it: its [forks](#fork-a-sandbox), the forks of those forks, and the sandboxes [restored from its snapshots](#snapshots-and-restore). It lets you find every sandbox that shares a common starting point.
+
+### How lineages are formed {#how-lineages-are-formed}
+
+A sandbox created from a [base or a template](/zbox/images), with `zbox new` or `POST /api/rest/sandbox`, starts a new lineage and has no parent. Two sandboxes from the same template belong to two different lineages.
+
+A fork child and a restored sandbox join the lineage of the sandbox they came from, and record that sandbox as their **parent**.
+
+An [imported](/zbox/export) sandbox has no parent and starts a lineage of its own. The exception is an archive uploaded from a file: the upload gets a lineage, and every import of that upload joins it.
+
+Each sandbox carries both:
+
+| Field | Meaning |
+|---|---|
+| `lineageId` | The lineage the sandbox belongs to. Set at create and never changes. |
+| `parentId` | The sandbox it was forked or restored from. Empty for a sandbox created from a base or a template, and for an imported one. |
+
+`zbox get` shows them as **Lineage** and **Parent**.
+
+A lineage has no name and no status of its own, only an ID and the time it was created. It stays in the workspace while the workspace keeps the record of any of its sandboxes, or an export file of it. After that, [retention](#retention) deletes the lineage with its export records. Objects in a bucket stay.
+
+### List and inspect lineages {#list-and-inspect-lineages}
+
+```bash
+# all lineages in the workspace, newest first
+zbox lineage list
+# a page of 50, then the next one
+zbox lineage list --limit 50
+zbox lineage list --limit 50 --before <last-lineage-id>
+# one lineage by its ID
+zbox lineage get <lineage-id>
+```
+
+`GET /api/rest/lineage-list` pages with `limit` (at most 1000) and `beforeId` like the [sandbox list](/zbox/api#paging-lists), and answers every lineage when you pass no `limit`.
+
+To see the sandboxes of a lineage, filter the sandbox list. Like any `zbox list`, it shows only live sandboxes unless you ask for other [statuses](#sandbox-statuses):
+
+```bash
+# sandboxes of one lineage
+zbox list --lineage <lineage-id>
+# only the removed ones, until retention deletes them
+zbox list --lineage <lineage-id> --status terminated,archived
+# direct children of one sandbox (forks and restores), by ID or name
+zbox list --parent app
+```
+
+`--parent` lists only direct children. To find everything descended from a sandbox, list its lineage.
+
+<a id="export-and-import"></a>
+
+To move a sandbox out of the workspace or into another one, see [export and import](/zbox/export).
+
 ## Remove a sandbox
 
 ```bash
@@ -245,7 +342,7 @@ The sandbox is `TERMINATING` while it is being removed. Removing it again meanwh
 
 Create, park, wake, fork, snapshot, restore, remove, [export and import](/zbox/export) are **operations**: the API accepts the request, answers with an operation and does the work in the background. A fork has one operation for the fork itself and one per child. Renaming, changing TTLs, listing and removing snapshots answer right away.
 
-The CLI waits for them; see [operations](/zbox/access#operations) for `--no-wait` and for waiting through the API.
+The CLI waits for them; see [operations](/zbox/api#operations) for `--no-wait` and for waiting through the API.
 
 ```bash
 # the operations of one sandbox, newest first

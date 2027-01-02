@@ -1,29 +1,329 @@
 ---
-title: PHP Overview
-description: Learn about working with Php with ease in Zerops.
+title: PHP
+description: Run PHP on Zerops. The supported versions, a complete zerops.yaml, the tools in the containers and what is special about PHP.
 ---
 
-import DocCardList from '@theme/DocCardList';
-import Icons from '@theme/Icon';
-import LargeCardList from '@site/src/components/LargeCardList';
-import LargeCard from '@site/src/components/LargeCard';
-import CustomCard from '@site/src/components/CustomCard';
+import data from '@site/static/data.json';
+import UnorderedList from '@site/src/components/UnorderedList';
+import UnorderedCodeList from '@site/src/components/UnorderedCodeList';
 import DeployButton from '@site/src/components/DeployButton';
 
-[PHP ↗](https://www.php.net/), a popular general-purpose scripting language that is especially suited to web development.
+[PHP](https://www.php.net/) is a popular general-purpose scripting language that is especially suited to web development.
 
+## Versions {#versions}
 
-As said, there is no need for coding yet, we have created a [Github repository ↗](https://github.com/zeropsio/recipe-php-hello-world), a **_recipe_**, containing the most simple PHP web application. The repo will be used as a source from which the app will be built.
+Zerops runs:
 
-<CustomCard title="Feel free to deploy the recipe yourself" emoji="🚀">
-  This is the most bare-bones example of PHP running in Zerops — as few libraries as possible,
-  just a simple endpoint with connect, read and write to a Zerops PostgreSQL database.
+<UnorderedList data={data.php.readable} />
 
-  <DeployButton link="php" badgeWidth="200" />
-</CustomCard>
+Zerops has two PHP services, each with a web server included: **PHP+Apache** and **PHP+Nginx**. You write the version with its operating system and web server: as `run.base` in `zerops.yaml`, and as the service `type` in an [import YAML](/references/import), in the format `{os}/php-apache@{version}` or `{os}/php-nginx@{version}`. Names on one line mean the same version.
 
-1. Log in/sign up to [Zerops GUI ↗](https://app.zerops.io)
-2. In the **Projects** box click on **Import a project** and paste in the following YAML config ([source ↗](https://github.com/zeropsio/recipe-php-hello-world/blob/main/import-project/description.yaml)):
+PHP+Apache:
+
+<UnorderedCodeList data={data.php.base.runtime.apache} />
+
+PHP+Nginx:
+
+<UnorderedCodeList data={data.php.base.runtime.nginx} />
+
+The build container has no web server. Its `build.base` is one of:
+
+<UnorderedCodeList data={data.php.base.build} />
+
+To run on Ubuntu instead of Alpine, start the base with `ubuntu/`. See [Choose a base](/agents/choose-runtime-base).
+
+To move a service to another version, see [Change the version of a runtime](/features/upgrade-runtime).
+
+## zerops.yaml {#zerops-yaml}
+
+`zerops.yaml` lies in the root of your repository and tells Zerops how to build and run your app. This is a complete example for PHP:
+
+```yaml
+zerops:
+  # define hostname of your service
+  - setup: app
+    # ==== how to build your application ====
+    build:
+      # REQUIRED. Set the base technology for the build environment:
+      base: alpine/php@latest
+
+      # OPTIONAL. Customize the build environment by installing additional packages
+      # or tools to the base build environment.
+      # prepareCommands:
+      #   - sudo apk add something
+      #   - curl something else
+
+      # OPTIONAL. Build your application
+      buildCommands:
+        - composer install
+
+      # REQUIRED. Select which files / folders to deploy after
+      # the build has successfully finished
+      deployFiles:
+        - vendor
+        - public
+
+      # OPTIONAL. Which files / folders you want to cache for the next build.
+      # Next builds will be faster when the cache is used.
+      # cache: vendor
+
+    # ==== how to run your application ====
+    run:
+      # OPTIONAL. Sets the base technology for the runtime environment:
+      base: alpine/php-apache@latest
+
+      # OPTIONAL. Customize the runtime environment by installing additional
+      # dependencies to the base runtime environment.
+      # prepareCommands:
+      #   - sudo apk add something
+      #   - curl something else
+
+      # OPTIONAL. Run one or more commands each time a new runtime container
+      # is started or restarted. These commands are triggered before
+      # your PHP application is started.
+      # initCommands:
+      #  - rm -rf ./cache
+
+      # OPTIONAL. Customize the folder that will be used as the root of the publicly
+      # accessible web server content. Enter the path relative to the /var/www folder.
+      documentRoot: public
+
+      # OPTIONAL. Sets the custom Nginx or Apache configuration. The file must be deployed in
+      # the runtime container. Enter the path to the file relative to the /var/www folder
+      # siteConfigPath: site_config.tmpl
+```
+
+Every key is explained in the [zerops.yaml reference](/zerops-yaml/specification).
+
+For production, you can leave out the development packages and optimize the autoloader:
+
+```yaml
+buildCommands:
+  - composer install --optimize-autoloader --no-dev
+```
+
+### When a build fails without a clear message {#verbose}
+
+Run the build commands with more output, for example with the verbose option, so that the [build log](/references/logging#build-logs) says more:
+
+```yaml
+buildCommands:
+  - composer install --verbose
+  - composer run build
+```
+
+### Port and start command {#start}
+
+A PHP service doesn't need `run.start`. Zerops starts the web server and PHP-FPM for you.
+
+To run another process next to the web server, such as a queue worker, use [`startCommands`](/zerops-yaml/specification#startcommands-):
+
+```yaml
+zerops:
+  - setup: app
+    run:
+      startCommands:
+        - command: php worker.php
+          name: worker
+```
+
+The web server listens on port `80`. If you set no `run.ports`, Zerops adds the TCP port 80 on its own. To make the web server listen on another port, change [its configuration](#web-server) as well.
+
+## What the containers hold {#containers}
+
+| Container | Contents |
+| --- | --- |
+| Build | Alpine Linux, or Ubuntu when the base starts with `ubuntu/`; the PHP version of `build.base`; [zCLI](/references/cli), the Zerops command-line tool; Composer, Git and wget |
+| Runtime | Alpine Linux, or Ubuntu when the base starts with `ubuntu/`; the PHP version of the service; zCLI; Composer, Git and wget |
+
+If your app needs more, [install it](#extra-packages).
+
+## Read an environment variable {#env-variables}
+
+Your app reads a variable of its own service like this:
+
+```php
+getenv('YOUR_VARIABLE_KEY_HERE');
+```
+
+How to set variables and secrets, and how to read the variables of another service, is in [Environment variables](/features/env-variables).
+
+## Install extra packages {#extra-packages}
+
+You add something to the runtime container of a PHP app when, for example:
+
+- Your app processes images, videos, or files and needs packages such as `imagemagick`.
+- You need additional PHP extensions not included by default.
+- Your Composer packages require system libraries that aren't in the default environment.
+
+Add the commands to `run.prepareCommands`. On a base that starts with `ubuntu/`:
+
+```yaml
+run:
+  prepareCommands:
+    - sudo apt-get install -y imagemagick
+    - composer global require some/package
+```
+
+To use files of your repository in those commands, name them in `build.addToRunPrepare`. On a base that starts with `alpine/`:
+
+```yaml
+build:
+  addToRunPrepare:
+    - composer.json
+    - composer.lock
+run:
+  prepareCommands:
+    - sudo apk add --no-cache imagemagick
+    - sudo apk add --no-cache ffmpeg
+    - composer install --no-dev
+```
+
+How this works, and what to keep in mind, is in [Customize the runtime and the web server](/features/customize-runtime).
+
+## Web server {#web-server}
+
+Two keys in the `run` section of `zerops.yaml` configure the web server:
+
+- **`documentRoot`** sets the folder that the web server serves to the public. The path is relative to `/var/www`, so `documentRoot: public` serves `/var/www/public`. Without it, the web server serves `/var/www`.
+- **`siteConfigPath`** replaces the default Nginx or Apache configuration with your own file. The steps and the rules are in [Use your own web server configuration](/features/customize-runtime#web-server).
+
+Both defaults below use two template variables: `{{.DocumentRoot}}`, the folder set by `documentRoot`, and `{{.PhpSocket}}`, the path to the PHP socket of the PHP version.
+
+### Default Nginx configuration {#default-nginx-configuration}
+
+```
+server {
+    listen 80;
+    listen [::]:80;
+
+    server_name _;
+
+    # Be sure that you set up the correct document root!
+    root {{.DocumentRoot}};
+
+    location ~ \.php {
+        try_files _ @backend;
+    }
+
+    location / {
+        # use this for pretty url
+        try_files $uri /$uri /index.html /index.php$is_args$args;
+    }
+
+    location @backend {
+        fastcgi_pass unix:{{.PhpSocket}};
+        fastcgi_split_path_info ^(.+\.php)(/.*)$;
+        include fastcgi_params;
+
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        fastcgi_param DOCUMENT_ROOT $realpath_root;
+        internal;
+    }
+
+    access_log syslog:server=unix:/dev/log,facility=local1,tag=nginx,severity=info default_short;
+    error_log syslog:server=unix:/dev/log,facility=local1,tag=nginx,severity=error;
+}
+```
+
+### Default Apache configuration {#default-apache-configuration}
+
+```
+<VirtualHost *:80>
+    ServerName localhost
+    DocumentRoot {{.DocumentRoot}}
+    DirectoryIndex index.htm index.html index.shtml index.php index.phtml
+
+    <Directory {{.DocumentRoot}}>
+        Options -Indexes
+        Options FollowSymLinks
+        AllowOverride All
+        Require all granted
+    </Directory>
+
+    <FilesMatch ".php$">
+        <If "-f %{REQUEST_FILENAME}">
+            SetHandler "proxy:unix:{{.PhpSocket}}|fcgi://localhost/"
+        </If>
+    </FilesMatch>
+
+    ErrorLog  "| /usr/bin/logger -tapache -plocal1.err"
+    CustomLog "| /usr/bin/logger -tapache -plocal1.notice" combined
+</VirtualHost>
+```
+
+## PHP settings {#php-settings}
+
+You change `php.ini` directives and PHP-FPM through environment variables.
+Variables in `zerops.yaml` apply with the next deploy. If you set them in the dashboard instead, reload or restart the service to apply them.
+
+### Override php.ini {#php-ini}
+
+A variable named `PHP_INI_` plus the name of the directive overrides that directive. This sets `post_max_size`:
+
+```yaml
+zerops:
+  - setup: app
+    run:
+      base: alpine/php-nginx@8.3
+      envVariables:
+        PHP_INI_post_max_size: 10M
+```
+
+### PHP-FPM {#php-fpm}
+
+PHP-FPM, the FastCGI Process Manager, runs the PHP processes. By default it works in the **dynamic** mode, which changes the number of PHP processes with the load. The default values are:
+
+| Variable | Default |
+| --- | --- |
+| `PHP_FPM_PM` | `dynamic` |
+| `PHP_FPM_PM_MAX_CHILDREN` | `20` |
+| `PHP_FPM_PM_START_SERVERS` | `2` |
+| `PHP_FPM_PM_MIN_SPARE_SERVERS` | `1` |
+| `PHP_FPM_PM_MAX_SPARE_SERVERS` | `3` |
+| `PHP_FPM_PM_MAX_SPAWN_RATE` | `32` |
+| `PHP_FPM_PM_MAX_REQUESTS` | `500` |
+
+To change the dynamic mode, set the variables you need:
+
+```yaml
+zerops:
+  - setup: app
+    run:
+      envVariables:
+        PHP_FPM_PM_MAX_CHILDREN: 30
+        PHP_FPM_PM_START_SERVERS: 5
+        PHP_FPM_PM_MIN_SPARE_SERVERS: 2
+        PHP_FPM_PM_MAX_SPARE_SERVERS: 10
+        PHP_FPM_PM_MAX_REQUESTS: 1000
+```
+
+The **ondemand** mode creates processes only when requests arrive. It suits apps with little traffic:
+
+```yaml
+zerops:
+  - setup: app
+    run:
+      envVariables:
+        PHP_FPM_PM: ondemand
+        PHP_FPM_PM_MAX_CHILDREN: 20
+        PHP_FPM_PM_PROCESS_IDLE_TIMEOUT: 60s
+        PHP_FPM_PM_MAX_REQUESTS: 500
+```
+
+The ondemand mode reads three variables:
+
+- `PHP_FPM_PM_MAX_CHILDREN`: the maximum number of child processes.
+- `PHP_FPM_PM_PROCESS_IDLE_TIMEOUT`: the time after which an idle process ends. The default is `60s`.
+- `PHP_FPM_PM_MAX_REQUESTS`: the number of requests a process handles before it is replaced. The default is `500`.
+
+## Try it with a recipe {#recipe}
+
+A recipe is a ready-made project that you can import. The [PHP recipe](https://github.com/zeropsio/recipe-php-hello-world) holds the most simple PHP web application, with as few libraries as possible.
+
+<DeployButton link="php" />
+
+To import it by hand, paste this YAML into the dashboard ([source](https://github.com/zeropsio/recipe-php-hello-world/blob/main/import-project/description.yml)). The steps are in [Import a project in the dashboard](/features/create-service#import).
 
 ```yaml
 project:
@@ -37,157 +337,20 @@ services:
     enableSubdomainAccess: true
 ```
 
-3. Click on **Import project** and wait until all pipelines have finished.
-
-**That's it, your application is now up and running! :star: Let's check it works:**
-
-1. A _subdomain_ should have been enabled and visible in the project's **IP addressed & Public Routing Overview** box. Its format should look similar to this `https://helloworld-24-8080.prg1.zerops.app`.
-2. Click or the `subdomain` URL to open it in a browser and you should see
+When all pipelines have finished, open the subdomain of the service. It looks like `https://helloworld-24-8080.prg1.zerops.app`. The app answers:
 
 ```
 Hello, World!
 ```
 
-:::tip
-Do you have any questions? Check the step-by-step tutorial, browse the documentation and join our **[Discord](https://discord.gg/zeropsio)** community to get help from our team and other members.
-:::
+## What works the same for every language {#everything-else}
 
-
-## How to start
-
-<DocCardList
-  colSize={6}
-  items={[
-    {
-      type: 'link',
-      href: '/php/how-to/create',
-      label: 'Care for details?',
-      customProps: {
-        icon: Icons['academic-cap-solid'],
-        description:
-          'Dive in all Zerops has to offer for your PHP application.',
-      },
-    },
-  ]}
-/>
-
-## Feature Highlights
-
-<DocCardList
-  colSize={4}
-  items={[
-    {
-      type: 'link',
-      href: '/php/how-to/create',
-      label: 'Create PHP service',
-      customProps: {
-        icon: Icons['php'],
-        description: 'Start with creating a PHP service using GUI or zCLI.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/php/how-to/build-pipeline#add-zeropsyaml-to-your-repository',
-      label: 'zerops.yaml',
-      customProps: {
-        icon: Icons['puzzle'],
-        description:
-          'See a full example of zerops.yaml file to create your own app.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/php/how-to/scaling',
-      label: 'Scaling configuration',
-      customProps: {
-        icon: Icons['adjustments'],
-        description:
-          'Set up scaling of your PHP application so that it runs smoothly while using only necessary resources.',
-      },
-    },
-  ]}
-/>
-
-{" "}
-
-<DocCardList
-  colSize={6}
-  items={[
-    {
-      type: 'link',
-      href: '/php/how-to/build-process#customize-build-environment',
-      label: 'Customize build environment',
-      customProps: {
-        icon: Icons['sparkles'],
-      },
-    },
-    {
-      type: 'link',
-      href: '/php/how-to/customize-runtime',
-      label: 'Customize runtime environment',
-      customProps: {
-        icon: Icons['sparkles-solid'],
-      },
-    },
-  ]}
-/>
-
-## When in doubt, reach out
-
-Don't know how to start or got stuck during the process? You might not be the first one, visit the FAQ section to find out.
-
-In case you haven't found an answer (and also if you have), we and our community are looking forward to hearing from you on Discord.
-
-Have you build something that others might find useful? Don't hesitate to share your knowledge!
-
-<DocCardList
-  colSize={6}
-  items={[
-    /* {
-      type: 'link',
-      href: '/php/faq',
-      label: 'FAQ',
-      customProps: {
-        icon: Icons['chat-bubble-left-right'],
-        description: 'Most common questions in one place.',
-      },
-    }, */
-    {
-      type: 'link',
-      href: 'https://discord.gg/zeropsio',
-      label: 'Discord',
-      customProps: {
-        icon: Icons['discord'],
-        description:
-          'Join our core team and Zerops community on Discord. Ask questions and share your tips with other members.',
-      },
-    },
-  ]}
-/>
-
-## Popular Guides
-
-<DocCardList
-  colSize={6}
-  items={[
-    {
-      type: 'link',
-      href: '/references/cli',
-      label: 'zCLI',
-      customProps: {
-        icon: Icons['command-line'],
-        description:
-          'Get even more out of Zerops with the zCLI command line tool.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/references/networking/vpn',
-      label: 'Zerops VPN',
-      customProps: {
-        icon: Icons['globe-europe'],
-        description: 'Connect to your services easily with Zerops VPN.',
-      },
-    },
-  ]}
-/>
+- [Create a service](/features/create-service): add the service in the dashboard or with zCLI.
+- [zerops.yaml](/zerops-yaml/specification): every key of the file.
+- [How a deploy works](/features/pipeline): deploy from GitHub, GitLab or zCLI, and what a build and a deploy do.
+- [Environment variables](/features/env-variables): set variables and secrets.
+- [Scaling and high availability](/features/scaling): set CPU, RAM, disk and the number of containers.
+- [Logs](/references/logging): read the build and runtime logs.
+- [Public access](/references/networking/public-access): open the app to the internet.
+- [Stop, start, restart and delete a service](/features/manage-service).
+- [Browse the files of a container](/features/file-browser).

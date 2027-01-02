@@ -1,29 +1,159 @@
 ---
-title: .NET overview
-description: Learn about working with Dotnet with ease in Zerops.
+title: .NET
+description: Run .NET on Zerops. The supported versions, a complete zerops.yaml, the tools in the containers and what is special about .NET.
 ---
 
-import DocCardList from '@theme/DocCardList';
-import Icons from '@theme/Icon';
-import LargeCardList from '@site/src/components/LargeCardList';
-import LargeCard from '@site/src/components/LargeCard';
-import CustomCard from '@site/src/components/CustomCard';
+import data from '@site/static/data.json';
+import UnorderedList from '@site/src/components/UnorderedList';
+import UnorderedCodeList from '@site/src/components/UnorderedCodeList';
 import DeployButton from '@site/src/components/DeployButton';
 
+[.NET](https://dotnet.microsoft.com/en-us/) is the free, open-source, cross-platform framework for building modern apps and cloud services.
 
-[.NET ↗](https://dotnet.microsoft.com/en-us/) is the free, open-source, cross-platform framework for building modern apps and powerful cloud services..
+## Versions {#versions}
 
-As said, there is no need for coding yet, we have created a [Github repository ↗](https://github.com/zeropsio/recipe-dotnet-hello-world), a **_recipe_**, containing the most simple .NET web application. The repo will be used as a source from which the app will be built.
+Zerops runs:
 
-<CustomCard title="Feel free to deploy the recipe yourself" emoji="🚀">
-  This is the most bare-bones example of .NET running in Zerops — as few libraries as possible,
-  just a simple endpoint with connect, read and write to a Zerops PostgreSQL database.
+<UnorderedList data={data.dotnet.readable} />
 
-  <DeployButton link="dotnet" badgeWidth="200" />
-</CustomCard>
+You write the version with its operating system: as the `base` in `zerops.yaml`, and as the service `type` in an [import YAML](/references/import). Names on one line mean the same version:
 
-1. Log in/sign up to [Zerops GUI ↗](https://app.zerops.io)
-2. In the **Projects** box click on **Import a project** and paste in the following YAML config ([source ↗](https://github.com/zeropsio/recipe-dotnet-hello-world/blob/main/import-project/description.yaml)):
+<UnorderedCodeList data={data.dotnet.base} />
+
+To run on Ubuntu instead of Alpine, start the base with `ubuntu/`. See [Choose a base](/agents/choose-runtime-base).
+
+To move a service to another version, see [Change the version of a runtime](/features/upgrade-runtime).
+
+## zerops.yaml {#zerops-yaml}
+
+`zerops.yaml` lies in the root of your repository and tells Zerops how to build and run your app. This is a complete example for .NET:
+
+```yaml
+zerops:
+  # define hostname of your service
+  - setup: app
+    # ==== how to build your application ====
+    build:
+      # REQUIRED. Set the base technology for the build environment:
+      base: alpine/dotnet@8
+
+      # OPTIONAL. Customize the build environment by installing additional packages
+      # or tools to the base build environment.
+      # prepareCommands:
+      #   - sudo apk add something
+      #   - curl something else
+
+      # OPTIONAL. Build your application
+      buildCommands:
+        - dotnet build -o app
+
+      # REQUIRED. Select which files / folders to deploy after
+      # the build has successfully finished
+      deployFiles: app
+
+    # ==== how to run your application ====
+    run:
+      # OPTIONAL. Sets the base technology for the runtime environment:
+      base: alpine/dotnet@8
+
+      # OPTIONAL. Sets the internal port(s) your app listens on:
+      ports:
+        # port number
+        - port: 5000
+
+      # OPTIONAL. Customize the runtime .NET environment by installing additional
+      # dependencies to the base .NET runtime environment.
+      # prepareCommands:
+      #   - sudo apk add something
+      #   - curl something else
+
+      # OPTIONAL. Run one or more commands each time a new runtime container
+      # is started or restarted. These commands are triggered before
+      # your .NET application is started.
+      # initCommands:
+      #  - rm -rf ./cache
+
+      # REQUIRED. Your .NET application start command
+      start: cd app && dotnet dnet.dll
+```
+
+Every key is explained in the [zerops.yaml reference](/zerops-yaml/specification).
+
+### When a build fails without a clear message {#verbose}
+
+Run the build commands with more output, for example with the `--verbosity <LEVEL>` option, so that the [build log](/references/logging#build-logs) says more:
+
+```yaml
+buildCommands:
+  - dotnet restore --verbosity detailed
+  - dotnet build --configuration Release
+```
+
+### Port and start command {#start}
+
+The example app listens on port `5000`. Another service of the project reaches it at `app:5000`, see [Private network](/features/access#internal-access).
+
+`run.start` is required for .NET. The example starts the app with `cd app && dotnet dnet.dll`.
+
+## What the containers hold {#containers}
+
+| Container | Contents |
+| --- | --- |
+| Build | Alpine Linux, or Ubuntu when the base starts with `ubuntu/`; the .NET version of `build.base`; [zCLI](/references/cli), the Zerops command-line tool; ASP .NET and Git |
+| Runtime | Alpine Linux, or Ubuntu when the base starts with `ubuntu/`; the .NET version of the service; zCLI; ASP .NET and Git |
+
+If your app needs more, [install it](#extra-packages).
+
+## Read an environment variable {#env-variables}
+
+Your app reads a variable of its own service like this:
+
+```csharp
+Environment.GetEnvironmentVariable("YOUR_VARIABLE_KEY_HERE");
+```
+
+How to set variables and secrets, and how to read the variables of another service, is in [Environment variables](/features/env-variables).
+
+## Install extra packages {#extra-packages}
+
+You add something to the runtime container of a .NET app when, for example:
+
+- Your app processes images, videos, or files and needs packages such as `imagemagick`.
+- Your .NET packages require system libraries that aren't in the default environment.
+- You need additional debugging or profiling tools.
+
+Add the commands to `run.prepareCommands`. On a base that starts with `ubuntu/`:
+
+```yaml
+run:
+  prepareCommands:
+    - sudo apt-get update
+    - sudo apt-get install -y imagemagick
+    - dotnet tool install -g some-global-tool
+```
+
+To use files of your repository in those commands, name them in `build.addToRunPrepare`. On a base that starts with `alpine/`:
+
+```yaml
+build:
+  addToRunPrepare:
+    - *.csproj
+    - nuget.config
+run:
+  prepareCommands:
+    - sudo apk add imagemagick
+    - dotnet restore
+```
+
+How this works, and what to keep in mind, is in [Customize the runtime and the web server](/features/customize-runtime).
+
+## Try it with a recipe {#recipe}
+
+A recipe is a ready-made project that you can import. The [.NET recipe](https://github.com/zeropsio/recipe-dotnet-hello-world) holds the most simple .NET web application, with as few libraries as possible.
+
+<DeployButton link="dotnet" />
+
+To import it by hand, paste this YAML into the dashboard ([source](https://github.com/zeropsio/recipe-dotnet-hello-world/blob/main/import-project/description.yml)). The steps are in [Import a project in the dashboard](/features/create-service#import).
 
 ```yaml
 project:
@@ -37,156 +167,20 @@ services:
     enableSubdomainAccess: true
 ```
 
-3. Click on **Import project** and wait until all pipelines have finished.
-
-**That's it, your application is now up and running! :star: Let's check it works:**
-
-1. A _subdomain_ should have been enabled and visible in the project's **IP addressed & Public Routing Overview** box. Its format should look similar to this `https://helloworld-24-8080.prg1.zerops.app`.
-2. Click or the `subdomain` URL to open it in a browser and you should see
+When all pipelines have finished, open the subdomain of the service. It looks like `https://helloworld-24-8080.prg1.zerops.app`. The app answers:
 
 ```
 Hello, World!
 ```
 
-:::tip
-Do you have any questions? Check the step-by-step tutorial, browse the documentation and join our **[Discord](https://discord.gg/zeropsio)** community to get help from our team and other members.
-:::
+## What works the same for every language {#everything-else}
 
-## How to start
-
-<DocCardList
-  colSize={6}
-  items={[
-    {
-      type: 'link',
-      href: '/dotnet/how-to/create',
-      label: 'Care for details?',
-      customProps: {
-        icon: Icons['academic-cap-solid'],
-        description:
-          'Dive in all Zerops has to offer for your .NET application.',
-      },
-    },
-  ]}
-/>
-
-## Feature Highlights
-
-<DocCardList
-  colSize={4}
-  items={[
-    {
-      type: 'link',
-      href: '/dotnet/how-to/create',
-      label: 'Create .NET service',
-      customProps: {
-        icon: Icons['dotnet'],
-        description: 'Start with creating a .NET service using GUI or zCLI.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/dotnet/how-to/build-pipeline#add-zeropsyaml-to-your-repository',
-      label: 'zerops.yaml',
-      customProps: {
-        icon: Icons['puzzle'],
-        description:
-          'See a full example of zerops.yaml file to create your own app.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/dotnet/how-to/scaling',
-      label: 'Scaling configuration',
-      customProps: {
-        icon: Icons['adjustments'],
-        description:
-          'Set up scaling of your .NET application so that it runs smoothly while using only necessary resources.',
-      },
-    },
-  ]}
-/>
-
-{" "}
-
-<DocCardList
-  colSize={6}
-  items={[
-    {
-      type: 'link',
-      href: '/dotnet/how-to/build-process#customize-build-environment',
-      label: 'Customize build environment',
-      customProps: {
-        icon: Icons['sparkles'],
-      },
-    },
-    {
-      type: 'link',
-      href: '/dotnet/how-to/customize-runtime',
-      label: 'Customize runtime environment',
-      customProps: {
-        icon: Icons['sparkles-solid'],
-      },
-    },
-  ]}
-/>
-
-## When in doubt, reach out
-
-Don't know how to start or got stuck during the process? You might not be the first one, visit the FAQ section to find out.
-
-In case you haven't found an answer (and also if you have), we and our community are looking forward to hearing from you on Discord.
-
-Have you build something that others might find useful? Don't hesitate to share your knowledge!
-
-<DocCardList
-  colSize={6}
-  items={[
-    /* {
-      type: 'link',
-      href: '/dotnet/faq',
-      label: 'FAQ',
-      customProps: {
-        icon: Icons['chat-bubble-left-right'],
-        description: 'Most common questions in one place.',
-      },
-    }, */
-    {
-      type: 'link',
-      href: 'https://discord.gg/zeropsio',
-      label: 'Discord',
-      customProps: {
-        icon: Icons['discord'],
-        description:
-          'Join our core team and Zerops community on Discord. Ask questions and share your tips with other members.',
-      },
-    },
-  ]}
-/>
-
-## Popular Guides
-
-<DocCardList
-  colSize={6}
-  items={[
-    {
-      type: 'link',
-      href: '/references/cli',
-      label: 'zCLI',
-      customProps: {
-        icon: Icons['command-line'],
-        description:
-          'Get even more out of Zerops with the zCLI command line tool.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/references/networking/vpn',
-      label: 'Zerops VPN',
-      customProps: {
-        icon: Icons['globe-europe'],
-        description: 'Connect to your services easily with Zerops VPN.',
-      },
-    },
-  ]}
-/>
+- [Create a service](/features/create-service): add the service in the dashboard or with zCLI.
+- [zerops.yaml](/zerops-yaml/specification): every key of the file.
+- [How a deploy works](/features/pipeline): deploy from GitHub, GitLab or zCLI, and what a build and a deploy do.
+- [Environment variables](/features/env-variables): set variables and secrets.
+- [Scaling and high availability](/features/scaling): set CPU, RAM, disk and the number of containers.
+- [Logs](/references/logging): read the build and runtime logs.
+- [Public access](/references/networking/public-access): open the app to the internet.
+- [Stop, start, restart and delete a service](/features/manage-service).
+- [Browse the files of a container](/features/file-browser).

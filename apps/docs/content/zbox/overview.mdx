@@ -1,55 +1,137 @@
 ---
 title: Zerops Box
 description: Zerops Box runs sandboxes for AI agents on Zerops. A Box Workspace service is a persistent VM in your project that runs each sandbox as a Firecracker microVM.
+hide_table_of_contents: true
 ---
 
-Zerops Box runs **sandboxes for AI agents** on Zerops. A sandbox is a small, isolated Linux machine that can be parked and woken with its memory intact, forked into copies and snapshotted. Give each agent, task or user their own sandbox, and let them run whatever code they need without touching anything else.
+import DocCardList from '@theme/DocCardList';
+import Icons from '@theme/Icon';
 
-Sandboxes live in a **workspace**: one Zerops service of the type **Box Workspace** (`ubuntu/zbox@1`) in your project. It is a managed service, like a database: there is nothing to deploy, no `zerops.yaml` and no pipeline. You pay for the workspace's resources like for any other Zerops service, and the sandboxes inside it cost nothing extra ([pricing](/zbox/pricing)).
+<div className="z-split">
 
-New here? Start with [Getting started](/zbox/getting-started).
+<div>
 
-## How it fits together
+Zerops Box runs **sandboxes for AI agents** on Zerops. It is for developers who need a safe place to run code they don't fully trust, and for teams that build a product on such sandboxes.
 
-```text
-Zerops project
-├── your services (runtimes, databases, ...)
-└── Box Workspace service = one workspace (a VM)
-    ├── port 8080: HTTP API
-    ├── port 8081: sandbox ingress, the ports your sandboxes expose
-    ├── bases, templates and snapshots
-    └── sandboxes, each a Firecracker microVM
+A sandbox is a small, isolated Linux machine that can be parked and woken with its memory intact, forked into copies and snapshotted. Give each agent, task or user their own sandbox, and let them run whatever code they need.
+
+Sandboxes live in a **workspace**: one Zerops service of the type **Box Workspace** (`ubuntu/zbox@1`) in your project. Zerops runs it for you: there is nothing to deploy, no `zerops.yaml` and no pipeline. You pay for the workspace's resources like for any other Zerops service, and the sandboxes inside it cost nothing extra ([pricing](/zbox/pricing)). E2B, Daytona and boat.dev rent out sandboxes one by one, and [the comparison](/zbox/comparison) shows when that suits you better.
+
+</div>
+
+<div>
+
+## Start here
+
+<DocCardList
+  items={[
+    {
+      type: 'link',
+      href: '/zbox/getting-started',
+      label: 'Your first sandbox',
+      customProps: {
+        icon: Icons['rocket-launch'],
+        html: 'Install the zbox CLI, create a workspace and run your first sandbox.',
+      },
+    },
+    {
+      type: 'link',
+      href: '/zbox/api',
+      label: 'Create sandboxes from your code',
+      customProps: {
+        icon: Icons['curly-braces'],
+        html: 'The HTTP API: its address, signed requests, limits and errors.',
+      },
+    },
+    {
+      type: 'link',
+      href: '/zbox/isolation',
+      label: 'Is it safe for untrusted code?',
+      customProps: {
+        icon: Icons['key'],
+        html: 'What separates sandboxes from each other and from your project.',
+      },
+    },
+    {
+      type: 'link',
+      href: '/zbox/faq',
+      label: 'Limits',
+      customProps: {
+        icon: Icons['question-mark'],
+        html: 'The known limits of Zerops Box and short answers to common questions.',
+      },
+    },
+  ]}
+/>
+
+</div>
+
+<div>
+
+## What you do with it {#start}
+
+You create a sandbox, run code in it, start a server, open its port and park the sandbox when it is idle:
+
+```bash
+zbox new app -p 8000
+zbox exec app -- echo hello
+zbox process app -- python3 -m http.server 8000
+zbox open app 8000
+zbox park app
 ```
 
-- The **workspace** is a single VM with the CPU, RAM and disk you give it. It runs the Zerops Box orchestrator, which runs the sandboxes, serves the API on port 8080, and serves the sandbox ports on port 8081 ([workspace as a Zerops service](/zbox/workspace-service), [subdomain access](/zbox/workspace-service#subdomain-access)).
-- You manage the workspace through its **HTTP API**, the **`zbox` CLI**, the **web console** in the Zerops Box app at [box.zerops.io](https://box.zerops.io), or `zbox mcp` for AI agents ([managing and accessing the workspace](/zbox/access)).
+</div>
+
+<div>
+
+## Before you start
+
+Box Workspaces are available [in one region](/zbox/getting-started#create-a-workspace) for now.
+
+Before you run code you don't trust, read [what to lock down](/zbox/isolation).
+
+</div>
+
+<div>
+
+## How it fits together {#how-it-fits-together}
+
+- The **workspace** is a single VM with the CPU, RAM and disk you give it. It runs the Zerops Box orchestrator, which runs the sandboxes, serves the API on port 8080, and serves the sandbox ports on port 8081 ([the Box Workspace service](/zbox/workspace-service), [subdomain access](/zbox/workspace-service#subdomain-access)).
+- You manage the workspace through its **HTTP API**, the **`zbox` CLI**, the **web console** in the Zerops Box app at [box.zerops.io](https://box.zerops.io), or `zbox mcp` for AI agents ([console, key and tokens](/zbox/access), [HTTP API](/zbox/api), [CLI and MCP](/zbox/cli)).
 - Because the workspace sits in your project's private network, sandboxes can reach your other services, such as a database, if you let them ([networking](/zbox/networking)).
 
-If you need a pool of ordinary Zerops containers or VMs, each with its own resources, see [Swarm](/swarm/overview#swarm-or-zerops-box).
+A Firecracker microVM is a very small virtual machine.
 
-## Concepts
+Not sure whether you need a sandbox, a pool of containers or a normal service? See [containers, VMs and sandboxes](/features/container-vs-vm). If you need a pool of ordinary Zerops containers or VMs, each with its own resources, see [Swarm](/swarm/overview#swarm-or-zerops-box).
+
+</div>
+
+<div>
+
+<Diagram name="boxfit" />
+
+</div>
+
+</div>
+
+<a id="whats-in-the-docs"></a>
+
+## The words Box uses {#concepts}
 
 | Concept | What it is |
 |---|---|
-| **Workspace** | One Box Workspace service: the VM that hosts your sandboxes, with one API and one API key. |
-| **Scoped token** | A bearer token that may call only a part of the API, for a backend, a CI job or an agent. Only the API key creates and revokes tokens ([scoped tokens](/zbox/access#scoped-tokens)). |
+| **Workspace** | One Box Workspace service: the VM that hosts your sandboxes, with one API and one API key. Not the same as the [hosted workspace](/zcp/setup/hosted-workspace) of ZCP, where a coding agent works on your project. |
 | **Sandbox** | A Firecracker microVM with its own kernel, memory, disk and network. You run commands in it, open its ports and SSH into it. |
+| **Scoped token** | A bearer token that may call only a part of the API, for a backend, a CI job or an agent. Only the API key creates and revokes tokens ([scoped tokens](/zbox/access#scoped-tokens)). |
 | **Base** | The image a sandbox boots from, pulled from a container registry or a URL, or built from a Dockerfile on the workspace ([images](/zbox/images)). |
 | **Template** | A base with a size and a policy. A **warm** template keeps a booted memory snapshot, so sandboxes made from it resume instead of booting ([templates](/zbox/images#templates)). |
 | **Park and wake** | Parking stops a sandbox and frees its CPU and memory. Waking resumes it, by default from its memory image ([lifecycle](/zbox/lifecycle#park-and-wake)). |
 | **Fork** | Copies of a sandbox that continue from its current state, running processes included unless a copy gets another size ([fork](/zbox/lifecycle#fork-a-sandbox)). |
 | **Snapshot** | A saved disk, optionally with memory, that you restore into a new sandbox ([snapshots](/zbox/lifecycle#snapshots-and-restore)). |
-| **Lineage** | A sandbox together with everything forked or restored from it ([lineages](/zbox/lineages)). |
+| **Lineage** | A sandbox together with everything forked or restored from it ([lineages](/zbox/lifecycle#lineages)). |
 | **Export and import** | An export writes a parked sandbox or a snapshot as one archive, downloaded or uploaded to your bucket. An import creates a new sandbox from it, in the same or another workspace ([export and import](/zbox/export)). |
 | **Policy** | The rules of a sandbox: its ports and who may open them, its egress, its secrets. The workspace and template policies set the limits ([workspace policy](/zbox/workspace-settings#workspace-policy)). |
 | **Port and access mode** | A sandbox's HTTP port, served on a URL of the workspace. Its access mode decides who gets through: members, ticket or token holders, anyone, or only the project ([access modes](/zbox/networking#access-modes)). |
 | **Integration** | An API the credentials proxy calls on a sandbox's behalf, adding a credential the sandbox never sees. **Connectors** are ready-made integrations for Claude Code, GitHub and Codex ([secrets](/zbox/secrets), [connectors](/zbox/connectors)). |
-| **Operation** | A long-running request, such as a create or a park, that you can wait for ([operations](/zbox/access#operations)). |
+| **Operation** | A long-running request, such as a create or a park, that you can wait for ([operations](/zbox/api#operations)). |
 | **Event** | A record of something that happened to a sandbox, readable live or delivered by webhooks ([events and webhooks](/zbox/monitoring)). |
-
-## What's in the docs
-
-- **Get started**: [Getting started](/zbox/getting-started), [Managing and accessing the workspace](/zbox/access) through the console, the API, the CLI and MCP.
-- **Workspace**: [Workspace as a Zerops service](/zbox/workspace-service), [Workspace settings and capacity](/zbox/workspace-settings), [Pricing](/zbox/pricing).
-- **Sandboxes**: [Images: bases and templates](/zbox/images), [Sandbox lifecycle](/zbox/lifecycle), [Running commands in a sandbox](/zbox/commands), [Networking and access](/zbox/networking), [Secrets and the credentials proxy](/zbox/secrets), [Connectors](/zbox/connectors), [Docker in sandboxes](/zbox/docker), [Lineages](/zbox/lineages), [Export and import](/zbox/export).
-- **Operate**: [Events, webhooks, metrics and logs](/zbox/monitoring), [Isolation and security](/zbox/isolation), [FAQ and limitations](/zbox/faq).

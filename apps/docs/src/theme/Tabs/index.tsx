@@ -60,29 +60,48 @@ function TabList({
     }
   };
 
+  // The arrow keys move along the tabs and open the one they reach; Home and End reach the first and the last
   const handleKeydown = (event: React.KeyboardEvent<HTMLLIElement>) => {
-    let focusElement: HTMLLIElement | null = null;
+    const tabs = tabRefs.filter(Boolean) as HTMLLIElement[];
+    const at = tabs.indexOf(event.currentTarget);
+    let to = -1;
 
     switch (event.key) {
-      case 'Enter': {
+      case 'Enter':
+      case ' ': {
+        event.preventDefault();
         handleTabChange(event);
-        break;
+        return;
       }
       case 'ArrowRight': {
-        const nextTab = tabRefs.indexOf(event.currentTarget) + 1;
-        focusElement = tabRefs[nextTab] ?? tabRefs[0]!;
+        to = (at + 1) % tabs.length;
         break;
       }
       case 'ArrowLeft': {
-        const prevTab = tabRefs.indexOf(event.currentTarget) - 1;
-        focusElement = tabRefs[prevTab] ?? tabRefs[tabRefs.length - 1]!;
+        to = (at - 1 + tabs.length) % tabs.length;
+        break;
+      }
+      case 'Home': {
+        to = 0;
+        break;
+      }
+      case 'End': {
+        to = tabs.length - 1;
         break;
       }
       default:
-        break;
+        return;
     }
 
-    focusElement?.focus();
+    event.preventDefault();
+    const tab = tabs[to];
+    const value = tabValues[to]?.value;
+    if (!tab || value === undefined) return;
+    tab.focus();
+    if (value !== selectedValue) {
+      blockElementScrollPositionUntilNextRender(tab);
+      selectValue(value);
+    }
   };
 
   const changeTabSelectorCoordinates = (selectedTab) => {

@@ -1,90 +1,54 @@
 import React, { type ReactNode } from 'react';
 import clsx from 'clsx';
 
+import Translate from '@docusaurus/Translate';
 import type { Props } from '@theme/Admonition/Layout';
 
-function AdmonitionContainer({
-  className,
-  children,
-  type,
-}: Pick<Props, 'type' | 'className'> & { children: ReactNode }) {
+// The look of a note is in css/zerops.css (.alert): a wash in the colour of its kind, the name of the kind above.
+function AdmonitionContainer({ className, children }: Pick<Props, 'className'> & { children: ReactNode }) {
   return (
-    <div
-      className={clsx(
-        'p-1 border border-solid rounded shadow-none',
-        (type === 'note' || type === 'info' || type === 'tip') &&
-          (type === 'tip'
-          ? 'bg-blue-50 border-blue-100 dark:bg-[#1D1D20] dark:border-slate-800'
-            : 'bg-medusa-tag-neutral-bg border-medusa-tag-neutral-border'),
-        (type === 'danger' || type === 'warning' || type === 'caution') &&
-          'bg-medusa-tag-red-bg border-medusa-tag-red-border',
-        '[&_a]:no-underline [&_a]:text-medusa-fg-interactive hover:[&_a]:text-medusa-fg-interactive-hover ',
-        'mb-2 alert',
-        className
-      )}
-    >
-      <div className={clsx('flex')}>{children}</div>
+    <div className={clsx('alert', className)}>
+      <div>{children}</div>
     </div>
   );
 }
 
-function AdmonitionHeading({ icon }: Pick<Props, 'icon'>) {
-  return <span className={clsx('inline-block h-1.5 w-1.5 mr-1')}>{icon}</span>;
+// What each kind of note is called. The name stands above every note, so the kind is said in a word and not by
+// the colour alone; a title of the note's own follows it on a line of its own.
+const KINDS: Record<string, string> = {
+  note: 'Note',
+  tip: 'Tip',
+  info: 'Info',
+  important: 'Important',
+  caution: 'Caution',
+  warning: 'Warning',
+  danger: 'Danger',
+};
+
+/** A title the page wrote itself, and not the name of the kind that a note gets when it has none. */
+function isOwnTitle(title: ReactNode, type: string): boolean {
+  if (!title) return false;
+  if (typeof title === 'string') return title.trim().toLowerCase() !== type;
+  return !(React.isValidElement(title) && title.type === Translate);
 }
 
-function AdmonitionContent({
-  children,
-  title,
-  type,
-}: Pick<Props, 'children' | 'title' | 'type'>) {
+function AdmonitionContent({ children, title, type }: Pick<Props, 'children' | 'title' | 'type'>) {
   return children ? (
-    <div
-      className={clsx(
-        (type === 'note' || type === 'info' || type === 'tip') &&
-          (type === 'tip'
-            ? 'text-blue-900 dark:text-slate-100'
-            : 'text-medusa-tag-neutral-text'),
-        (type === 'danger' || type === 'warning' || type === 'caution') &&
-          'text-medusa-tag-red-text',
-        'text-medium flex-1 [&>*:last-child]:mb-0',
-        '[&>p>code]:px-0.5 [&>p>code]:text-code-label'
-      )}
-    >
-      {title && (
-        <span className="txt-compact-medium-plus block mb-0.125">
-          {transformAdmonitionTitle(title)}
-        </span>
-      )}
+    <div>
+      <span className="z-note__kind">{KINDS[type] ?? type}</span>
+      {isOwnTitle(title, type) && <strong className="z-note__title">{title}</strong>}
       {children}
     </div>
   ) : null;
 }
 
 export default function AdmonitionLayout(props: Props): JSX.Element {
-  const { type, icon, children, className, title } = props;
+  const { type, children, className, title } = props;
   return (
-    <AdmonitionContainer type={type} className={className}>
-      <AdmonitionHeading icon={icon} />
+    <AdmonitionContainer className={className}>
       <AdmonitionContent title={title} type={type}>
         {children}
       </AdmonitionContent>
     </AdmonitionContainer>
   );
-}
-
-function transformAdmonitionTitle<T = unknown>(title: T): T | string {
-  if (typeof title !== 'string') {
-    return title;
-  }
-  switch (title) {
-    case 'note':
-    case 'tip':
-    case 'danger':
-    case 'warning':
-    case 'info':
-    case 'caution':
-      return title.charAt(0).toUpperCase() + title.substring(1);
-    default:
-      return title;
-  }
 }

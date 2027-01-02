@@ -118,6 +118,7 @@ import IconPuzzleSolid from './PuzzleSolid';
 import IconNextjs from './Nextjs';
 import IconFlagMini from './FlagMini';
 import IconBeaker from './Beaker';
+import { Mark } from '../../components/Look';
 import IconZeropsBox from './ZeropsBox';
 import IconGitHub from './GitHub';
 import IconNestjs from './Nestjs';
@@ -151,7 +152,6 @@ import IconKafka from './Kafka';
 import IconValkey from './Valkey';
 import IconAlpine from './Alpine';
 import IconFirewall from './Firewall';
-import IconMate from './Mate';
 import IconZerops from './Zerops';
 import IconDatabase from './Database';
 import IconCloudOk from './CloudOk';
@@ -331,7 +331,9 @@ export default {
   kafka: IconKafka,
   valkey: IconValkey,
   alpine: IconAlpine,
-  mate: IconMate,
+  cloud: () => <Mark name="cloud" size={20} />,
+  mate: () => <Mark name="mate" size={20} />,
+  box: () => <Mark name="box" size={20} />,
   zerops: IconZerops,
   database: IconDatabase,
   cloudok: IconCloudOk,

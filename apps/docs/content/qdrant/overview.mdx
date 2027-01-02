@@ -1,30 +1,38 @@
 ---
 title: Qdrant
-desc: Production-ready Qdrant vector database in Zerops platform with managed infrastructure, automatic cluster configuration, and built-in high availability.
+description: What is true only for Qdrant on Zerops, the vector database, its versions, modes, API keys, ports, secret rotation and backups.
 ---
 
 import UnorderedList from '@site/src/components/UnorderedList';
 import UnorderedCodeList from '@site/src/components/UnorderedCodeList';
 import data from '@site/static/data.json';
 
-[Qdrant](https://qdrant.tech/) in Zerops provides a fully managed vector database solution designed for AI applications. Focus on building vector search features while we handle infrastructure maintenance, high availability, and data protection.
+[Qdrant](https://qdrant.tech/) on Zerops is a fully managed vector database. If your data is already in PostgreSQL, its [pgvector extension](/postgresql/overview#extensions) may do without a second service.
 
-## Supported Versions
+To add one to your project, see [Create a Qdrant service](#create).
 
-Currently supported Qdrant versions:
+## Versions {#versions}
+
+Zerops runs:
+
 <UnorderedList data={data.qdrant.readable}/>
 
-Import configuration version:
+In an import YAML, write the type as:
+
 <UnorderedCodeList data={data.qdrant.import}/>
 
-## Deployment Modes
+## Modes {#deployment-modes}
 
-#### Non-HA Mode
+<Diagram name="modes" />
+
+### Single (non-HA) {#non-ha-mode}
+- The type `qdrant:single@N`
 - Single node setup ideal for development and non-production projects
 - Unavailable during [maintenance](/help/maintenance#who-is-affected) of its server
 - Simple deployment and management
 
-#### HA Cluster
+### Highly available (HA) cluster {#ha-cluster}
+- The type `qdrant:ha@N`
 - Automatically configured with 3 nodes
 - Recommended for production environments
 - Built-in data replication across nodes
@@ -32,32 +40,12 @@ Import configuration version:
   - Can be disabled by setting `automaticClusterReplication` to `false`
 - Automatic cluster recovery and node replacement in case of failures
 
-## Data Backup
-
-Qdrant backups are created using native snapshotting:
-
-- **Format**: `.snapshot` (compressed)
-- **Tooling**: Native snapshotting
-- **Source**: Taken from the primary node (leader in HA clusters)
-
-For backup configuration, scheduling, retention policies, and management options, see the [Zerops Backups](/features/backup) documentation.
-
-### Restoring Backups
-
-To restore a Qdrant backup:
-
-1. **Download** the backup file (`.snapshot`) from the Zerops UI
-2. **Prepare** your target environment (clean existing collections or use a new instance)
-3. **Restore** using the Qdrant API. Use the snapshot restore endpoint to import the snapshot file. Follow the [official Qdrant documentation](https://qdrant.tech/documentation/database-tutorials/create-snapshot/#restore-from-snapshot) for detailed snapshot restore procedures.
-
-For assistance with the restoration process, contact Zerops support.
-
-## Network Architecture & Access
+## Connect {#network-architecture--access}
 
 Qdrant can be accessed only from services within the same project, public access is not available.
 
-### API Keys
-API key authentication is required for both HTTP and gRPC API calls. Include the key in your request headers. The keys are automatically generated when the Qdrant service is created and can be found in the service's environment variables:
+### API keys {#api-keys}
+API key authentication is required for both HTTP and gRPC API calls. Include the key in your request headers. Qdrant reads it from the `api-key` header, see [Qdrant's security guide](https://qdrant.tech/documentation/guides/security/#authentication). The keys are automatically generated when the Qdrant service is created and can be found in the service's environment variables:
 
 - **`apiKey`:** Full access API key for administrative operations (creating collections, indexing)
 - **`readOnlyApiKey`:** Restricted API key for search operations
@@ -70,9 +58,18 @@ API key authentication is required for both HTTP and gRPC API calls. Include the
 - **Port:** `6334`
 - **gRPC Connection String:** Available as `grpcConnectionString` environment variable or construct using `tcp://${hostname}:${grpcPort}`
 
-## Rotating secrets
+In the `zerops.yaml` of a service that uses Qdrant, here with the hostname `vectors`:
 
-[Rotating secrets](/features/env-variables#rotating-secrets) describes when and how to rotate, and what to do when it goes wrong. This section covers what is specific to Qdrant.
+```yaml title="zerops.yaml"
+run:
+  envVariables:
+    QDRANT_URL: ${vectors_connectionString}
+    QDRANT_API_KEY: ${vectors_apiKey}
+```
+
+## Rotating secrets {#rotating-secrets}
+
+[Rotating secrets](/features/env-variables#rotating-secrets) describes when and how to rotate, and what to do when it goes wrong.
 
 ### What is rotated
 
@@ -83,12 +80,19 @@ Nothing else in the Qdrant configuration is changed.
 
 ### During the rotation
 
-| | Single-node | HA |
-|---|---|---|
-| Qdrant | restarts once | restarts node by node, each node after the previous one is ready again |
-| Open connections | are closed | to a node are closed when that node restarts |
-| Requests | fail until Qdrant has loaded its collections | are routed to the running nodes |
-| Keys | only the new keys are accepted after the restart | a restarted node accepts only the new keys, the other nodes only the old ones |
+**Single node**
+
+- Qdrant: restarts once.
+- Open connections: are closed.
+- Requests: fail until Qdrant has loaded its collections.
+- Keys: only the new keys are accepted after the restart.
+
+**HA**
+
+- Qdrant: restarts node by node, each node after the previous one is ready again.
+- Open connections: to a node are closed when that node restarts.
+- Requests: are routed to the running nodes.
+- Keys: a restarted node accepts only the new keys, the other nodes only the old ones.
 
 ### Good to know
 
@@ -98,8 +102,32 @@ Nothing else in the Qdrant configuration is changed.
 - **If a node doesn't become ready in time, the rotation goes on with the next node.** It then fails with the message that the secrets were rotated, but part of the service was left in an inconsistent state. The new keys are stored and valid. Wait until the service is healthy. If a node still accepts the old keys then, run the rotation again.
 - **A backup that starts during the rotation can fail.** Run it again.
 
-## Support
+## Backups {#data-backup}
 
-For advanced configurations or custom requirements:
-- Join our [Discord community](https://discord.gg/zeropsio)
-- Contact support via [email](mailto:support@zerops.io)
+Qdrant backups are created using native snapshotting:
+
+- **Format**: `.snapshot` (compressed)
+- **Tooling**: Native snapshotting
+- **Source**: Taken from the primary node (leader in HA clusters)
+
+For backup configuration, scheduling, retention policies, and management options, see the [Zerops Backups](/features/backup) documentation.
+
+### Restore a backup {#restoring-backups}
+
+1. **Download** the backup file (`.snapshot`): in the service detail, open **Backups List & Configuration**, click the three dots of the backup and choose **Download backup**
+2. **Prepare** your target environment (clean existing collections or use a new instance)
+3. **Restore** using the Qdrant API. Use the snapshot restore endpoint to import the snapshot file. Follow the [official Qdrant documentation](https://qdrant.tech/documentation/database-tutorials/create-snapshot/#restore-from-snapshot) for detailed snapshot restore procedures.
+
+For assistance with the restoration process, contact [Zerops support](/help/contacts).
+
+## Create a Qdrant service {#create}
+
+Create it [in the dashboard](/features/create-service#managed-service) or [with zCLI](/features/create-service#zcli), as any other managed service. In an import YAML it looks like this:
+
+```yaml
+services:
+  - hostname: vectors
+    type: qdrant:ha@1.12
+```
+
+To stop, start or delete the service, see [Stop, start, restart and delete a service](/features/manage-service).

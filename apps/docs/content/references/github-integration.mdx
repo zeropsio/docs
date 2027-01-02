@@ -1,122 +1,90 @@
 ---
-title: Integrating your GitHub repository
-description: Learn how to integrate your GitHub repositories with Zerops
+title: Deploy from GitHub or GitLab
+description: Connect a GitHub or GitLab repository to a service, so that a push or a tag builds and deploys your app. Or deploy from GitHub Actions or GitLab CI/CD.
 ---
 
-Discover how to seamlessly integrate your GitHub repository with Zerops for automated builds and deployments.
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
 
-You can choose between two powerful integration approaches: direct integration through the Zerops GUI for straightforward setup, or GitHub Actions for more customized deployment workflows.
+There are two ways to make a push to GitHub or GitLab build and deploy your app on Zerops Cloud. Connect the repository in the dashboard, and Zerops builds on every push or tag. Or deploy from your own CI, GitHub Actions or GitLab CI/CD, when the deploy has to wait for tests or approvals.
 
-This guide walks you through both integration methods, helping you choose and implement the approach that best fits your team's needs.
+<Diagram name="repo" />
 
----
+| | GitHub | GitLab |
+| --- | --- | --- |
+| Connect in the dashboard | Yes | Yes |
+| Triggers | New tag, push to branch | New tag, push to branch |
+| Deploy from your own CI | The [Zerops action](#github-actions) | A job with [zCLI](#gitlab-ci) |
+| Where you see a failed webhook | **Settings** > **Webhooks** > the Zerops webhook > **Recent Deliveries** | **Settings** > **Webhooks** > edit the Zerops webhook > recent events |
+| Access to an organization | [Granted separately](#github-organizations) | Not needed |
 
-## Prerequisites
+## Before you start
 
-Before starting the integration process, ensure your repository contains a valid `zerops.yaml` configuration file located in the root directory. This file is essential for defining the build, deploy, and run processes.
-For detailed information on how to create or modify this file, refer to the [Zerops YAML configuration](/zerops-yaml/specification) guide.
+The repository needs a valid [`zerops.yaml`](/zerops-yaml/specification) in its root directory. It tells Zerops how to build, deploy and run your app.
 
----
+## Connect the repository in the dashboard {#connect}
 
-## Integration via Zerops GUI
+1. Open the service in the [Zerops dashboard](https://app.zerops.io/) and choose **Pipelines & CI / CD settings** from the left menu.
 
-Follow these steps to connect your GitHub repository directly with Zerops:
+   <Shot name="connect-repository" alt="The section for connecting a repository, with a button for GitHub and one for GitLab" />
 
-1. **Access Service Settings**
+2. Click **Connect with a GitHub repository** or **Connect with a GitLab repository**. GitHub or GitLab asks you to authorize Zerops. Grant the access, so that Zerops can manage webhooks and fetch your code. A webhook is the message the repository sends to Zerops when you push.
+3. Choose the repository.
+4. Choose the trigger, which is the event that starts a build:
+   - **New Tag** builds when you push a new tag. This is the recommended trigger for production. You can add a regular expression that the tag name has to match, for example `^v\d+`.
+   - **Push to Branch** builds on every push to one branch, such as `main` or `develop`. You can tick **Trigger once after the activation?** to start one build right after you connect. The branch must already contain `zerops.yaml`.
+5. If the [setup](/zerops-yaml/specification#setup-) name in `zerops.yaml` differs from the hostname of the service, enter the setup name in the form.
+6. Click **Activate pipeline trigger**.
 
-   - Log into the [**Zerops GUI**](https://app.zerops.io/)
-   - Select the relevant service from your dashboard.
-   - In the left-hand menu, navigate to **Pipelines & CI / CD settings**.
+From now on, a push that matches the trigger starts a build. [How a deploy works](/features/pipeline) says what happens next.
 
-2. **Connect to GitHub**
+### What Zerops does with your code {#your-code}
 
-   - Click **Connect with a GitHub repository**
-   - You'll be prompted to authorize Zerops to access your GitHub account.
-   - Grant the necessary permissions for Zerops to manage webhooks and fetch your code.
+Zerops needs full access to the repository to set up the webhook and download the code. It downloads the code into a build container and [deletes that container](/features/pipeline#build-phase) when the build ends. It keeps the result of the build, which is the files that `deployFiles` in your `zerops.yaml` names.
 
-:::note
-Zerops requires full access to your repository in order to configure webhooks and pull the latest code changes. However, Zerops does not store your source code unless explicitly specified by you.
-:::
-
-3. **Select Repository and Trigger**
-
-   - Choose the GitHub repository you'd like to integrate with Zerops.
-   - Configure the trigger that will initiate a build:
-     - **New Tag**: Builds are triggered whenever a new tag is created. This is the recommended option for production deployments.
-       - You can optionally add a regular expression (regex) to filter specific tags.
-     - **Push to Branch**: Builds are triggered on every push to a specified branch, such as `main` or `develop`.
-   - With **Push to Branch**, you can tick **Trigger once after the activation?** to start one build right after you connect the repository. The branch must already contain `zerops.yaml`.
-   - If the [setup](/zerops-yaml/specification#setup-) name in `zerops.yaml` differs from the service hostname, enter the setup name in the form.
-
-4. **Finalize Setup**
-
-   - Click **Activate pipeline trigger** to complete the integration process.
-   - Your GitHub repository is now connected, and builds will be triggered based on the configured triggers.
-
-### Why a push didn't start a build
+### Why a push didn't start a build {#no-build}
 
 A push starts a build only when it matches the trigger. See [which pushes start a pipeline](/features/pipeline#which-pushes-start-a-pipeline).
 
-If a push matches the trigger but the build can't start, Zerops [notifies you](/features/pipeline#pipeline-notifications) with an error notification and an email.
-The same error is in the response to the webhook. In your repository, open **Settings** > **Webhooks**, select the Zerops webhook and open **Recent Deliveries**.
+If a push matches the trigger but the build can't start, Zerops [notifies you](/features/pipeline#pipeline-notifications) with an error notification and an email. The same error is in the response to the webhook:
 
-<figure style={{ textAlign: 'center', margin: '1rem 0' }}>
-  <img
-    src="/img/gui/github-integration.webp"
-    alt="image"
-    width="90%"
-    height="auto"
-  />
-</figure>
+- **GitHub:** in your repository, open **Settings** > **Webhooks**, select the Zerops webhook and open **Recent Deliveries**.
+- **GitLab:** in your project, open **Settings** > **Webhooks**, edit the Zerops webhook and look at its recent events.
 
----
+### Skip the build for one commit {#skip}
 
-### Skip the automatic pipeline once
+Add `[ci skip]` or `[skip ci]` to the commit message. Upper and lower case don't matter.
 
-To ensure that a pipeline is not triggered by a specific commit, add `[ci skip]` or `[skip ci]` to the commit message. It is case insensitive.
+The repository still shows a successful delivery of the webhook. The webhook is sent, and Zerops does nothing with it.
 
-:::note
-You will still see a successful delivery of a webhook in your GitHub repository as a webhook is actually triggered, but with no action.
-:::
+### Let Zerops into a GitHub organization {#github-organizations}
 
----
+To let Zerops access the repositories of an organization, click **Grant** next to the organization in your [GitHub application settings](https://github.com/settings/connections/applications/4408deded6c1fed7193c).
 
-### Disconnecting Your Repository
+### Disconnect the repository {#disconnect}
 
-To disconnect your GitHub repository from Zerops:
+1. Open the service.
+2. Choose **Pipelines & CI / CD settings** from the left menu.
+3. Click **Stop automatic build trigger**.
 
-1. Navigate to the **Service Details** page for the relevant service
-1. Select **Pipelines & CI / CD settings** from the menu.
-1. Click **Stop automatic build trigger**
+This removes the webhook from the repository and deletes the settings of the integration. Pushes to the repository no longer start a build.
 
-**This action will remove the GitHub webhook and delete the associated integration configuration, effectively halting automated builds from this repository.**
+## Deploy from your own CI {#ci}
 
-<figure style={{ textAlign: 'center', margin: '1rem 0' }}>
-  <img
-    src="/img/screenshots/cancel_running_build.png"
-    alt="image"
-    width="90%"
-    height="auto"
-  />
-</figure>
+Use this instead of the connection above when a deploy has to wait for other steps, or when you want the deploy in the same place as your tests.
 
-### Authorizing Access to Organizations
+Both ways need two things from Zerops:
 
-If you want to authorize Zerops to access a specific organization, you can do so by clicking on the **Grant** from [GitHub Applications Settings](https://github.com/settings/connections/applications/4408deded6c1fed7193c).
+- **An access token.** Create it in [**Settings** > **Access Token Management**](https://app.zerops.io/settings/token-management). The token can do what its [access level](/features/access-tokens) allows, so give it access to the one project it deploys to. Keep it in the secrets of your CI and never commit it.
+- **The ID of the service.** Open the service, open the three dots menu and choose **Copy Service ID**. It is also in the address of the service: `https://app.zerops.io/service-stack/<your-service-id>/dashboard`.
 
----
+### GitHub Actions {#github-actions}
 
-## GitHub Workflow Integration
+1. In your repository, open **Settings** > **Secrets and variables** > **Actions** > **Repository secrets** and add the token as a secret named `ZEROPS_TOKEN`.
+2. Create `.github/workflows/deploy.yaml`:
 
-As an alternative to direct integration, you can use GitHub Actions to manage your deployments. This approach gives you more control over your deployment workflow and allows integration with other CI/CD processes.
-
-### GitHub Workflow using Zerops Actions
-
-1. **Create Workflow Configuration**
-
-   Create a new file at `.github/workflows/deploy.yaml` in your repository:
-
-   Basic example:
+   <Tabs>
+   <TabItem value="branch" label="On a push to a branch" default>
 
    ```yaml
    name: Deploy to Zerops
@@ -141,7 +109,8 @@ As an alternative to direct integration, you can use GitHub Actions to manage yo
              service-id: your-service-id
    ```
 
-   Example with tag matching:
+   </TabItem>
+   <TabItem value="tag" label="On a tag">
 
    ```yaml
    name: Deploy to Zerops on Tag
@@ -166,56 +135,55 @@ As an alternative to direct integration, you can use GitHub Actions to manage yo
              service-id: your-service-id
    ```
 
-2. **Generate Access Token**
+   </TabItem>
+   </Tabs>
 
-   - Navigate to [**Settings > Access Token Management**](https://app.zerops.io/settings/token-management) in your Zerops dashboard
-   - Generate a new access token with appropriate permissions
-   - Copy this token for use in GitHub secrets
+See the [GitHub Actions documentation](https://docs.github.com/en/actions) for the rest of the workflow file.
 
-3. **Locate Service ID**
+### GitLab CI/CD {#gitlab-ci}
 
-   - Go to your service dashboard and click the three dots menu → **Copy Service ID**
-   - Alternatively, find it in your service URL: `https://app.zerops.io/service-stack/<your-service-id>/dashboard`
+The job deploys with [zCLI](/references/cli), the Zerops command line.
 
-4. **Configure GitHub Secrets**
+1. In GitLab, open **Settings** > **CI/CD** > **Variables** and add the token as a masked variable named `ZEROPS_TOKEN`. zCLI logs in with this variable by itself, so the job doesn't need `zcli login`.
+2. Add the ID of the service as a variable named `ZEROPS_SERVICE_ID`.
+3. Add a job to `.gitlab-ci.yml`:
 
-   - Go to your GitHub repository settings
-   - Navigate to **Settings** > **Secrets and variables** > **Actions** > **Repository secrets**
-   - Add a new secret named `ZEROPS_TOKEN` with your access token value
+   ```yaml
+   deploy:
+     stage: deploy
+     image: ubuntu:latest
+     script:
+       - apt-get update && apt-get install -y curl git
+       - curl -L https://zerops.io/zcli/install.sh | sh
+       - export PATH="$HOME/.local/bin:$PATH"
+       - zcli push --service-id "$ZEROPS_SERVICE_ID"
+     only:
+       - main
+   ```
 
-:::note
-Keep your access token secure and never commit it directly to your repository. The token provides administrative access to your Zerops resources.
-:::
+- The install script puts zCLI into `$HOME/.local/bin`, which isn't on the `PATH` in the `ubuntu:latest` image. That is why the job adds it.
+- zCLI needs `git` to package your code, unless you pass `--no-git`.
+- If the setup name in `zerops.yaml` differs from the hostname of the service, add `--setup <name>`.
 
-For more information about GitHub Actions, refer to the [official GitHub Actions documentation](https://docs.github.com/en/actions).
+See [zcli push](/references/zcli/commands#service-push) for all flags.
 
----
+## An environment for every branch and pull request {#full-lifecycle}
 
-## Advanced: Full Lifecycle Automation
+The workflows above deploy one service. The [zerops-showcase-deploy](https://github.com/zeropsio/zerops-showcase-deploy) repository goes further. It is a working example built only on GitHub Actions and the Zerops API, without zCLI, that you can clone as a start for your own pipeline.
 
-:::tip Reference repository
-A complete, working example of this pattern is available at [zerops-showcase-deploy](https://github.com/zeropsio/zerops-showcase-deploy), a deployment orchestrator built entirely on GitHub Actions and the Zerops API, no Zerops CLI required. Clone it as a starting point for your own multi-environment pipeline.
-:::
+| You do this | The pipeline does this | It lasts |
+| --- | --- | --- |
+| Push to a feature branch | Creates a complete environment of its own | Until the branch is deleted |
+| Open or update a pull request to `stage` | Creates a complete preview environment of its own | Until the pull request is closed |
+| Merge a pull request into `stage` | Deploys the app code to the shared stage environment | Permanently, the data stays |
+| Push or merge to `main` | Deploys the app code to production | Permanently, the data stays |
 
-The workflow above deploys a single service on push to one branch. This reference repo extends that into a full lifecycle: every feature branch gets its own isolated environment, every PR gets a preview, and stage and prod stay permanent with their data intact across deploys.
+The permanent environments keep their databases, caches, queues and storage across every deploy. Only the app code changes. The temporary ones are created from nothing and removed when they are no longer needed, so every developer gets a copy of the whole stack without cleaning up by hand.
 
-### What it sets up
+Previews of pull requests need a `stage` branch as the target of the pull request. The setup guide of the repository says how to create it.
 
-| You do this                 | Pipeline creates                                   | Lifetime                    |
-| --------------------------- | -------------------------------------------------- | --------------------------- |
-| Push to a feature branch    | A full isolated environment                        | Until the branch is deleted |
-| Open/update a PR to `stage` | A full isolated preview environment                | Until the PR is closed      |
-| Merge a PR into `stage`     | Redeploys app code to the shared stage environment | Permanent, data preserved   |
-| Push/merge to `main`        | Redeploys app code to production                   | Permanent, data preserved   |
+**How it differs from the workflows above.** Those deploy one service into one project. This example manages whole projects: it checks whether a project exists for the branch or pull request, creates one from an import template if not, and deploys to it. It never deletes or re-creates the services of a permanent environment. Only temporary environments are removed.
 
-Permanent environments keep their databases, caches, queues, and storage across every deploy, only the application code gets updated. Ephemeral environments are created from scratch and torn down automatically when no longer needed, so every developer gets their own isolated copy of the full stack without manual cleanup.
+It is an example, not a service that Zerops runs. You own the repository, the GitHub Actions minutes and the calls it makes to the Zerops API for you.
 
-PR previews require a `stage` branch as the pull request target; the repo's setup guide covers creating it.
-
-### How it differs from the basic workflow above
-
-The basic GitHub Actions setup deploys one service to one Zerops project. This pattern manages entire **projects** programmatically instead: it checks whether a project for a given branch or PR already exists, creates one from an import template if not, and deploys to it. The key safeguard is that it never deletes or recreates infrastructure on permanent environments, only ephemeral ones get torn down. This is a reference implementation, not a Zerops-managed service, so you own the repo, the GitHub Actions minutes, and the Zerops API calls it makes on your behalf.
-
-:::tip Full setup guide
-Required secrets, customizing the project template for your own services, and the complete workflow reference are all covered in the [repo's README](https://github.com/zeropsio/zerops-showcase-deploy#readme).
-:::
+The secrets it needs, how to fit the project template to your services and the full list of workflows are in the [README of the repository](https://github.com/zeropsio/zerops-showcase-deploy#readme).

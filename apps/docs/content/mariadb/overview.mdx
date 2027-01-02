@@ -1,153 +1,327 @@
 ---
-title: MariaDB overview
-description: Learn about working with MariaDB with ease in Zerops.
+title: MariaDB
+description: What is true only for MariaDB on Zerops, its version, modes, connection details, tools, backups, and how the cluster in HA mode behaves.
 ---
 
-import DocCardList from '@theme/DocCardList';
-import Icons from '@theme/Icon';
-import LargeCardList from '@site/src/components/LargeCardList';
-import LargeCard from '@site/src/components/LargeCard';
+import data from '@site/static/data.json';
+import UnorderedList from '@site/src/components/UnorderedList';
+import UnorderedCodeList from '@site/src/components/UnorderedCodeList';
+import ResourceTable from '/src/components/ResourceTable';
 
-[MariaDB ↗](https://mariadb.org/) is one of the most popular open source relational databases. It’s made by the original developers of MySQL and guaranteed to stay open source.
+[MariaDB](https://mariadb.org/) is one of the most popular open source relational databases. It's made by the original developers of MySQL, is compatible with MySQL and guaranteed to stay open source.
 
-## Feature Highlights
+To add one to your project, see [Create a MariaDB service](#create).
 
-<DocCardList
-  colSize={4}
-  items={[
-    {
-      type: 'link',
-      href: '/mariadb/how-to/create',
-      label: 'Create MariaDB service',
-      customProps: {
-        icon: Icons['computer-desktop'],
-        description: 'Start with creating a MariaDB service using GUI or zCLI.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/mariadb/how-to/create#full-example',
-      label: 'Import config file',
-      customProps: {
-        icon: Icons['puzzle'],
-        description: 'Use an example config file to import your own app.',
-      },
-    },
-  ]}
-/>
+## Versions {#versions}
 
-### Connect to MariaDB service
+Zerops runs:
 
-<DocCardList
-  colSize={4}
-  items={[
-    {
-      type: 'link',
-      href: '/mariadb/how-to/manage',
-      label: 'Manage users and databases',
-      customProps: {
-        icon: Icons['circle-stack'],
-      },
-    },
-    {
-      type: 'link',
-      href: '/mariadb/how-to/connect#connect-to-mariadb-from-runtime-services-of-the-same-project',
-      label: 'Connect from the same project',
-      customProps: {
-        icon: Icons['link'],
-      },
-    },
-    {
-      type: 'link',
-      href: '/mariadb/how-to/connect#connect-to-mariadb-in-zerops-remotely',
-      label: 'Connect remotely',
-      customProps: {
-        icon: Icons['globe-europe'],
-      },
-    },
-  ]}
-/>
+<UnorderedList data={data.mariadb.readable} />
 
-### Others
+In an import YAML, write the type as:
 
-<DocCardList
-  colSize={6}
-  items={[
-    {
-      type: 'link',
-      href: '/mariadb/how-to/scale',
-      label: 'Scale MariaDB service',
-      customProps: {
-        icon: Icons['adjustments'],
-      },
-    },
-    {
-      type: 'link',
-      href: '/mariadb/how-to/export-import-data',
-      label: 'Export and import data',
-      customProps: {
-        icon: Icons['arrow-down-tray'],
-      },
-    },
-  ]}
-/>
+<UnorderedCodeList data={data.mariadb.import} />
 
-## When in doubt, reach out
+## Modes {#modes}
 
-Don't know how to start or got stuck during the process? You might not be the first one, visit the FAQ section to find out.
+<Diagram name="modes" />
 
-In case you haven't found an answer (and also if you have), we and our community are looking forward to hearing from you on Discord.
+The `single` or `ha` part of the type sets the mode. The mode is fixed after the service is created, like the hostname. To change it, [move the data to a new service](/features/backup#move-data-to-a-new-service). What the two modes mean for every database is in [Deployment modes](/features/scaling#deployment-modes-databases-and-seaweedfs). For MariaDB:
 
-Have you build something that others might find useful? Don't hesitate to share your knowledge!
+- **`mariadb:ha`**, highly available. Zerops creates a MariaDB cluster with 3 database containers and 2 free database proxies. All your data is stored redundantly in 3 copies. This mode is suited for production. [How the cluster behaves](#cluster) and [what it doesn't support](#limits) is below.
+- **`mariadb:single`**, a single container. Useful for non-essential data or development environments. Your data is stored only in that container. If the container or the underlying physical machine fails, your data since the last backup is lost. Zerops doesn't provide any automatic repairs of single node MariaDB services. The service is unavailable during [maintenance](/help/maintenance#who-is-affected) of its server.
 
-<DocCardList
-  colSize={6}
-  items={[
-    /* {
-      type: 'link',
-      href: '/mariadb/faq',
-      label: 'FAQ',
-      customProps: {
-        icon: Icons['chat-bubble-left-right'],
-        description: 'Most common questions in one place.',
-      },
-    }, */
-    {
-      type: 'link',
-      href: 'https://discord.gg/zeropsio',
-      label: 'Discord',
-      customProps: {
-        icon: Icons['discord'],
-        description:
-          'Join our core team and Zerops community on Discord. Ask questions and share your tips with other members.',
-      },
-    },
-  ]}
-/>
+## Connect {#connect}
 
-## Popular Guides
+A MariaDB service is reachable on port **3306** under its hostname, from every service of the same project. The port is fixed for all MariaDB services and cannot be customized. For a service with the hostname `mariadb1`:
 
-<DocCardList
-  colSize={6}
-  items={[
-    {
-      type: 'link',
-      href: '/references/cli',
-      label: 'zCLI',
-      customProps: {
-        icon: Icons['command-line'],
-        description:
-          'Get even more out of Zerops with the zCLI command line tool.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/references/networking/vpn',
-      label: 'Zerops VPN',
-      customProps: {
-        icon: Icons['globe-europe'],
-        description: 'Connect to your services easily with Zerops VPN.',
-      },
-    },
-  ]}
-/>
+```
+host = mariadb1
+port = 3306
+user = mariadb1
+password = **********
+```
+
+:::caution
+Do not use SSL/TLS protocols when connecting to MariaDB, from a service of the same project or over VPN. Zerops MariaDB is not configured to support these protocols. The security is assured by the project's private network or by the VPN. Due to security reasons Zerops doesn't allow exposing MariaDB service directly to the internet.
+:::
+
+### Default database and user {#default-database-and-user}
+
+Zerops creates a default database and a default user when a new MariaDB service is created.
+
+- **Database.** The default database name is identical to the service hostname. The default encoding is set to `utf8mb4`.
+- **User.** The default user name is identical to the service hostname. Its password is generated randomly.
+
+:::info
+Zerops creates a second DB user: `zps` for maintenance reasons with full privileges. Do not delete, change the password or remove privileges from this user, it will disrupt Zerops ability to maintain the database cluster.
+:::
+
+### Variables {#variables}
+
+Zerops creates these environment variables when the MariaDB service is created. A runtime service of the same project reads them with a reference such as `${mariadb1_connectionString}`: the hostname of the MariaDB service, an underscore and the key. How references work is in [Environment variables](/features/env-variables#referencing-variables).
+
+- **`hostname`**: the service hostname specified when the MariaDB service was created.
+- **`port`**: `3306`.
+- **`user`**: the default user. The name is always identical to the service hostname.
+- **`password`**: a random password, set when the service is created.
+- **`connectionString`**: `mysql://${user}:${password}@${hostname}:3306`. It refers to the `user` and `password` variables. Each time one of them is updated, the connection string is updated as well. It doesn't name a database. If your client needs one, append it, for example `${mariadb1_connectionString}/${mariadb1_dbName}`.
+- **`dbName`**: the name of the default database.
+- **`projectId`**: ID of the project. Generated by Zerops.
+- **`serviceId`**: ID of the MariaDB service. Generated by Zerops.
+
+You can add your own [environment variables](/features/env-variables) to the MariaDB service and use them in the same way.
+
+:::caution
+When you change the value of the `password` variable, only the variable is updated, not the actual password of the MariaDB user. You have to update the password of the database user manually.
+
+When you change the password of the default MariaDB user in the database, the new password is not synchronised to the `password` variable. You have to update the variable manually.
+:::
+
+### Find the access details in the dashboard {#access-details}
+
+You will find the MariaDB access details under the **Access details** button of the service on the project page. The same information is available in the service detail, in the left menu under the **Peek access details** button. The list of the service's variables is in the MariaDB service detail under **Environment variables** in the left menu.
+
+### From your computer {#remote}
+
+Connect to MariaDB from your computer over the [Zerops VPN](/references/networking/vpn). Once the VPN is started, you reach all services of the project by their hostname. No environment variables are available over VPN, so copy the [access details](#access-details) from the dashboard.
+
+### From another Zerops project {#another-project}
+
+Different Zerops projects have no special connection. They can communicate with each other only via the internet. A runtime service in another project that connects to a MariaDB service needs to use the Zerops VPN.
+
+## Database tools {#tools}
+
+### Adminer {#adminer}
+
+[Adminer](https://www.adminer.org) is an open source full-featured database management tool written in PHP. To install it into your project, open your project in the dashboard and select **Import services** in the left menu, see [Add services to a project in the dashboard with YAML](/features/create-service#import-services). Copy the following YAML into the editor and start the import:
+
+```yaml
+services:
+  - # Service will be accessible through zCLI VPN under: http://adminer
+    hostname: adminer
+    # Type and version of service used.
+    type: alpine/php-apache@8.5+2.4
+    # Whether the service will be run on one or multiple containers.
+    # Since this is a utility service, using a single container is fine.
+    minContainers: 1
+    maxContainers: 1
+    # Folder name used as the root of the publicly accessible web server content.
+    documentRoot: public
+    # Link to Zerops repository that contains Adminer code with Zerops build and deploy instructions.
+    buildFromGit: https://github.com/zeropsio/recipe-adminer@main
+```
+
+When the import is finished, Adminer runs as a PHP service in your project. By default it is private:
+
+1. [Start the Zerops VPN](/references/networking/vpn#start-vpn).
+2. Type `http://adminer` into your browser. Do not use `https` when connecting to Adminer via VPN.
+
+To open Adminer without the VPN, enable its [Zerops subdomain](/references/networking/public-access#zerops-subdomain-access) or put it on [your own domain](/references/networking/public-access).
+
+### Desktop tools and the mysql client {#mysql-cli}
+
+A database management tool on your computer that supports MariaDB connects [over the VPN](#remote), without SSL/TLS. So does the [mysql](https://dev.mysql.com/doc/refman/8.1/en/mysql.html) command-line client:
+
+```sh
+mysql -h [hostname] -u [user] -p[password] [database_name]
+```
+
+## Settings {#settings}
+
+### Table name case: `lower_case_table_names` {#lower-case-table-names}
+
+The `lower_case_table_names` system variable determines how MariaDB handles the case of table names. You need it when you move an app from MySQL that relies on a specific handling.
+
+- **`0`**: table names are stored as specified (preserves case). Comparison is case-sensitive.
+- **`1`**: table names are stored in lowercase. Comparison is case-insensitive.
+- **`2`**: table names are stored as specified (preserves case). Comparison is case-insensitive.
+
+:::caution
+This variable must be configured when the MariaDB service is created and cannot be changed afterward. This is a limitation of MariaDB itself, not specific to Zerops. To change it later, create a new MariaDB service with the correct value and migrate your data.
+:::
+
+You can set it in two places:
+
+- **In the dashboard:** the advanced options when you create the service.
+- **In the import YAML that creates the service:** under `vault`, the block of the service for such values, as in the [example below](#create).
+
+When you migrate from MySQL:
+
+1. Determine the value used in your source MySQL installation.
+2. Configure the same value before the MariaDB service is created. For most migrations from MySQL 5.7, the value `"1"` is recommended for compatibility.
+3. After the service is created, verify the setting:
+
+```sql
+SELECT @@lower_case_file_system, @@lower_case_table_names;
+```
+
+### Resources {#resources}
+
+MariaDB scales vertically only: Zerops changes the CPU, RAM and disk of its containers, never their number. How to set the limits is in [Scaling](/features/scaling). The limits for MariaDB:
+
+<ResourceTable resources={{
+  ram: {
+    min: '0.25 GB',
+  }
+}} />
+
+## How the cluster in HA mode behaves {#cluster}
+
+**A read right after a write can return old data.** If your app runs a `SELECT` right after a `COMMIT`, it may get the state from before the commit. Two ways to avoid it:
+
+- **Use explicit transactions.** Move the `SELECT` into the transaction. All queries inside a `BEGIN..COMMIT` transaction are always executed against the write node.
+- **Enable synchronous checks for the query.** For a critical read that must have the most up-to-date data, use the `wsrep_sync_wait` option:
+
+  ```sh
+  SET SESSION wsrep_sync_wait=1;
+  SELECT ...;
+  SET SESSION wsrep_sync_wait=0;
+  ```
+
+  With `wsrep_sync_wait=1`, the read node waits until it has all updates from the write node that were committed before the `SELECT` query was received, and only then executes the query.
+
+### Why this happens {#replication}
+
+A MariaDB cluster in [highly available mode](/features/scaling#highly-available-ha-mode) contains 3 database containers and 2 free database proxies.
+
+<Diagram name="mariadb" />
+
+**1 write node and 2 read nodes.** In nearly all cases, Zerops keeps the 3 database containers on different physical machines. A MariaDB cluster node is installed in each database container. First a write node is started, followed by 2 read nodes.
+
+**2 database proxies.** Zerops uses [MaxScale 2.5](https://mariadb.com/kb/en/maxscale/), a database proxy optimized specifically for MariaDB. It understands the mysql protocol and forwards all **write requests** to the write node and all **read requests** to the read nodes. Zerops creates 2 containers with the proxy and, in nearly all cases, keeps them on different physical machines.
+
+**Asynchronous replication.** Zerops uses the asynchronous replication in MariaDB cluster. A write transaction is completed when the write node successfully commits the transaction locally and writes it to the write-ahead log that prevents the loss of data. The main benefit is the performance. The downside is that there is no guarantee about the delay between a change on the write node and its propagation to all read nodes. The delay is usually very short, but when one of the read containers is overloaded the delay can be longer. When a read node processes a `SELECT` before the replication of the previous transaction is finished, old data is returned.
+
+Synchronous replication would guarantee that a change on the write node is replicated on the read nodes at once. It uses a distributed locking which proved to be very slow: write transactions must wait until the changed data is replicated to all database nodes, and when one node is overloaded, the whole cluster becomes very slow.
+
+### When a container fails {#failover}
+
+- **A read node fails.** Zerops disconnects it from the MariaDB cluster. Zerops then creates a new container with a MariaDB read node inside, connects it to the cluster and starts the synchronization of the data to the new node. Finally the broken container is deleted.
+- **The write node fails.** Zerops disconnects it from the cluster, and one of the read nodes is automatically promoted to the write node. Zerops then creates a new read node as above.
+- **A database proxy fails.** Zerops starts a new container automatically. A proxy doesn't contain any data, so the start is fast.
+
+## What the cluster in HA mode doesn't support {#limits}
+
+- **InnoDB only.** Only the InnoDB storage engine is supported.
+- **Tables need a primary key.** All database tables should have a primary key. A multi-column primary key can also be used. `DELETE` operations are unsupported on tables without a primary key. Also, rows in tables without a primary key may appear in a different order on different nodes.
+- **Limited support for locks.** No support for explicit locks, including `LOCK TABLES`, `FLUSH TABLES {explicit table list} WITH READ LOCK`, `GET_LOCK`, `RELEASE_LOCK`. These limitations can be overcome using transactions. Global locking operators like `FLUSH TABLES WITH READ LOCK` are supported.
+- **No local exports.** Do not use `SELECT INTO OUTFILE` or `SELECT INTO DUMPFILE` commands. They create a file on the database container that receives the request. Zerops doesn't support direct access into the MariaDB database containers, so you won't be able to access the file. [Export the data](#export-import) another way.
+
+[Full list of MariaDB cluster limitations](https://mariadb.com/kb/en/mariadb-galera-cluster-known-limitations/)
+
+## Rotating secrets {#rotating-secrets}
+
+[Rotating secrets](/features/env-variables#rotating-secrets) describes when and how to rotate, and what to do when it goes wrong.
+
+### What is rotated
+
+- The password of the user named in the `user` variable: the `password` variable. The connection string follows.
+- The password of the internal `zps` maintenance user.
+
+Users that you created yourself keep their passwords.
+
+### During the rotation
+
+**Single node**
+
+- MariaDB: keeps running.
+- Open connections: stay open.
+- New connections: fail until the variables hold the new values.
+
+**HA**
+
+- MariaDB: keeps running.
+- Open connections: are closed, because the proxies restart.
+- New connections: fail until the variables hold the new values.
+
+### Good to know
+
+- **The `user` variable must name an existing user.** If it names a user that doesn't exist in the database, the rotation fails and nothing is changed. Set `user` back and rotate again.
+- **In HA mode an open transaction through the proxy is rolled back.** The proxies restart, which closes their connections.
+- **In HA mode a proxy blocks a client after 10 failed logins.** The block lasts about a minute and also refuses the correct password. A client that retries in a tight loop during the rotation can run into it.
+
+## Backups {#backups}
+
+Zerops backs up MariaDB services automatically, with full encryption. Scheduling, retention, tags, manual backups and what happens in HA mode are in [Backups](/features/backup). MariaDB backups are created with `mariabackup`:
+
+- **Format**: `.xb.gz`, a single archive
+- **Compression**: `xbstream` format, gzip compressed
+- **Storage**: encrypted, in isolated object storage
+
+### Restore a backup {#restore}
+
+You restore a backup with a helper service that turns it into an SQL dump.
+
+:::tip
+If the backup is large, consider scaling up the RAM of the container of the `mariadbrestore` helper before you start. In that container, you can use [zsc](/references/zsc) to scale up for a while:
+```bash
+zsc scale ram +2GB 10m
+```
+:::
+
+1. **Deploy the restore helper.** Import the [MariaDB restore recipe](https://github.com/zeropsio/recipe-mariadb-restore) as a service into the project where your MariaDB service is. Paste the `zerops-import.yaml` file from the repository into **Import services** of that project, see [Add services to a project in the dashboard with YAML](/features/create-service#import-services) or the [recipe README](https://github.com/zeropsio/recipe-mariadb-restore?tab=readme-ov-file#deploy-on-zerops).
+2. **Get the download link of the backup.** Open your MariaDB service in the dashboard and go to the **Backups List & Configuration** section. Find the backup, click the **three dots menu** (⋮) on it and select **Copy download link**.
+3. **Run the backup script.** Connect to the `mariadbrestore` service with the terminal in the dashboard, or via [VPN](/references/networking/vpn) and [SSH](/references/networking/ssh), and run:
+
+   ```bash
+   backup.sh -d <source_database_name> -u "<backup_download_url>"
+   ```
+
+   Verify that the dump was created with `ls -lh backup.sql`, or look for the file in the **File browser** of the `mariadbrestore` service. After the export completes, the terminal may become unresponsive. If this happens, refresh the terminal.
+4. **Import the data into the target database:**
+
+   ```bash
+   mariadb -u <target_user> -h <target_host> -p<target_password> <target_database_name> < backup.sql
+   ```
+
+   You can also download the `backup.sql` file for later use, or to restore it to a database outside of Zerops.
+
+:::note
+To use environment variables of your MariaDB service in these commands, the MariaDB service must share its variables with the `mariadbrestore` service, for example with `envIsolation: service@mariadbrestore` on the MariaDB service or on the project, or with `envIsolation: none`. See [Environment variable isolation](/features/env-variables#environment-variable-isolation) and [Referencing variables](/features/env-variables#referencing-variables).
+:::
+
+## Export and import data {#export-import}
+
+- **With Adminer or a desktop tool:** [connect](#tools) and use the standard export or import functions of the tool.
+- **With the command line**, [over the VPN](#remote). To export your database data and structure, use the [mysqldump](https://dev.mysql.com/doc/refman/8.1/en/mysqldump.html) command:
+
+  ```sh
+  mysqldump -h [hostname] -u [user] -p[password] [database_name] > dumpfilename.sql
+  ```
+
+  To import them, use the `mysql` command:
+
+  ```sh
+  mysql -h [hostname] -u [user] -p[password] [database_name] < dumpfilename.sql
+  ```
+
+## Create a MariaDB service {#create}
+
+Create it [in the dashboard](/features/create-service#managed-service) or [with zCLI](/features/create-service#zcli), as any other managed service. In an import YAML, a MariaDB service looks like this:
+
+```yaml
+services:
+  - hostname: mariadb1
+    # mariadb:{mode}@{version}
+    type: mariadb:ha@10.6
+    # optional: your own limits for automatic scaling
+    verticalAutoscaling:
+      cpuMode: DEDICATED
+      minCpu: 2
+      maxCpu: 5
+      minRam: 2
+      maxRam: 24
+      minDisk: 6
+      maxDisk: 50
+      startCpuCoreCount: 3
+      minFreeRamGB: 0.5
+      minFreeRamPercent: 20
+    # optional: system variables
+    vault:
+      lower_case_table_names: "1"
+```
+
+All `verticalAutoscaling` attributes are optional, and those you leave out get their default values. If you omit `cpuMode`, MariaDB uses `SHARED`. Every field is described in the [import reference](/references/import#service-configuration). To stop, start or delete the service, see [Stop, start, restart and delete a service](/features/manage-service).
+
+Not sure MariaDB is the right database? See [Choose a database](/agents/choose-database).

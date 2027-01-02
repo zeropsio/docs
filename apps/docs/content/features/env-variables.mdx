@@ -1,25 +1,31 @@
 ---
-title: Environment Variables
-description: Learn how to use, manage, and isolate environment variables in Zerops.
+title: Environment variables
+description: How to set environment variables and secrets for a service or a whole project, reference them between services, control who sees them, and replace a secret.
 ---
 
-import Image from '/src/components/Image';
 
-Zerops manages environment variables at two scopes: service level and project level. These variables are handled automatically without requiring `.env` files.
+Zerops keeps environment variables at two levels: for one service and for the whole project. It hands them to your containers itself, so you need no `.env` files.
 
-**On this page:** [Service Variables](#service-variables) · [Project Variables](#project-variables) · [Referencing Variables](#referencing-variables) · [Variable Isolation](#environment-variable-isolation) · [Restrictions](#variable-restrictions) · [Examples](#environment-variable-examples)
+<div className="z-where">
 
-## Service Variables
+Using Mate or Box?
 
-Variables that are specific to individual [services](/features/infrastructure#services).
+- [<Mark name="mate" size={18} /> Secrets and variables](/mate/secrets)
+- [<Mark name="box" size={18} /> Secrets and the proxy](/zbox/secrets)
 
-### User-Defined Variables
+</div>
 
-You can define service-level variables in two ways:
+<Diagram name="variables" />
 
-#### 1. Build & Runtime Variables
+## Service variables {#service-variables}
 
-These variables are defined with `envVariables` attribute in the [build](/zerops-yaml/specification#envvariables-) or [run](/zerops-yaml/specification#envvariables--1) section of your `zerops.yaml` file and are accessible within their respective containers.
+Service variables belong to one [service](/features/infrastructure#services).
+
+### Variables you define {#user-defined-variables}
+
+#### 1. Build and runtime variables {#1-build--runtime-variables}
+
+These variables are defined with the `envVariables` attribute in the [build](/zerops-yaml/specification#envvariables-) or [run](/zerops-yaml/specification#envvariables--1) section of your `zerops.yaml` file and are accessible within their respective containers.
 
 ```yaml title="zerops.yaml"
 ...
@@ -41,49 +47,43 @@ These variables are defined with `envVariables` attribute in the [build](/zerops
 See how to [reference variables](#referencing-variables) between services and between build and runtime environments. All variables must follow the [naming restrictions](#variable-restrictions).
 
 :::note
-Your application must be redeployed when updating environmental variables in `zerops.yaml`.
+These variables are deployed together with your application code. To change a value, or to add or remove a variable, update `zerops.yaml` and deploy your application again.
 :::
 
-#### 2. Custom and Secret Variables {#2-secret-variables}
+#### 2. Custom and secret variables {#2-secret-variables}
 
-Variables stored in Zerops, not in your source repository. They can be updated without redeployment, but the service has to be restarted to pick up the new values.
+These variables are stored in Zerops, not in your source repository. You can update them without a new deploy, but you have to restart the service to pick up the new values. The process in the container receives the list of variables only when it starts, so an update while it runs does not affect your application.
 
 Each of these variables is either plain or sensitive:
 
 - **Custom variables** are plain.
-- **Secret variables** are sensitive. Their values are encrypted at rest with a per-project key and masked in the GUI and API responses. Inside the containers they are plain text, so your application reads them like any other variable.
+- **Secret variables** are sensitive. Their values are encrypted at rest with a per-project key and masked in the dashboard and API responses. Inside the containers they are plain text, so your application reads them like any other variable.
 
-You can create both kinds in the GUI, in import.yaml or through the API. In API requests, the `sensitive` flag decides which kind a variable is and defaults to `false`. See [Reading sensitive values](#reading-sensitive-values) for who can see a secret value.
+You can create both kinds in the dashboard, in import YAML or through the API. In API requests, the `sensitive` flag decides which kind a variable is and defaults to `false`. See [Reading sensitive values](#reading-sensitive-values) for who can see a secret value.
 
-##### GUI Interface
+##### In the dashboard {#gui-interface}
 
-Navigate to service details and find **Environment variables** in the menu. The page has four sections:
+Open the service and select **Environment variables** in its left menu. The page has four sections:
 
-- **Custom variables**: plain variables you set in the GUI
+- **Custom variables**: plain variables you set in the dashboard
 - **Secret variables**: sensitive variables, stored encrypted
 - **Variables from zerops.yml**: the [build and runtime variables](#1-build--runtime-variables) deployed with your application
 - **Generated variables**: [variables set by the system](#system-generated-variables)
 
 In the **Custom variables** and **Secret variables** sections you can:
 - Add individual variables
-- Edit individual variables through the menu that appears on hover
+- Edit or delete individual variables through the menu that appears on hover
 - Use the section's bulk editor to change multiple variables at once in .env format (see [Editing several variables at once](#editing-several-variables-at-once))
 
 Secret values are masked. Revealing a value asks you to re-authorize, and so does loading secret variables into the bulk editor.
 
-<figure style={{ textAlign: 'center', margin: '1rem 0' }}>
-    <Image
-    lightImage="/img/screenshots/secret_variables.webp"
-    darkImage="/img/screenshots/secret_variables.webp"
-    alt="Runtime Secret Variables"
-    />
-</figure>
+<Shot name="service-variables" alt="Custom variables with readable values above secret variables with hidden ones" />
 
-##### Import Configuration
+##### In an import {#import-configuration}
 
-Create custom and secret variables for a service with the `vault` attribute. Each entry is either a plain `KEY: value` pair, or an object with `value` and `sensitive: true` for a secret variable. See the complete [import.yaml structure](/references/import).
+Create custom and secret variables for a service with the `vault` attribute. Each entry is either a plain `KEY: value` pair, or an object with `value` and `sensitive: true` for a secret variable. See the complete [import YAML structure](/references/import).
 
-```yaml title="import.yaml"
+```yaml title="zerops-import.yaml"
 services:
   - hostname: app
     ...
@@ -99,79 +99,48 @@ services:
 
 To paste variables in `.env` format, use `dotEnvVariables` for plain variables and `dotEnvSecrets` for secret variables. The `envVariables` and `envSecrets` attributes are deprecated but still accepted.
 
-##### API
+##### Through the API {#api}
 
 The endpoints that create or update a single variable accept a `sensitive` flag, which defaults to `false`, and their responses include `sensitive`, `editable` and `internal`. When you create a service or trigger its pipeline, pass plain variables in `envVarsFile` and secret variables in `envSecretsFile`, both as `.env` text. The `userDataEnvFile` field is deprecated. To change several variables at once, see [Editing several variables at once](#editing-several-variables-at-once).
 
-### System-Generated Variables
+### Variables that Zerops generates {#system-generated-variables}
 
-Zerops automatically generates variables based on service type.
+Zerops generates variables for each service, based on the service type.
 
-These variables cannot be deleted and are listed in the **Generated variables** section of the environment variables page. Some are read-only (like `hostname`), while others can be edited in the GUI or through the API (like `PATH`). You can't set them in `zerops.yaml`, see [reserved names](#reserved-names). Some are sensitive, such as a generated database password, and a sensitive system variable can't be changed to plain.
+These variables cannot be deleted and are listed in the **Generated variables** section of the environment variables page. Some are read-only (like `hostname`), while others can be edited in the dashboard or through the API (like `PATH`): open the three dots menu of the row and click **Update generated variable**. You can't set them in `zerops.yaml`, see [reserved names](#reserved-names). Some are sensitive, such as a generated database password, and a sensitive system variable can't be changed to plain.
 
 These variables can also be [referenced](#referencing-variables).
 
-### Rotating secrets {#rotating-secrets}
+## Project variables {#project-variables}
 
-For [PostgreSQL](/postgresql/how-to/connect#rotating-secrets), [MariaDB](/mariadb/how-to/connect#rotating-secrets), [Valkey](/valkey/overview#rotating-secrets), [ClickHouse](/clickhouse/overview#rotating-secrets), [Elasticsearch](/elasticsearch/overview#rotating-secrets), [Meilisearch](/meilisearch/overview#rotating-secrets), [Qdrant](/qdrant/overview#rotating-secrets), [Typesense](/typesense/overview#rotating-secrets), [Kafka](/kafka/overview#rotating-secrets) and [NATS](/nats/overview#rotating-secrets) services, Zerops can generate new values for the secrets of the service, such as its passwords, and apply them. It is meant for emergencies, for example when a password has leaked.
+Project variables apply to all runtime services of a [project](/features/infrastructure#projects). Use them to share common configuration between services.
 
-Object storage has its own rotation of the secret key, see [Access object storage](/object-storage/how-to/access#rotating-secrets).
-
-The rotation covers only the secrets that Zerops generated for the service, always all of them together. Users, roles, passwords and keys that you created yourself are not part of it, unless the page of the service says otherwise.
-
-**Before you rotate**, make sure that:
-
-- the service is running and healthy,
-- no other operation is running on the service, such as a backup, a restore, scaling or maintenance,
-- a short outage is acceptable. New logins fail until the environment variables hold the new values, and depending on the service its open connections are closed.
-
-**To rotate:**
-
-1. Open the service detail and go to **Access details**.
-2. Click **Rotate secrets** and confirm.
-
-Zerops generates the new values, applies them in the service and then updates its environment variables. Variables that reference a rotated secret, such as `connectionString`, follow.
-
-**After the rotation:**
-
-- The old values no longer work.
-- Services that use the secrets keep the old values in their running processes. Reload or restart them, Zerops does not do it for you.
-
-**If the rotation fails**, the message tells you which of two things happened:
-
-- **The environment variables were not changed.** Run the rotation again. If it keeps failing, restart the service and run the rotation again.
-- **The secrets were rotated, but part of the service was left in an inconsistent state.** The environment variables hold the new values, and a part of the service may not use them yet. Run the rotation again. If it keeps failing, restart the service and run the rotation again.
-
-If the problem persists, contact support.
-
-## Project Variables
-
-Variables that apply across the runtime services within a [project](/features/infrastructure#projects). These provide a way to share common configuration across services.
-
-Like custom and secret service variables, each project variable is either plain or sensitive, and sensitive values are encrypted and masked the same way. Project variables can be updated without redeployment, but services have to be restarted to pick up the new values.
+Like custom and secret service variables, each project variable is either plain or sensitive, and sensitive values are encrypted and masked the same way. Project variables can be updated without a new deploy, but services have to be restarted to pick up the new values.
 
 :::important
 Project variables are **automatically inherited** by all runtime services in the project — both in build and runtime environments. You do not need to [reference](#referencing-variables) them in your `zerops.yaml`.
 
-Managed services don't receive project variables. A managed service's own variables, [references](#referencing-variables) to other services' variables and [isolation](#environment-variable-isolation) work as usual.
+Managed services don't receive project variables. The exception is a [Box Workspace](/zbox/workspace-service#environment-variables), which reads project variables and picks up edits without a restart. A managed service's own variables, [references](#referencing-variables) to other services' variables and [isolation](#environment-variable-isolation) work as usual.
 :::
 
-### User-Defined Variables
+### Variables you define {#user-defined-variables-1}
 
-You can set project-wide variables through:
+You can set project variables in the dashboard, in an import or through the API.
 
-#### GUI Interface
+#### In the dashboard {#gui-interface-1}
 
-Access **Project environment variables** in your project detail to:
+Open the project and click **Project Environment variables** in its left menu. There you can:
 - Add individual variables one by one
 - Edit individual variables
 - Use the bulk editor to change multiple variables at once in .env format (see [Editing several variables at once](#editing-several-variables-at-once))
 
-#### Import Configuration
+<Shot name="project-variables" alt="The variables of a project, plain and secret" />
 
-Create project variables with the `vault` attribute. Each entry is either a plain `KEY: value` pair, or an object with `value` and `sensitive: true` for a sensitive variable. See the complete [import.yaml structure](/references/import).
+#### In an import {#import-configuration-1}
 
-```yaml title="import.yaml"
+Create project variables with the `vault` attribute. Each entry is either a plain `KEY: value` pair, or an object with `value` and `sensitive: true` for a sensitive variable. See the complete [import YAML structure](/references/import).
+
+```yaml title="zerops-import.yaml"
 project:
   ...
   vault:
@@ -186,13 +155,13 @@ These variables are automatically available in all runtime services without any 
 
 Through the API, project creation accepts `envVariables` (plain) and `envSecrets` (sensitive), each an array of `{key, content}` objects. Single project variables are created and updated with a `sensitive` flag that defaults to `false`.
 
-### System-Generated Variables
+### Variables that Zerops generates {#system-generated-variables-1}
 
-Zerops automatically generates project-level variables that are also automatically available in all runtime services.
+Zerops generates project variables too, and they are also available in all runtime services without a reference. They are listed in the **Generated variables** section. To change one that can be changed, open the three dots menu of its row and click **Edit**.
 
-### Overriding Project Variables
+### Override a project variable for one service {#overriding-project-variables}
 
-If you need a different value for a specific service, you can override a project variable by defining a service-level variable with the same key. See [Variable Precedence](#variable-precedence) for details on how conflicts are resolved.
+If you need a different value for a specific service, you can override a project variable by defining a service-level variable with the same key. See [which value wins](#variable-precedence) for how conflicts are resolved.
 
 ```yaml title="zerops.yaml"
 run:
@@ -200,44 +169,24 @@ run:
     LOG_LEVEL: debug  # Overrides the project-level LOG_LEVEL for this service only
 ```
 
-## Environment Variable Isolation
+## Who sees the variables of a service {#environment-variable-isolation}
 
-A security feature that controls the **visibility** of environment variables across services within a project. This affects how [referencing variables](#referencing-variables) across services works.
+Isolation is a security feature that controls which services of a project **see** the variables of another service. It affects how [references](#referencing-variables) across services work.
 
-By default, Zerops isolates environment variables between services to enhance security and prevent unintended access to sensitive information. This isolation can be configured at both project and service levels.
+By default, Zerops isolates the variables of each service from the other services. This prevents unintended access to sensitive information. You can configure isolation for the project and for single services.
 
-### Isolation Rules
+### Isolation rules {#isolation-rules}
 
 The `envIsolation` value is a space-separated list of rules. **A service's own rules decide which other services can see its variables.** The rules of the service doing the reading are never consulted, so a service can widen or narrow what it exposes, but never what it receives.
 
-<table className="w-full my-1.5">
-  <thead>
-    <tr>
-      <th className="w-fit">Rule</th>
-      <th className="w-fit">Description</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td className="w-fit whitespace-nowrap"><code>service</code></td>
-      <td className="w-full"><strong>Default.</strong> Only the service itself sees its variables. Other services must reference them explicitly.</td>
-    </tr>
-    <tr>
-      <td className="w-fit whitespace-nowrap"><code>none</code></td>
-      <td className="w-full">Every service in the project sees the variables, prefixed with the service hostname.</td>
-    </tr>
-    <tr>
-      <td className="w-fit whitespace-nowrap"><code>service@name</code></td>
-      <td className="w-full">The service with hostname <code>name</code> additionally sees the variables.</td>
-    </tr>
-    <tr>
-      <td className="w-fit whitespace-nowrap"><code>-service@name</code></td>
-      <td className="w-full">The service with hostname <code>name</code> never sees the variables, even when <code>none</code> is present.</td>
-    </tr>
-  </tbody>
-</table>
+| Rule | Description |
+|---|---|
+| `service` | **Default.** Only the service itself sees its variables. Other services must reference them explicitly. |
+| `none` | Every service in the project sees the variables, prefixed with the service hostname. |
+| `service@name` | The service with hostname `name` additionally sees the variables. |
+| `-service@name` | The service with hostname `name` never sees the variables, even when `none` is present. |
 
-#### Rule Evaluation Order
+#### The order of the rules {#rule-evaluation-order}
 
 When service `reader` asks for the variables of service `owner`, the rules of `owner` are checked in this order:
 
@@ -248,24 +197,24 @@ When service `reader` asks for the variables of service `owner`, the rules of `o
 
 Block rules always win over allow rules for the same service. A service always sees its own variables regardless of its rules, and explicit `${hostname_variable}` references keep working in every mode.
 
-### Configuring Isolation
+### Where to set it {#configuring-isolation}
 
-#### Project-Level Isolation
+#### For the project {#project-level-isolation}
 
 Zerops automatically creates the `envIsolation` project variable with the default value `service`. Every service inherits the project value unless it sets its own:
 
-```yaml title="import.yaml"
+```yaml title="zerops-import.yaml"
 project:
   envIsolation: service@zcp  # The zcp service sees the variables of every other service
 ```
 
-This can also be set through the Project Environment Variables section in the GUI.
+You can also set it in the dashboard: open **Project Environment variables** in the project's left menu, find `envIsolation` in the **Generated variables** section, open the three dots menu of the row and click **Edit**.
 
-#### Service-Level Override
+#### For one service {#service-level-override}
 
 Individual services can replace the project-level value with their own. The values are not merged, the service value applies on its own:
 
-```yaml title="import.yaml"
+```yaml title="zerops-import.yaml"
 project:
   envIsolation: service@zcp
 services:
@@ -280,24 +229,24 @@ You might set a database service to `envIsolation: none` to expose its connectio
 :::
 
 :::note
-In import YAML, `envIsolation` can also be nested under `envVariables`/`envSecrets`. (If both are present, the nested version takes precedence).
+In import YAML, `envIsolation` can also be written as a variable inside the deprecated `envVariables` or `envSecrets` attributes. If it is given both ways, the one inside `envVariables` or `envSecrets` takes precedence.
 :::
 
-#### Common Combinations
+#### Common combinations {#common-combinations}
 
 **Single privileged reader** *(tooling, migrations, admin service)*:
 ```yaml
 envIsolation: service@zcp
 ```
-- ✅ The `zcp` service sees the variables of every service that inherits this value
-- ❌ Every other service stays isolated
+- <Yes /> The `zcp` service sees the variables of every service that inherits this value
+- <No /> Every other service stays isolated
 
 **Open project with one exception**:
 ```yaml
 envIsolation: none -service@untrusted
 ```
-- ✅ All services see each other's variables
-- ❌ The `untrusted` service sees only its own variables and project variables
+- <Yes /> All services see each other's variables
+- <No /> The `untrusted` service sees only its own variables and project variables
 
 **Selective exposure on one service**:
 ```yaml
@@ -305,12 +254,12 @@ services:
   - hostname: db
     envIsolation: service@api service@worker
 ```
-- ✅ The `api` and `worker` services see the `db` variables
-- ❌ Every other service must reference `db` variables explicitly
+- <Yes /> The `api` and `worker` services see the `db` variables
+- <No /> Every other service must reference `db` variables explicitly
 
-### Accessing Variables Across Services
+### Read the variables of another service {#accessing-variables-across-services}
 
-#### With Isolation Enabled (`service` mode)
+#### With isolation on (`service` mode) {#with-isolation-enabled-service-mode}
 
 When isolation is enabled, you must explicitly create reference variables to access variables from other services:
 
@@ -322,9 +271,7 @@ run:
     DB_PASSWORD: ${db_password}
 ```
 
-This approach gives you complete control over which variables are shared between services.
-
-#### When Variables Are Shared (`none` or `service@name`)
+#### When the variables are shared (`none` or `service@name`) {#when-variables-are-shared-none-or-servicename}
 
 When the owning service shares its variables, they are automatically available with the service name prefix:
 
@@ -333,20 +280,20 @@ When the owning service shares its variables, they are automatically available w
 ${db_password}  # Accesses the 'password' variable from the 'db' service
 ```
 
-### Best Practices for Variable Isolation
+### Good practice {#best-practices-for-variable-isolation}
 
-1. **Use Default Isolation**: Keep the default `service` isolation for enhanced security.
-2. **Explicit References**: Create explicit references only for variables that need to be shared.
-3. **Naming Conventions**: Use clear naming patterns for reference variables (e.g. `DB_PASSWORD` for a reference to `db_password`).
-4. **Grant, Don't Open**: Prefer `service@name` for the one service that needs broad access over `none`, which exposes variables to every service.
-5. **Service-Level Exceptions**: Use service-level isolation overrides sparingly and only for services that need to expose their variables widely.
+1. **Use the default isolation**: Keep the default `service` isolation for enhanced security.
+2. **Explicit references**: Create explicit references only for variables that need to be shared.
+3. **Naming conventions**: Use clear naming patterns for reference variables (e.g. `DB_PASSWORD` for a reference to `db_password`).
+4. **Grant, don't open**: Prefer `service@name` for the one service that needs broad access over `none`, which exposes variables to every service.
+5. **Service-level exceptions**: Use service-level isolation overrides sparingly and only for services that need to expose their variables widely.
 
-## Referencing Variables
+## Reference a variable {#referencing-variables}
 
-You can reference other variables using the `${variable_name}` syntax. A service already has its own variables and the [project variables](#project-variables) without a reference.
+A reference puts the value of one variable into another. Write it as `${variable_name}`. A service already has its own variables and the [project variables](#project-variables) without a reference.
 Use a reference to read a variable of another service, to give a value another name, or to build one value out of several.
 
-### Within Same Service
+### In the same service {#within-same-service}
 
 ```yaml
 envVariables:
@@ -355,11 +302,11 @@ envVariables:
   name: ${id}-${hostname}  # Results in: 42069-app
 ```
 
-### Across Services
+### Across services {#across-services}
 
-How this works depends on your [environment variable isolation](#environment-variable-isolation) setting:
+Write the hostname of the other service, an underscore and the key: `${hostname_key}`. How this works depends on the [isolation](#environment-variable-isolation) setting:
 
-**With Isolation Enabled** (`service` mode - default)
+**With isolation on** (`service` mode, the default)
 
 Create an explicit reference in the destination service:
 
@@ -370,7 +317,7 @@ envVariables:
   dbConnection: ${dbtest_connectionString}
 ```
 
-**With Isolation Disabled** (`none` mode)
+**With isolation off** (`none` mode)
 
 Variables from other services are automatically injected into the container and available using the service prefix format `servicename_variablename`:
 
@@ -379,7 +326,11 @@ Variables from other services are automatically injected into the container and 
 # ${dbtest_connectionString}
 ```
 
-### Between Build and Runtime Environments
+The referenced variable doesn't need to exist when you enter your variable.
+
+When the value in the other service changes, **restart** the service that reads the reference. For example, after `connectionString` of the service `dbtest` changes, restart the `app` service. Its process receives the variables only when it starts.
+
+### Between build and runtime {#between-build-and-runtime-environments}
 
 Build and runtime are two distinct environments in Zerops. Each environment can have its own set of variables, and you can use the same variable names in both environments since they are separate. Due to this separation, variables defined in one are not automatically accessible in the other.
 
@@ -399,7 +350,7 @@ A reference with the hostname of the service, such as `${app_API_KEY}`, resolves
 
 The runtime can't read variables from `build.envVariables`. If both environments need a value, define it in `run.envVariables` and reference it in the build.
 
-### Default Values and Modifiers {#default-values-and-modifiers}
+### Default values and modifiers {#default-values-and-modifiers}
 
 A reference to a variable that doesn't exist stays in the value as literal text, for example `${LOG_LEVEL}`. To avoid that, write a default value after `:-`:
 
@@ -424,16 +375,16 @@ envVariables:
 
 Zerops ignores a modifier that it doesn't know.
 
-### Project Variables — No Reference Needed
+### Project variables need no reference {#project-variables--no-reference-needed}
 
 [Project variables](#project-variables) are **automatically available** in all runtime services. Do not use the `${...}` syntax to reference them:
 
 ```yaml
-# ❌ Wrong - your app gets the literal text ${PROJECT_NAME}
+# Wrong - your app gets the literal text ${PROJECT_NAME}
 envVariables:
   PROJECT_NAME: ${PROJECT_NAME}
 
-# ✅ Correct - just use the project variable directly in your app
+# Correct - just use the project variable directly in your app
 # It's already available without any configuration
 ```
 
@@ -442,13 +393,12 @@ To use a value under another name, reference it from a variable with a different
 
 If a project variable is named `LOG_LEVEL`, your application can read it directly — you don't need to add anything to your `zerops.yaml`.
 
-## Variable Restrictions
+## Rules for keys and values {#variable-restrictions}
 
-All environment variables must follow these restrictions:
+### Key {#key}
 
-### Key
-- Alphanumeric characters only (use `_` to separate words)
-- Must be unique within their scope
+- Alphanumeric characters only (use `_` to separate words). The key must satisfy the regular expression `[a-zA-Z_]+[a-zA-Z0-9_]*`.
+- Must be unique within their scope. All variable keys in the same service must be unique regardless of case.
 - Case-sensitive
 
 #### Reserved names {#reserved-names}
@@ -471,13 +421,67 @@ Rename the variable, for example to `APP_HOSTNAME`.
 An import that creates a runtime service is the one exception: it can set `PATH` in the service's `envVariables` or `vault`.
 The value replaces the generated one, and `PATH` stays a generated variable. Write the name in capitals.
 
-### Value
+### Value {#value}
+
 - ASCII characters only
 - No EOL characters
 
-## Variable Management
+## Replace a secret {#replace-a-secret}
 
-### Editing Several Variables at Once
+Replace a secret when its value has leaked, when someone who knew it leaves, or when the provider that issued it asks you to. How you do it depends on who created the secret.
+
+### A secret that you set {#a-secret-that-you-set}
+
+This is a value that you got elsewhere, such as an API key of a payment or mail provider.
+
+1. Create a new value at the provider that issued the secret. Keep the old one valid for now, if the provider allows two at a time.
+2. Put the new value into a **secret variable** in Zerops, never into the repository. Where it goes depends on where the old value is:
+   - **In a secret variable** of a service or a project: edit it in the **Secret variables** section of the [service](#gui-interface) or the [project](#gui-interface-1) variables.
+   - **In a variable that `zerops.yaml` references**, such as `API_KEY: ${API_KEY_SECRET}`: replace the value of the referenced variable.
+   - **Written out in `run.envVariables` of `zerops.yaml`:** the value from `zerops.yaml` [would keep winning](#variable-precedence) over a secret variable with the same key. So take the value out of `zerops.yaml`, in this order:
+     1. Add a secret variable with the new value under a different key, such as `API_KEY_SECRET`.
+     2. In `zerops.yaml`, replace the written-out value with a reference to it, such as `API_KEY: ${API_KEY_SECRET}`.
+     3. Deploy. The app never runs without the key this way.
+3. [Restart](/features/manage-service#dashboard) every service that reads the value: the service itself, every runtime service for a project variable, and every service that [references](#referencing-variables) the variable. A deploy already replaced the containers of the deployed service.
+4. Check that the app works with the new value.
+5. Revoke the old value at the provider that issued it.
+
+### A secret that Zerops generated {#rotating-secrets}
+
+For [PostgreSQL](/postgresql/overview#rotating-secrets), [MariaDB](/mariadb/overview#rotating-secrets), [Valkey](/valkey/overview#rotating-secrets), [ClickHouse](/clickhouse/overview#rotating-secrets), [Elasticsearch](/elasticsearch/overview#rotating-secrets), [Meilisearch](/meilisearch/overview#rotating-secrets), [Qdrant](/qdrant/overview#rotating-secrets), [Typesense](/typesense/overview#rotating-secrets), [Kafka](/kafka/overview#rotating-secrets) and [NATS](/nats/overview#rotating-secrets) services, Zerops can generate new values for the secrets of the service, such as its passwords, and apply them. This is called rotating the secrets. It is meant for emergencies, for example when a password has leaked. The page of each service says what its rotation changes.
+
+Object storage has its own rotation of the secret key, see [Access object storage](/object-storage/overview#rotating-secrets).
+
+The rotation covers only the secrets that Zerops generated for the service, always all of them together. Users, roles, passwords and keys that you created yourself are not part of it, unless the page of the service says otherwise.
+
+**Before you rotate**, make sure that:
+
+- the service is running and healthy,
+- no other operation is running on the service, such as a backup, a restore, scaling or maintenance,
+- a short outage is acceptable. New logins fail until the environment variables hold the new values, and depending on the service its open connections are closed.
+
+**To rotate:**
+
+1. Open the service detail and go to **Access details**.
+2. Click **Rotate secrets** and confirm.
+
+Zerops generates the new values, applies them in the service and then updates its environment variables. Variables that reference a rotated secret, such as `connectionString`, follow.
+
+**After the rotation:**
+
+- The old values no longer work.
+- Services that use the secrets keep the old values in their running processes. Reload or [restart](/features/manage-service#dashboard) them, Zerops does not do it for you.
+
+**If the rotation fails**, the message tells you which of two things happened:
+
+- **The environment variables were not changed.** Run the rotation again. If it keeps failing, restart the service and run the rotation again.
+- **The secrets were rotated, but part of the service was left in an inconsistent state.** The environment variables hold the new values, and a part of the service may not use them yet. Run the rotation again. If it keeps failing, restart the service and run the rotation again.
+
+If the problem persists, contact support.
+
+## Manage variables {#variable-management}
+
+### Edit several variables at once {#editing-several-variables-at-once}
 
 Custom and secret service variables and project variables can all be edited as a single `.env` file, with one `KEY=value` pair per line:
 
@@ -487,9 +491,11 @@ DB_PASSWORD=secure123
 MAIL_HOST=smtp.example.com
 ```
 
-**In the GUI**, open the bulk editor of the **Custom variables** or **Secret variables** section on the service's **Environment variables** page, or in **Project environment variables**. Paste or edit the whole list and save it once, rather than adding or editing each variable separately.
+**In the dashboard**, click **Edit multiple variables in .env format** to open the bulk editor of the **Custom variables** or **Secret variables** section on the service's **Environment variables** page, or in **Project environment variables**. Paste or edit the whole list and save it once, rather than adding or editing each variable separately.
 
-**Through the API**, use the env file endpoints for [service variables ↗](https://api.app-prg1.zerops.io/api/rest/public/swagger/#/PublicUserData) and [project variables ↗](https://api.app-prg1.zerops.io/api/rest/public/swagger/#/PublicProjectEnv). Each has one endpoint to read the variables as a file and one to write the edited file back. One request changes the whole set, while calling the single-variable endpoints once per variable starts a separate process for every variable. See the [REST API reference](/references/api) for authentication and the full list of endpoints.
+<Shot name="variables-bulk" alt="The bulk editor of the custom variables, one KEY=value per line" />
+
+**Through the API**, use the env file endpoints for [service variables](https://api.app-prg1.zerops.io/api/rest/public/swagger/#/PublicUserData) and [project variables](https://api.app-prg1.zerops.io/api/rest/public/swagger/#/PublicProjectEnv). Each has one endpoint to read the variables as a file and one to write the edited file back. One request changes the whole set, while calling the single-variable endpoints once per variable starts a separate process for every variable. See the [REST API reference](/references/api) for authentication and the full list of endpoints.
 
 Variables are split into two groups, sensitive and non-sensitive, and the `sensitive` flag picks which group a request works with. A `PUT` sets that group to exactly what the file contains:
 
@@ -499,18 +505,18 @@ Variables are split into two groups, sensitive and non-sensitive, and the `sensi
 
 Because missing keys are deleted, read the current file first, edit it, and send the whole file back. Reading sensitive values requires [sudo mode](#reading-sensitive-values). As with any change to these variables, restart the affected services to pick up the new values.
 
-### Reading Sensitive Values
+### Read sensitive values {#reading-sensitive-values}
 
 The value of a sensitive variable is only returned to a request in **sudo mode**:
 
-- **In the GUI**, you enter sudo mode by re-authorizing. The GUI asks you to when you reveal a secret value or load secret variables into the bulk editor.
+- **In the dashboard**, you enter sudo mode by re-authorizing. The dashboard asks you to when you reveal a secret value or load secret variables into the bulk editor.
 - **An API token** is in sudo mode if it was created with `sudo: true`. Creating such a token requires sudo mode. A token without sudo always gets `REDACTED` in place of sensitive values.
 
-List and detail endpoints return `REDACTED` for a sensitive value unless the request is in sudo mode and the user's role isn't read-only. The read-only role never gets sensitive values. To reveal a single value, use the reveal endpoint for a [service variable ↗](https://api.app-prg1.zerops.io/api/rest/public/swagger/#/PublicUserData) or a [project variable ↗](https://api.app-prg1.zerops.io/api/rest/public/swagger/#/PublicProjectEnv). Both require sudo mode.
+List and detail endpoints return `REDACTED` for a sensitive value unless the request is in sudo mode and the user's role isn't read-only. The read-only role never gets sensitive values. To reveal a single value, use the reveal endpoint for a [service variable](https://api.app-prg1.zerops.io/api/rest/public/swagger/#/PublicUserData) or a [project variable](https://api.app-prg1.zerops.io/api/rest/public/swagger/#/PublicProjectEnv). Both require sudo mode.
 
 Project and service [exports](/references/import#sensitive-values-in-exports) write sensitive variables as `value: REDACTED` unless you request the values with `reveal=true`, which also requires sudo mode.
 
-### Variable Precedence
+### Which value wins {#variable-precedence}
 
 When the same environment variable key exists in multiple places, Zerops follows these precedence rules:
 
@@ -523,9 +529,9 @@ When you deploy a `zerops.yaml` whose `run.envVariables` has the key of a custom
 
 The other way around isn't possible. You can't add a custom or secret variable with a key that your deployed `zerops.yaml` already sets.
 
-## Environment Variable Examples
+## Example {#environment-variable-examples}
 
-### Variable Isolation Example
+### Isolation between three services {#variable-isolation-example}
 
 Consider a project with three services: `api`, `db`, and `cache`:
 

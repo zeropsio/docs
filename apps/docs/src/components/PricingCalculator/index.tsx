@@ -2,6 +2,7 @@ import React from 'react';
 import './calculator.css';
 import jsPDF from 'jspdf';
 import BrowserOnly from '@docusaurus/BrowserOnly';
+import { toCents } from './cents';
 
 type ResourcesType = {
   cpu: number;
@@ -26,8 +27,60 @@ type Service = {
   disk: number;
 };
 
+/** A number with a button on each side of it. */
+function Stepper({
+  name,
+  value,
+  lowest,
+  step,
+  onStep,
+  onType,
+}: {
+  name: string;
+  value: number;
+  lowest: number;
+  step?: number;
+  onStep: (by: number) => void;
+  onType: (value: string) => void;
+}) {
+  const atLowest = value <= lowest;
+  return (
+    <div className="z-stepper">
+      {/* At its lowest value the button stays where the keyboard finds it and says that it does nothing */}
+      <button
+        type="button"
+        className="z-square"
+        aria-label={`Decrease ${name}`}
+        aria-disabled={atLowest}
+        onClick={() => !atLowest && onStep(-1)}
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9" /></svg>
+      </button>
+      <input
+        type="number"
+        className="z-field z-stepper__value"
+        aria-label={name}
+        value={value}
+        onChange={(e) => onType(e.target.value)}
+        min={lowest}
+        step={step}
+      />
+      <button
+        type="button"
+        className="z-square"
+        aria-label={`Increase ${name}`}
+        onClick={() => onStep(1)}
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9M8 3.5v9" /></svg>
+      </button>
+    </div>
+  );
+}
+
 function PricingCalculatorContent() {
   const [services, setServices] = React.useState<Service[]>([]);
+  const servicesGroup = React.useRef<HTMLElement>(null);
+  const removedAt = React.useRef<number | null>(null);
   const [resources, setResources] = React.useState<ResourcesType>({
     cpu: 1,
     cpuType: 'shared',
@@ -162,13 +215,31 @@ function PricingCalculatorContent() {
   };
 
   const removeService = (serviceId: string) => {
+    removedAt.current = services.findIndex((service) => service.id === serviceId);
     setServices(prevServices => prevServices.filter(service => service.id !== serviceId));
   };
 
+  // After a service is removed, focus goes on to the next service's Remove, to the previous one's after the last, and to Add Service when none is left.
+  // The button then comes into view by its own scroll margin, which keeps it clear of the bars at the top.
+  React.useEffect(() => {
+    const at = removedAt.current;
+    if (at === null) return;
+    removedAt.current = null;
+    const group = servicesGroup.current;
+    if (!group) return;
+    const removes = group.querySelectorAll<HTMLButtonElement>('[data-remove]');
+    const next = removes[at] ?? removes[at - 1] ?? group.querySelector<HTMLButtonElement>('[data-add]');
+    if (!next) return;
+    next.focus({ preventScroll: true });
+    next.scrollIntoView({ block: 'nearest' });
+  }, [services]);
+
   const addService = () => {
+    // A service added after one was removed never takes the id of one that is still there
+    const next = services.reduce((highest, service) => Math.max(highest, Number(service.id.split('-')[1]) || 0), 0) + 1;
     const newService: Service = {
-      id: `service-${services.length + 1}`,
-      name: `Service ${services.length + 1}`,
+      id: `service-${next}`,
+      name: `Service ${next}`,
       nodes: 1,
       cpu: 1,
       cpuType: 'shared',
@@ -178,13 +249,14 @@ function PricingCalculatorContent() {
     setServices([...services, newService]);
   };
 
+  // What a service costs is what its row shows, in whole cents: the total adds these amounts, so it is their sum
   const calculateServiceCost = (service: Service) => {
     const cpuPrice = service.cpuType === 'shared' ? 0.6 : 6;
-    return service.nodes * (
+    return toCents(service.nodes * (
       service.cpu * cpuPrice +
       service.ram * price.ram +
       service.disk * price.disk
-    );
+    ));
   };
 
   const formatNumber = (num: number) => {
@@ -256,7 +328,7 @@ const exportToPDF = () => {
   doc.setFont("helvetica");
 
   // Color settings
-  const primaryColor = [104, 186, 178]; // #68BAB2 in RGB
+  const primaryColor = [15, 42, 39]; // #0F2A27, the ink of the docs
   const grayBg = [236, 239, 243]; // #ECEFF3 in RGB
   const textColor = [51, 51, 51]; // #333333 in RGB
   const secondaryTextColor = [85, 85, 85]; // #555555 in RGB
@@ -500,392 +572,253 @@ const exportToPDF = () => {
   doc.save('zerops-cost-estimate.pdf');
 };
 
-  return (
-    <div className="pt-1">
-      <div className="package-selection">
-        <div className="package-options">
-          <div
-            className={`package-option ${resources.core === 'lightweight' ? 'selected' : ''}`}
-            onClick={() => setResources(prev => ({ ...prev, core: 'lightweight' }))}
-          >
-            <div className="package-option-name">Lightweight</div>
-            <div className="package-price">
-              $0<span>/month</span>
-            </div>
-            <div className="package-description">
-              Single-container core services with modest build hours, backup storage, and egress bandwidth included. <span className="package-highlight">Ideal for development and production projects that tolerate a few minutes of downtime.</span>
-            </div>
-          </div>
+  const plans = [
+    {
+      id: 'lightweight' as const,
+      name: 'Lightweight',
+      price: '$0',
+      text: 'Single-container core services with modest build hours, backup storage, and egress bandwidth included.',
+      fits: 'Ideal for development and production projects that tolerate a few minutes of downtime.',
+    },
+    {
+      id: 'serious' as const,
+      name: 'Serious',
+      price: '$10',
+      text: 'Highly available core services with generous build hours, backup storage, and egress bandwidth included.',
+      fits: 'Perfect for production workloads that mean business.',
+    },
+  ];
 
-          <div
-            className={`package-option ${resources.core === 'serious' ? 'selected' : ''}`}
-            onClick={() => setResources(prev => ({ ...prev, core: 'serious' }))}
-          >
-            <div className="package-option-name">Serious</div>
-            <div className="package-price">
-              $10<span>/month</span>
-            </div>
-            <div className="package-description">
-              Highly available core services with generous build hours, backup storage, and egress bandwidth included. <span className="package-highlight">Perfect for production workloads that mean business.</span>
-            </div>
-          </div>
+  return (
+    <div className="z-calc">
+      <div className="z-calc__plans" role="radiogroup" aria-labelledby="z-calc-core">
+        <p className="z-label" id="z-calc-core">Project core</p>
+        <div className="z-calc__options">
+        {plans.map((plan) => (
+          <label key={plan.id} className="z-calc__plan">
+            <input
+              type="radio"
+              name="zerops-calculator-core"
+              value={plan.id}
+              checked={resources.core === plan.id}
+              onChange={() => setResources(prev => ({ ...prev, core: plan.id }))}
+            />
+            <span className="z-calc__plan-name">{plan.name}</span>
+            <span className="z-calc__plan-price">
+              {plan.price}<span>/month</span>
+            </span>
+            <span className="z-calc__plan-text">
+              {plan.text} <b>{plan.fits}</b>
+            </span>
+          </label>
+        ))}
         </div>
       </div>
 
-      <button className="add-service w-full mb-4" onClick={addService}>
-        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <line x1="12" y1="5" x2="12" y2="19"></line>
-          <line x1="5" y1="12" x2="19" y2="12"></line>
-        </svg>
-        <span>Add Service</span>
-      </button>
-
-      {services.map((service) => (
-        <div key={service.id} className="feature-section">
-          <div className="flex justify-between items-start mb-0.5">
-            <div>
+      <section className="z-calc__group" aria-label="Services" ref={servicesGroup}>
+        <p className="z-label">Services</p>
+        {services.map((service) => (
+          <div key={service.id} className="z-calc__service">
+            <div className="z-calc__service-head">
               <input
                 type="text"
-                className="service-name-input"
+                className="z-field"
+                aria-label="Service name"
                 value={service.name}
                 onChange={(e) => handleServiceNameChange(service.id, e.target.value)}
                 placeholder="Service Name"
               />
-            </div>
-            <button
-              className="remove-button"
-              onClick={() => removeService(service.id)}
-              aria-label="Remove service"
-            >
-              ×
-            </button>
-          </div>
-
-          <div className="space-y-1">
-            <div className="resource-row">
-              <div className="resource-info">
-                <span className="resource-name">Nodes</span>
-              </div>
-              <div className="controls">
-                <button
-                  className="calculator-button"
-                  onClick={() => handleServiceAdjust(service.id, 'nodes', -1)}
-                  disabled={service.nodes <= 1}
-                >
-                  -
-                </button>
-                <input
-                  type="number"
-                  className="number-input"
-                  value={service.nodes}
-                  onChange={(e) => handleServiceInputChange(service.id, 'nodes', e.target.value)}
-                  min={1}
-                  step={1}
-                />
-                <button
-                  className="calculator-button"
-                  onClick={() => handleServiceAdjust(service.id, 'nodes', 1)}
-                >
-                  +
-                </button>
-              </div>
+              <button
+                type="button"
+                className="z-square"
+                onClick={() => removeService(service.id)}
+                data-remove
+                aria-label={`Remove ${service.name || 'service'}`}
+                title="Remove service"
+              >
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+              </button>
             </div>
 
-            <div className="resource-row">
-              <div className="resource-info">
-                <span className="resource-name">CPU</span>
-                <span className="resource-price">
-                  ${service.cpuType === 'shared' ? '0.60' : '6.00'} / CPU / month
-                </span>
-              </div>
-              <div className="flex gap-1">
+            <div className="z-calc__row">
+              <span className="z-calc__name">Nodes</span>
+              <Stepper
+                name={`Nodes of ${service.name}`}
+                value={service.nodes}
+                lowest={1}
+                step={1}
+                onStep={(by) => handleServiceAdjust(service.id, 'nodes', by)}
+                onType={(value) => handleServiceInputChange(service.id, 'nodes', value)}
+              />
+            </div>
+
+            <div className="z-calc__row">
+              <span className="z-calc__name">
+                CPU
+                <small>${service.cpuType === 'shared' ? '0.60' : '6.00'} / CPU / month</small>
+              </span>
+              <span className="z-calc__set">
                 <select
-                  className="calculator-select"
+                  className="z-field"
+                  aria-label={`CPU type of ${service.name}`}
                   value={service.cpuType}
                   onChange={(e) => handleServiceTypeChange(service.id, e.target.value as 'shared' | 'dedicated')}
                 >
                   <option value="shared">Shared</option>
                   <option value="dedicated">Dedicated</option>
                 </select>
-                <div className="controls">
-                  <button
-                    className="calculator-button"
-                    onClick={() => handleServiceAdjust(service.id, 'cpu', -1)}
-                    disabled={service.cpu <= 1}
-                  >
-                    -
-                  </button>
-                  <input
-                    type="number"
-                    className="number-input"
-                    value={service.cpu}
-                    onChange={(e) => handleServiceInputChange(service.id, 'cpu', e.target.value)}
-                    min={1}
-                    step={1}
-                  />
-                  <button
-                    className="calculator-button"
-                    onClick={() => handleServiceAdjust(service.id, 'cpu', 1)}
-                  >
-                    +
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div className="resource-row">
-              <div className="resource-info">
-                <span className="resource-name">RAM (GB)</span>
-                <span className="resource-price">${price.ram.toFixed(2)} / GB / month</span>
-              </div>
-              <div className="controls">
-                <button
-                  className="calculator-button"
-                  onClick={() => handleServiceAdjust(service.id, 'ram', -1)}
-                  disabled={service.ram <= 0.125}
-                >
-                  -
-                </button>
-                <input
-                  type="number"
-                  className="number-input"
-                  value={service.ram}
-                  onChange={(e) => handleServiceInputChange(service.id, 'ram', e.target.value)}
-                  min={0.125}
-                  step={0.125}
+                <Stepper
+                  name={`CPU of ${service.name}`}
+                  value={service.cpu}
+                  lowest={1}
+                  step={1}
+                  onStep={(by) => handleServiceAdjust(service.id, 'cpu', by)}
+                  onType={(value) => handleServiceInputChange(service.id, 'cpu', value)}
                 />
-                <button
-                  className="calculator-button"
-                  onClick={() => handleServiceAdjust(service.id, 'ram', 1)}
-                >
-                  +
-                </button>
-              </div>
+              </span>
             </div>
 
-            <div className="resource-row">
-              <div className="resource-info">
-                <span className="resource-name">Disk (GB)</span>
-                <span className="resource-price">${price.disk.toFixed(2)} / GB / month</span>
-              </div>
-              <div className="controls">
-                <button
-                  className="calculator-button"
-                  onClick={() => handleServiceAdjust(service.id, 'disk', -1)}
-                  disabled={service.disk <= 1}
-                >
-                  -
-                </button>
-                <input
-                  type="number"
-                  className="number-input"
-                  value={service.disk}
-                  onChange={(e) => handleServiceInputChange(service.id, 'disk', e.target.value)}
-                  min={1}
-                  step={0.5}
-                />
-                <button
-                  className="calculator-button"
-                  onClick={() => handleServiceAdjust(service.id, 'disk', 1)}
-                >
-                  +
-                </button>
-              </div>
+            <div className="z-calc__row">
+              <span className="z-calc__name">
+                RAM (GB)
+                <small>${price.ram.toFixed(2)} / GB / month</small>
+              </span>
+              <Stepper
+                name={`RAM of ${service.name} in GB`}
+                value={service.ram}
+                lowest={0.125}
+                step={0.125}
+                onStep={(by) => handleServiceAdjust(service.id, 'ram', by)}
+                onType={(value) => handleServiceInputChange(service.id, 'ram', value)}
+              />
             </div>
 
-            <div className="text-sm text-gray-500">
-              Resources: Nodes: {service.nodes} | RAM: {service.ram}GB | Disk: {service.disk}GB
+            <div className="z-calc__row">
+              <span className="z-calc__name">
+                Disk (GB)
+                <small>${price.disk.toFixed(2)} / GB / month</small>
+              </span>
+              <Stepper
+                name={`Disk of ${service.name} in GB`}
+                value={service.disk}
+                lowest={1}
+                step={0.5}
+                onStep={(by) => handleServiceAdjust(service.id, 'disk', by)}
+                onType={(value) => handleServiceInputChange(service.id, 'disk', value)}
+              />
+            </div>
+
+            <div className="z-calc__row z-calc__row--sum">
+              <span className="z-calc__name">Resources</span>
+              <span className="z-calc__sum">
+                ${formatNumber(calculateServiceCost(service))}<span>/month</span>
+              </span>
+              <small>Nodes: {service.nodes} | RAM: {service.ram}GB | Disk: {service.disk}GB</small>
             </div>
           </div>
+        ))}
+        <div className="z-calc__tools">
+          <button type="button" className="z-button" onClick={addService} data-add>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9M8 3.5v9" /></svg>
+            Add Service
+          </button>
+          <button type="button" className="z-button z-button--quiet" onClick={clearAll}>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h11M6 4.5V3a.5.5 0 0 1 .5-.5h3a.5.5 0 0 1 .5.5v1.5M4 4.5l.6 8.1a1 1 0 0 0 1 .9h4.8a1 1 0 0 0 1-.9l.6-8.1" /></svg>
+            Clear All
+          </button>
         </div>
-      ))}
+      </section>
 
-        <button
-          className="comparison-button !text-gray-700 dark:!text-gray-300 w-[100px]"
-          onClick={clearAll}
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M3 6h18"></path>
-            <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
-            <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
-          </svg>
-          Clear All
+      <section className="z-calc__group" aria-label="Additional Features">
+        <p className="z-label">Additional Features</p>
+
+        <div className="z-calc__row">
+          <span className="z-calc__name">
+            Unique IPv4 Addresses
+            <small>${price.ipv4_addr.toFixed(2)} / address / month</small>
+          </span>
+          <Stepper
+            name="Unique IPv4 Addresses"
+            value={resources.ipv4_addr}
+            lowest={0}
+            onStep={(by) => handleAdjust('ipv4_addr', by)}
+            onType={(value) => handleInputChange('ipv4_addr', value)}
+          />
+        </div>
+
+        <div className="z-calc__row">
+          <span className="z-calc__name">
+            Object Storage (GB)
+            <small>${price.storage.toFixed(2)} / GB / month</small>
+          </span>
+          <Stepper
+            name="Object Storage in GB"
+            value={resources.storage}
+            lowest={0}
+            onStep={(by) => handleAdjust('storage', by)}
+            onType={(value) => handleInputChange('storage', value)}
+          />
+        </div>
+      </section>
+
+      <section className="z-calc__group" aria-label="Additional Costs">
+        <p className="z-label">Additional Costs</p>
+
+        <div className="z-calc__row">
+          <span className="z-calc__name">
+            Backup Space (GB)
+            <small>$0.50 per 5GB</small>
+          </span>
+          <Stepper
+            name="Backup Space in GB"
+            value={resources.backup}
+            lowest={0}
+            onStep={(by) => handleAdjust('backup', by)}
+            onType={(value) => handleInputChange('backup', value)}
+          />
+        </div>
+
+        <div className="z-calc__row">
+          <span className="z-calc__name">
+            Build Time (hours)
+            <small>$0.50 per 15 hours</small>
+          </span>
+          <Stepper
+            name="Build Time in hours"
+            value={resources.buildTime}
+            lowest={0}
+            onStep={(by) => handleAdjust('buildTime', by)}
+            onType={(value) => handleInputChange('buildTime', value)}
+          />
+        </div>
+
+        <div className="z-calc__row">
+          <span className="z-calc__name">
+            Egress Traffic (GB)
+            <small>$0.02 per 1GB</small>
+          </span>
+          <Stepper
+            name="Egress Traffic in GB"
+            value={resources.egress}
+            lowest={0}
+            onStep={(by) => handleAdjust('egress', by)}
+            onType={(value) => handleInputChange('egress', value)}
+          />
+        </div>
+      </section>
+
+      <div className="z-calc__total">
+        <p>
+          <span className="z-label">Total Monthly Cost</span>
+          <output className="z-calc__amount" aria-live="polite">
+            ${calculateTotal()}<span>/month</span>
+          </output>
+        </p>
+        <button type="button" className="z-button" onClick={exportToPDF}>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 10v2.5a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1V10M5 7l3 3 3-3M8 10V2.5" /></svg>
+          Export as PDF
         </button>
-
-      <div className="feature-section">
-        <div className="section-title">Additional Features</div>
-
-        <div className="resource-row">
-          <div className="resource-info">
-            <span className="resource-name">Unique IPv4 Addresses</span>
-            <span className="resource-price">${price.ipv4_addr.toFixed(2)} / address / month</span>
-          </div>
-          <div className="controls">
-            <button
-              onClick={() => handleAdjust('ipv4_addr', -1)}
-              disabled={resources.ipv4_addr === 0}
-              className="calculator-button"
-            >
-              -
-            </button>
-            <input
-              type="number"
-              className="number-input"
-              value={resources.ipv4_addr}
-              onChange={(e) => handleInputChange('ipv4_addr', e.target.value)}
-              min={0}
-            />
-            <button
-              onClick={() => handleAdjust('ipv4_addr', 1)}
-              className="calculator-button"
-            >
-              +
-            </button>
-          </div>
-        </div>
-
-        <div className="resource-row">
-          <div className="resource-info">
-            <span className="resource-name">Object Storage (GB)</span>
-            <span className="resource-price">${price.storage.toFixed(2)} / GB / month</span>
-          </div>
-          <div className="controls">
-            <button
-              onClick={() => handleAdjust('storage', -1)}
-              disabled={resources.storage === 0}
-              className="calculator-button"
-            >
-              -
-            </button>
-            <input
-              type="number"
-              className="number-input"
-              value={resources.storage}
-              onChange={(e) => handleInputChange('storage', e.target.value)}
-              min={0}
-            />
-            <button
-              onClick={() => handleAdjust('storage', 1)}
-              className="calculator-button"
-            >
-              +
-            </button>
-          </div>
-        </div>
       </div>
-
-      <div className="feature-section">
-        <div className="section-title">Additional Costs</div>
-
-        <div className="resource-row">
-          <div className="resource-info">
-            <span className="resource-name">Backup Space (GB)</span>
-            <span className="resource-price">$0.50 per 5GB</span>
-          </div>
-          <div className="controls">
-            <button
-              onClick={() => handleAdjust('backup', -1)}
-              disabled={resources.backup === 0}
-              className="calculator-button"
-            >
-              -
-            </button>
-            <input
-              type="number"
-              className="number-input"
-              value={resources.backup}
-              onChange={(e) => handleInputChange('backup', e.target.value)}
-              min={0}
-            />
-            <button
-              onClick={() => handleAdjust('backup', 1)}
-              className="calculator-button"
-            >
-              +
-            </button>
-          </div>
-        </div>
-
-        <div className="resource-row">
-          <div className="resource-info">
-            <span className="resource-name">Build Time (hours)</span>
-            <span className="resource-price">$0.50 per 15 hours</span>
-          </div>
-          <div className="controls">
-            <button
-              onClick={() => handleAdjust('buildTime', -1)}
-              disabled={resources.buildTime === 0}
-              className="calculator-button"
-            >
-              -
-            </button>
-            <input
-              type="number"
-              className="number-input"
-              value={resources.buildTime}
-              onChange={(e) => handleInputChange('buildTime', e.target.value)}
-              min={0}
-            />
-            <button
-              onClick={() => handleAdjust('buildTime', 1)}
-              className="calculator-button"
-            >
-              +
-            </button>
-          </div>
-        </div>
-
-        <div className="resource-row">
-          <div className="resource-info">
-            <span className="resource-name">Egress Traffic (GB)</span>
-            <span className="resource-price">$0.02 per 1GB</span>
-          </div>
-          <div className="controls">
-            <button
-              onClick={() => handleAdjust('egress', -1)}
-              disabled={resources.egress === 0}
-              className="calculator-button"
-            >
-              -
-            </button>
-            <input
-              type="number"
-              className="number-input"
-              value={resources.egress}
-              onChange={(e) => handleInputChange('egress', e.target.value)}
-              min={0}
-            />
-            <button
-              onClick={() => handleAdjust('egress', 1)}
-              className="calculator-button"
-            >
-              +
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div className="feature-section">
-        <div className="section-title">Total Monthly Cost</div>
-        <div className="total-row">
-          <div className="total-amount">
-            ${calculateTotal()}
-            <span className="text-sm font-normal text-gray-500 dark:text-gray-400">/month</span>
-          </div>
-        </div>
-      </div>
-
-      <button
-        className="export-button w-full flex items-center justify-center gap-2"
-        onClick={exportToPDF}
-      >
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-          <polyline points="7 10 12 15 17 10"/>
-          <line x1="12" y1="15" x2="12" y2="3"/>
-        </svg>
-        Export as PDF
-      </button>
     </div>
   );
 }

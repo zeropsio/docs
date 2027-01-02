@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import tokens from './tokens.module.css';
 import Link from '@docusaurus/Link';
-import { Face, Icon } from './parts';
+import { Icon } from './parts';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import {
   ArrowsPointingOut,
@@ -370,7 +370,7 @@ function Guides({ target }: { target?: '_blank' }) {
   }, []);
 
   return (
-    <nav className={s.guides} aria-label="Continue with a Mate guide">
+    <nav className={s.guides + ' ' + tokens.kit} aria-label="Continue with a Mate guide">
       <div className={s.landscape}>
         <canvas aria-hidden="true" ref={landscape} />
       </div>
@@ -383,7 +383,7 @@ function Guides({ target }: { target?: '_blank' }) {
         {[
           [
             'Build your first app',
-            'Make a booking page with your Mate.',
+            'Build a small app and try it in your browser.',
             '/mate/first-project',
           ],
           [
@@ -399,7 +399,7 @@ function Guides({ target }: { target?: '_blank' }) {
           [
             'Set up a demo',
             'Give a Stage its own address.',
-            '/mate/which-address#need-stage',
+            '/mate/stages#need-stage',
           ],
           [
             'Automate a task',
@@ -411,6 +411,7 @@ function Guides({ target }: { target?: '_blank' }) {
           return (
             <Link
               key={to}
+              className="z-film__guide"
               to={to}
               target={target}
               onPointerEnter={look}
@@ -442,6 +443,8 @@ export default function ChangeTour({ embedded = false }) {
   const [large, setLarge] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [canExpand, setCanExpand] = useState(true);
+  // alone: the film fills a page of its own, not a frame of another site, so it names the way back to the docs
+  const [alone, setAlone] = useState(false);
   const target = embedded ? '_blank' : undefined;
   const {
     phase,
@@ -495,6 +498,7 @@ export default function ChangeTour({ embedded = false }) {
 
   useEffect(() => {
     if (embedded) {
+      setAlone(window.parent === window);
       // The player already fills the page, so only real full screen adds anything.
       setCanExpand(document.fullscreenEnabled);
       play();
@@ -599,91 +603,96 @@ export default function ChangeTour({ embedded = false }) {
   const action = ended ? 'Replay' : playing ? 'Pause' : 'Play';
   const fullScreenAction =
     large || expanded ? 'Exit full screen' : 'Full screen';
+  const dark = embedded || expanded || large;
+  const labelled = showPoster || ended;
   return (
-    <section
-      className={[s.tour, tokens.kit].join(' ')}
-      aria-label="Build, review and release an app with Zerops Mate"
-    >
-      <div
-        ref={player}
-        className={s.player}
-        data-expanded={embedded || expanded}
-        data-scene={showPoster ? 'poster' : 'movie'}
-        onKeyDown={keyboard}
+    <>
+      <section
+        className={'z-film ' + s.tour}
+        aria-label="Build, review and release an app with Zerops Mate"
       >
-        <canvas
-          ref={canvas}
-          role="img"
-          aria-hidden={ended}
-          aria-label="Zerops Mate tour, from the first draft to updating a live app"
-          style={
-            phase !== 'ready'
-              ? { backgroundImage: 'url(' + poster + ')' }
-              : undefined
-          }
-        />
-        {phase === 'failed' ? (
-          <div className={s.error} role="alert">
-            {embedded ? (
-              <>
-                The animation couldn’t play.
-                <Link to="/mate/overview" target={target}>
-                  Read the walkthrough
-                </Link>
-              </>
-            ) : (
-              'The animation couldn’t play. You can read the walkthrough below.'
-            )}
-            <button type="button" onClick={() => start()}>
-              Try again
-            </button>
-          </div>
-        ) : (
-          <>
-            <button
-              type="button"
-              className={ended ? s.replay : s.screenAction}
-              aria-label={action + ' animation'}
-              onClick={toggle}
-            >
-              {showPoster && (
-                <span className={s.launch} aria-hidden="true">
-                  <Face size={30} />
-                  <PlaySolid viewBox="0 0 20 20" />
-                  Play Mate tour <time>{clock(duration)}</time>
+        {/* Filling the screen, the film stands in the dark of the docs in both themes (z-night, see zerops.css) */}
+        <div
+          ref={player}
+          className={dark ? s.player + ' z-night' : s.player}
+          data-expanded={embedded || expanded}
+          data-scene={showPoster ? 'poster' : 'movie'}
+          data-failed={phase === 'failed' || undefined}
+          onKeyDown={keyboard}
+        >
+          {alone && (
+            <nav className={s.back} aria-label="Docs">
+              <Link className="z-button z-button--quiet" to="/mate/overview">
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M9.5 3.5 5 8l4.5 4.5" />
+                </svg>
+                Back to the docs
+              </Link>
+            </nav>
+          )}
+          <canvas
+            ref={canvas}
+            role="img"
+            aria-hidden={ended}
+            aria-label="Zerops Mate tour, from the first draft to updating a live app"
+            style={
+              phase !== 'ready'
+                ? { backgroundImage: 'url(' + poster + ')' }
+                : undefined
+            }
+          />
+          {phase === 'failed' ? (
+            <div className={s.error} role="alert">
+              {embedded ? (
+                <>
+                  The animation couldn’t play.
+                  <Link to="/mate/overview" target={target}>
+                    Read the walkthrough
+                  </Link>
+                </>
+              ) : (
+                'The animation couldn’t play. You can read the walkthrough below.'
+              )}
+              <button type="button" onClick={() => start()}>
+                Try again
+              </button>
+            </div>
+          ) : (
+            <>
+              {/* A press anywhere on the film does what the first button of the bar under it does: that button
+                  is the one the keyboard and a screen reader find, so nothing lies over the picture */}
+              {!ended && (
+                <button
+                  type="button"
+                  className={s.screenAction}
+                  tabIndex={-1}
+                  aria-hidden="true"
+                  onClick={toggle}
+                />
+              )}
+              {ended && <Guides target={target} />}
+              {captions && !showPoster && !ended && (
+                <div className={s.captions} lang="en" data-captions="">
+                  {captionAt(now)}
+                </div>
+              )}
+              {voiceError && (
+                <span className={s.voiceError} role="status">
+                  Voiceover unavailable. The tour works without sound.
                 </span>
               )}
-              {ended && (
-                <>
-                  <ReplaySolid viewBox="0 0 20 20" />
-                  Replay
-                </>
+              {(phase === 'loading' || buffering) && (
+                <span role="status" className={s.waiting}>
+                  {buffering ? 'Loading voiceover…' : 'Loading…'}
+                </span>
               )}
-            </button>
-            {ended && <Guides target={target} />}
-            {showPoster && <div className={s.media}>{mediaControls}</div>}
-            {captions && !showPoster && !ended && (
-              <div className={s.captions} lang="en" data-captions="">
-                {captionAt(now)}
-              </div>
-            )}
-            {voiceError && (
-              <span className={s.voiceError} role="status">
-                Voiceover unavailable. The tour works without sound.
-              </span>
-            )}
-            {(phase === 'loading' || buffering) && (
-              <span role="status" className={s.waiting}>
-                {buffering ? 'Loading voiceover…' : 'Loading…'}
-              </span>
-            )}
-            {!showPoster && (
               <div className={s.controls}>
                 <button
                   type="button"
+                  className={labelled ? s.start : undefined}
                   onClick={toggle}
-                  aria-label={action}
-                  title={action}
+                  aria-label={labelled ? undefined : action}
+                  title={labelled ? undefined : action}
                 >
                   {ended ? (
                     <ReplaySolid viewBox="0 0 20 20" />
@@ -692,27 +701,38 @@ export default function ChangeTour({ embedded = false }) {
                   ) : (
                     <PlaySolid viewBox="0 0 20 20" />
                   )}
+                  {showPoster && 'Play Mate tour'}
+                  {ended && 'Replay'}
                 </button>
-                <span className={s.clock}>
-                  {clock(now)} <span>/ {clock(duration)}</span>
-                </span>
-                <input
-                  type="range"
-                  min="0"
-                  max={duration}
-                  step="any"
-                  value={now}
-                  aria-label="Tour position"
-                  aria-valuetext={clock(now) + ' of ' + clock(duration)}
-                  onChange={(e) => seek(Number(e.target.value))}
-                  style={
-                    {
-                      '--progress': (100 * now) / duration + '%',
-                    } as React.CSSProperties
-                  }
-                />
+                {showPoster ? (
+                  <>
+                    <time className={s.clock}>{clock(duration)}</time>
+                    <span className={s.room} />
+                  </>
+                ) : (
+                  <>
+                    <span className={s.clock}>
+                      {clock(now)} <span>/ {clock(duration)}</span>
+                    </span>
+                    <input
+                      type="range"
+                      min="0"
+                      max={duration}
+                      step="any"
+                      value={now}
+                      aria-label="Tour position"
+                      aria-valuetext={clock(now) + ' of ' + clock(duration)}
+                      onChange={(e) => seek(Number(e.target.value))}
+                      style={
+                        {
+                          '--progress': (100 * now) / duration + '%',
+                        } as React.CSSProperties
+                      }
+                    />
+                  </>
+                )}
                 {mediaControls}
-                {canExpand && (
+                {canExpand && !showPoster && (
                   <button
                     type="button"
                     aria-label={fullScreenAction}
@@ -727,46 +747,51 @@ export default function ChangeTour({ embedded = false }) {
                   </button>
                 )}
               </div>
-            )}
-          </>
-        )}
-      </div>
+            </>
+          )}
+        </div>
+      </section>
       {!embedded && (
-        <details className={s.transcript}>
+        <details className="z-fold">
           <summary>Read the walkthrough</summary>
-          <p>
-            Follow a change from Draft through review to Production, then see how
-            a team updates the app while people use it. The example is a booking
-            site for an evening walk. The animation simplifies the screens and
-            shortens the wait for builds, deployments and DNS updates. The English
-            narration uses an AI voice. Select <strong>CC</strong> to read along,
-            even with the sound off.{' '}
-            <Link href={voiceText}>Read the voiceover transcript</Link>.
-          </p>
-          <ol>
-            {chapters.map((ch) => (
-              <li key={ch.id}>
-                <button
-                  type="button"
-                  className={s.timecode}
-                  aria-label={'Play ' + ch.title + ' at ' + clock(ch.start)}
-                  onClick={() => start(ch.start)}
-                >
-                  {clock(ch.start)}
-                </button>{' '}
-                <strong>{ch.title}.</strong>
-                {ch.request && ' “' + ch.request + '”'} {ch.caption}
-                {ch.guide && (
-                  <>
-                    {' '}
-                    <Link to={ch.guide.to}>{ch.guide.label}</Link>
-                  </>
-                )}
-              </li>
-            ))}
-          </ol>
+          <div className={'z-fold__body ' + s.transcript}>
+            <p>
+              Follow a change from Draft through review to Production, then see how
+              a team updates the app while people use it. The example is a booking
+              site for an evening walk. The animation simplifies the screens and
+              shortens the wait for builds, deployments and DNS updates. The English
+              narration uses an AI voice. Select <strong>CC</strong> to read along,
+              even with the sound off.{' '}
+              {/* A file, not a page: a plain link, so the build does not look for a page at its address */}
+              <a href={voiceText}>Read the voiceover transcript</a>.
+            </p>
+            <ol>
+              {chapters.map((ch) => (
+                <li key={ch.id}>
+                  <button
+                    type="button"
+                    className={s.timecode}
+                    aria-label={'Play ' + ch.title + ' at ' + clock(ch.start)}
+                    onClick={() => start(ch.start)}
+                  >
+                    {clock(ch.start)}
+                  </button>
+                  <span>
+                    <strong>{ch.title}.</strong>
+                    {ch.request && ' “' + ch.request + '”'} {ch.caption}
+                    {ch.guide && (
+                      <>
+                        {' '}
+                        <Link to={ch.guide.to}>{ch.guide.label}</Link>
+                      </>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
         </details>
       )}
-    </section>
+    </>
   );
 }

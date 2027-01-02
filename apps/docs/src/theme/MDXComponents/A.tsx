@@ -22,7 +22,15 @@ const MDXA = (props: Omit<Props, 'key'>) => {
   }, [href, children]);
 
   if (!glossary) {
-    return <Link {...props} />;
+    // A link that leaves the docs opens in a new tab: the styles draw its arrow, and these words say it to a screen reader
+    return typeof href === 'string' && /^https?:\/\//.test(href) ? (
+      <Link {...props}>
+        {children}
+        <span className="z-said"> (opens in a new tab)</span>
+      </Link>
+    ) : (
+      <Link {...props} />
+    );
   }
 
   return (

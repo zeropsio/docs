@@ -1,5 +1,5 @@
 import React from 'react';
-import { InlineCode } from 'docs-ui';
+import InlineCode from '@site/src/components/InlineCode';
 
 interface Props {
   data: (string | string[])[];
@@ -32,7 +32,7 @@ export default function UnorderedCodeList({ data }: Props): JSX.Element {
               return (
                 <React.Fragment key={subIndex}>
                   <InlineCode>{code}</InlineCode>
-                  {comment && <span className="text-gray-400 ml-0.5">{comment}</span>}
+                  {comment && <span className="z-code-note">{comment}</span>}
                   {subIndex < token.length - 1 && ', '}
                 </React.Fragment>
               );
@@ -44,7 +44,7 @@ export default function UnorderedCodeList({ data }: Props): JSX.Element {
               return (
                 <>
                   <InlineCode>{code}</InlineCode>
-                  {comment && <span className="text-gray-400 ml-1">{comment}</span>}
+                  {comment && <span className="z-code-note">{comment}</span>}
                 </>
               );
             })()

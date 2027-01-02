@@ -1,289 +1,112 @@
-import React, { type ComponentProps, useEffect, useMemo } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
-import {
-  ThemeClassNames,
-  useThemeConfig,
-  usePrevious,
-  Collapsible,
-  useCollapsible,
-} from '@docusaurus/theme-common';
-import {
-  isActiveSidebarItem,
-  findFirstSidebarItemLink,
-  useDocSidebarItemsExpandedState,
-  isSamePath,
-} from '@docusaurus/theme-common/internal';
+import { ThemeClassNames } from '@docusaurus/theme-common';
+import { isActiveSidebarItem, isSamePath } from '@docusaurus/theme-common/internal';
 import Link from '@docusaurus/Link';
-import { useLocation } from '@docusaurus/router';
-import { translate } from '@docusaurus/Translate';
-import useIsBrowser from '@docusaurus/useIsBrowser';
 import DocSidebarItems from '@theme/DocSidebarItems';
 import type { Props } from '@theme/DocSidebarItem/Category';
 import { ModifiedPropSidebarItemCategory } from '@medusajs/docs';
 import DocSidebarItemIcon from '../../../components/DocSidebarItemIcon';
-import { Badge } from 'docs-ui';
+import { followOpening } from '../../../utils/keep-clear';
 
 type ModifiedProps = Props & {
   item: ModifiedPropSidebarItemCategory;
 };
 
-// If we navigate to a category and it becomes active, it should automatically
-// expand itself
-function useAutoExpandActiveCategory({
-  isActive,
-  collapsed,
-  updateCollapsed,
-}: {
-  isActive: boolean;
-  collapsed: boolean;
-  updateCollapsed: (b: boolean) => void;
-}) {
-  const wasActive = usePrevious(isActive);
-  useEffect(() => {
-    const justBecameActive = isActive && !wasActive;
-    if (justBecameActive && collapsed) {
-      updateCollapsed(false);
-    }
-  }, [isActive, wasActive, collapsed, updateCollapsed]);
-}
-
-// Collapse a category when navigation leaves it (e.g. Reference → Overview).
-function useAutoCollapseInactiveCategory({
-  isActive,
-  collapsed,
-  updateCollapsed,
-  collapsible,
-}: {
-  isActive: boolean;
-  collapsed: boolean;
-  updateCollapsed: (b: boolean) => void;
-  collapsible: boolean;
-}) {
-  const { pathname } = useLocation();
-  const wasActive = usePrevious(isActive);
-  const previousPathname = usePrevious(pathname);
-  useEffect(() => {
-    if (!collapsible || collapsed || isActive) {
-      return;
-    }
-    const routeChanged =
-      previousPathname !== undefined && previousPathname !== pathname;
-    const justBecameInactive = !isActive && wasActive;
-    if (justBecameInactive || routeChanged) {
-      updateCollapsed(true);
-    }
-  }, [
-    isActive,
-    wasActive,
-    collapsed,
-    updateCollapsed,
-    collapsible,
-    pathname,
-    previousPathname,
-  ]);
-}
-
-/**
- * When a collapsible category has no link, we still link it to its first child
- * during SSR as a temporary fallback. This allows to be able to navigate inside
- * the category even when JS fails to load, is delayed or simply disabled
- * React hydration becomes an optional progressive enhancement
- * see https://github.com/facebookincubator/infima/issues/36#issuecomment-772543188
- * see https://github.com/facebook/docusaurus/issues/3030
- */
-function useCategoryHrefWithSSRFallback(
-  item: Props['item']
-): string | undefined {
-  const isBrowser = useIsBrowser();
-  return useMemo(() => {
-    if (item.href && !item.linkUnlisted) {
-      return item.href;
-    }
-    // In these cases, it's not necessary to render a fallback
-    // We skip the "findFirstCategoryLink" computation
-    if (isBrowser || !item.collapsible) {
-      return undefined;
-    }
-    return findFirstSidebarItemLink(item);
-  }, [item, isBrowser]);
-}
-
-function CollapseButton({
-  categoryLabel,
-  onClick,
-}: {
-  collapsed: boolean;
-  categoryLabel: string;
-  onClick: ComponentProps<'button'>['onClick'];
-}) {
+function Arrow(): JSX.Element {
   return (
-    <button
-      aria-label={translate(
-        {
-          id: 'theme.DocSidebarItem.toggleCollapsedCategoryAriaLabel',
-          message: "Toggle the collapsible sidebar category '{label}'",
-          description:
-            'The ARIA label to toggle the collapsible sidebar category',
-        },
-        { label: categoryLabel }
-      )}
-      type="button"
-      className="hidden"
-      onClick={onClick}
-    />
+    <svg className="z-menu-arrow" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M6 3.5 10.5 8 6 12.5" />
+    </svg>
   );
 }
 
-export default function DocSidebarItemCategory({
-  item,
-  onItemClick,
-  activePath,
-  level,
-  index,
-  ...props
-}: ModifiedProps): JSX.Element {
+/** A heading with its pages, or a group that folds. A group opens when the reader enters one of its pages and closes when they leave. */
+export default function DocSidebarItemCategory({ item, onItemClick, activePath, level }: ModifiedProps): JSX.Element {
   const { items, label, collapsible, className, href, customProps } = item;
-  const {
-    docs: {
-      sidebar: { autoCollapseCategories },
-    },
-  } = useThemeConfig();
-  const hrefWithSSRFallback = useCategoryHrefWithSSRFallback(item);
-
   const isActive = isActiveSidebarItem(item, activePath);
   const isCurrentPage = isSamePath(href, activePath);
+  const [open, setOpen] = useState(!collapsible || isActive || !item.collapsed);
+  // A folded group renders its pages only once the reader points at it, so the menu stays light and still opens at once.
+  const [rendered, setRendered] = useState(open);
 
-  const { collapsed, setCollapsed } = useCollapsible({
-    // Active categories are always initialized as expanded. The default
-    // (`item.collapsed`) is only used for non-active categories.
-    initialState: () => {
-      if (!collapsible) {
-        return false;
-      }
-      return isActive ? false : item.collapsed;
-    },
-  });
-
-  const { expandedItem, setExpandedItem } = useDocSidebarItemsExpandedState();
-  // Use this instead of `setCollapsed`, because it is also reactive
-  const updateCollapsed = (toCollapsed = !collapsed) => {
-    setExpandedItem(toCollapsed ? null : index);
-    setCollapsed(toCollapsed);
-  };
-  useAutoExpandActiveCategory({ isActive, collapsed, updateCollapsed });
-  useAutoCollapseInactiveCategory({
-    isActive,
-    collapsed,
-    updateCollapsed,
-    collapsible,
-  });
+  const wasActive = useRef(isActive);
   useEffect(() => {
-    if (
-      collapsible &&
-      expandedItem != null &&
-      expandedItem !== index &&
-      autoCollapseCategories
-    ) {
-      setCollapsed(true);
+    if (collapsible && wasActive.current !== isActive) {
+      setRendered(true);
+      setOpen(isActive);
     }
-  }, [collapsible, expandedItem, index, setCollapsed, autoCollapseCategories]);
+    wasActive.current = isActive;
+  }, [collapsible, isActive]);
+
+  const render = () => setRendered(true);
+  const group = useRef<HTMLLIElement>(null);
+  const pressed = useRef(false);
+  // In the phone menu, the list follows a group the reader opens, so its pages come into view
+  useEffect(() => {
+    const list = group.current?.closest<HTMLElement>('.z-phone-menu__pages');
+    const follows = pressed.current && open;
+    pressed.current = false;
+    return follows && list && group.current ? followOpening(list, group.current) : undefined;
+  }, [open]);
+
+  const toggle = () => {
+    pressed.current = true;
+    setRendered(true);
+    setOpen(!open);
+  };
+  const pages = (
+    <ul className="menu__list">
+      {rendered && <DocSidebarItems items={items} onItemClick={onItemClick} activePath={activePath} level={level + 1} />}
+    </ul>
+  );
+  const name = (
+    <>
+      {customProps?.sidebar_icon && <DocSidebarItemIcon icon={customProps.sidebar_icon} />}
+      <span>{label}</span>
+    </>
+  );
+  const linkClass = clsx('menu__link', isActive && 'menu__link--active');
 
   return (
     <li
+      ref={group}
       className={clsx(
         ThemeClassNames.docs.docSidebarItemCategory,
         ThemeClassNames.docs.docSidebarItemCategoryLevel(level),
         'menu__list-item',
-        className,
-        customProps?.sidebar_is_title && 'sidebar-title',
-        customProps?.sidebar_is_group_headline && 'sidebar-group-headline',
-        customProps?.sidebar_is_group_divider && 'sidebar-group-divider',
-        customProps?.sidebar_is_divider_line && 'sidebar-divider-line',
-        customProps?.sidebar_is_back_link && 'sidebar-back-link',
-        (customProps?.sidebar_is_soon || customProps?.sidebar_badge) &&
-          'sidebar-badge-wrapper',
-        customProps?.sidebar_is_soon && 'sidebar-soon-link',
-        !customProps?.sidebar_is_title &&
-          '[&_.sidebar-item-icon]:w-[20px] [&_.sidebar-item-icon]:h-[20px]',
-        !customProps?.sidebar_is_title &&
-          !customProps?.sidebar_is_back_link &&
-          '[&_.sidebar-item-icon]:mr-0.75'
+        className
       )}
     >
-      <div
-        className={clsx('menu__list-item-collapsible', {
-          'menu__list-item-collapsible--active': isCurrentPage,
-        })}
-      >
-        <Link
-          className={clsx('menu__link', {
-            'menu__link--sublist': collapsible,
-            'menu__link--sublist-caret': !href && collapsible,
-            'menu__link--active': isActive,
-          })}
-          onClick={
-            collapsible
-              ? (e) => {
+      {!collapsible && <div className="z-menu-heading">{label}</div>}
+      {collapsible && (
+        <div className="z-menu-group" onPointerEnter={render} onFocus={render}>
+          {href ? (
+            <>
+              <Link
+                className={linkClass}
+                to={href}
+                aria-current={isCurrentPage ? 'page' : undefined}
+                onClick={() => {
                   onItemClick?.(item);
-                  if (href) {
-                    updateCollapsed(false);
-                  } else {
-                    e.preventDefault();
-                    updateCollapsed();
-                  }
-                }
-              : () => {
-                  onItemClick?.(item);
-                }
-          }
-          aria-current={isCurrentPage ? 'page' : undefined}
-          aria-expanded={collapsible ? !collapsed : undefined}
-          href={
-            collapsible ? (hrefWithSSRFallback ?? '#') : hrefWithSSRFallback
-          }
-          {...props}
-        >
-          {customProps?.sidebar_icon && (
-            <DocSidebarItemIcon
-              icon={customProps.sidebar_icon}
-              is_title={customProps.sidebar_is_title}
-              is_disabled={customProps?.sidebar_is_soon}
-            />
+                  setOpen(isCurrentPage ? !open : true);
+                }}
+              >
+                {name}
+              </Link>
+              <button type="button" className="z-menu-unfold" aria-expanded={open} aria-label={`Pages under ${label}`} onClick={toggle}>
+                <Arrow />
+              </button>
+            </>
+          ) : (
+            <button type="button" className={linkClass} aria-expanded={open} onClick={toggle}>
+              {name}
+              <Arrow />
+            </button>
           )}
-          {label}
-        </Link>
-        {href && collapsible && (
-          <CollapseButton
-            collapsed={collapsed}
-            categoryLabel={label}
-            onClick={(e) => {
-              e.preventDefault();
-              updateCollapsed();
-            }}
-          />
-        )}
-        {customProps?.sidebar_is_soon && (
-          <Badge variant="purple" className={`sidebar-soon-badge`}>
-            🚧
-          </Badge>
-        )}
-        {customProps?.sidebar_badge && (
-          <Badge
-            {...customProps.sidebar_badge}
-            className={`sidebar-soon-badge`}
-          />
-        )}
-      </div>
-
-      <Collapsible lazy as="ul" className="menu__list" collapsed={collapsed}>
-        <DocSidebarItems
-          items={items}
-          tabIndex={collapsed ? -1 : 0}
-          onItemClick={onItemClick}
-          activePath={activePath}
-          level={level + 1}
-        />
-      </Collapsible>
+        </div>
+      )}
+      {collapsible ? <div className="z-menu-fold" data-open={open}>{pages}</div> : pages}
     </li>
   );
 }

@@ -1,56 +1,76 @@
 ---
-title: Logging
-description: Learn how to access logs in Zerops.
+title: Logs
+description: Where to read the build, prepare and runtime logs of a service and of a whole project, how long Zerops keeps them, and how to forward them elsewhere.
 ---
 
-Zerops automatically collects logs from all services in your project through a built-in logger service. These logs include runtime operations, database activities, build processes, and more.
+Zerops collects the logs of all services of your project automatically, in a logger service that is part of the project. They cover what your app and your databases write while they run, the build processes and more.
 
-## Project-Wide Logs
+<div className="z-where">
 
-To view all project logs, navigate to your project detail and select **Logs browser**, where you'll find a consolidated view of all logging activity from all services with multiple filtering options.
+Using Mate or Box?
 
-The project logs can also be searched in the VictoriaLogs UI.
+- [<Mark name="mate" size={18} /> Read the logs of a live app](/mate/running-your-app#logs)
+- [<Mark name="box" size={18} /> Events, metrics and logs](/zbox/monitoring)
+
+</div>
+
+<Diagram name="logs" />
+
+## Logs of the whole project {#project-wide-logs}
+
+Open the project and select **Logs browser**. It shows the logs of all services in one view, with several filters.
+
+<Shot name="project-logs" alt="The logs of a whole project, with the container that wrote each line" />
+
+The project logs can also be searched in the VictoriaLogs UI, a web interface for querying logs.
 Click **Open VictoriaLogs UI in new tab** on the **Logs browser** card, or **Open embedded VictoriaLogs UI** in the toolbar of the project logs.
 
-Additionally, in the **Advanced Observability** section, you can set up [log forwarding](/references/log-forwarding) to external logging services for more advanced analysis and long-term storage.
+## Logs of one service {#service-specific-logs}
 
-## Service-Specific Logs
+A service has up to three logs:
 
-Zerops provides different log types depending on the service:
+- the [build log](#build-logs): the output of your build process,
+- the [prepare runtime log](#prepare-runtime-logs): the creation of a custom runtime image,
+- the [runtime or database log](#runtimedatabase-logs): the output of the running service.
 
-### Build Logs
-Shows the output from your build process:
-- **GUI**: Service detail → **Pipelines & CI / CD settings** section → Pipeline detail → Build log
-- **CLI**: <a href="/references/zcli/commands#service-log"><code>zcli service log --showBuildLogs</code></a>
+### Build log {#build-logs}
+
+- **Dashboard:** service detail → **Pipelines & CI / CD settings** → pipeline detail → **Build log**
+- **zCLI:** [`zcli service log --show-build-logs`](/references/zcli/commands#service-log)
+
+<Shot name="build-log" alt="The log of a build" />
 
 :::note
 The build log button is available only when the [build pipeline](/features/pipeline#build-phase) was triggered for the selected deploy.
 :::
 
-### Prepare Runtime Logs
-Documents the creation of a custom runtime image:
-- **GUI**: Service detail → **Pipelines & CI / CD settings** section → Pipeline detail → Prepare runtime log
-- **CLI**: *Not currently supported*
+### Prepare runtime log {#prepare-runtime-logs}
+
+- **Dashboard:** service detail → **Pipelines & CI / CD settings** → pipeline detail → **Prepare runtime log**
+- **zCLI:** not currently supported
 
 :::note
 The prepare runtime log button is available only when the [prepare runtime phase](/features/pipeline#runtime-prepare-phase-optional) was triggered for the selected deploy.
 :::
 
-### Runtime/Database Logs
-Contains the operational output from your service.
+### Runtime and database log {#runtimedatabase-logs}
 
-- **GUI**:
-  - Runtime services: Service detail → **Runtime logs**
-  - Database services: Service detail → **Database logs**
-- **CLI**: <a href="/references/zcli/commands#service-log"><code>zcli service log</code></a>
+- **Dashboard:**
+  - Runtime services: service detail → **Runtime logs**
+  - Database services: service detail → **Database logs**
+- **zCLI:** [`zcli service log`](/references/zcli/commands#service-log)
 
-:::note
-Each container has its own log. For services with multiple containers, select the specific container in the header. You can filter logs by severity level or time period.
+<Shot name="service-log" alt="The log of one container" />
 
-To view logs from all containers of a service combined, you can either use the Project logs view or click the **Go to full service log** button in the service detail page.
+Each container has its own log. For a service with several containers, select the container in the header. You can filter the log by severity level or time period.
+
+To see the logs of all containers of a service together, use the project logs, or click **Go to full service log** on the service detail page.
+
+:::important
+For severity levels to work properly in Zerops, your application must log to syslog. Syslog is the standard logging service of Linux, and each message sent to it carries a severity. Most languages have a syslog library.
 :::
 
-#### Copy or save a log {#copy-or-save-a-log}
+### Copy or save a log {#copy-or-save-a-log}
 
 The log view loads a limited number of lines, for example **Last 1000 logs**, and the **Load more** button loads older ones.
 To copy or save a log, click the three-dot button in the log toolbar and choose **Open as plain logs**.
@@ -58,16 +78,12 @@ The log opens in a new browser tab with the current filter, and you can select, 
 **Open as RFC 3164 logs** and **Open as RFC 5424 logs** open the same log in syslog formats.
 
 `zcli service log` returns at most 1000 lines, see its [`--limit` flag](/references/zcli/commands#service-log).
-To keep a complete copy of your logs, set up [log forwarding](/references/log-forwarding).
-
-:::important
-For severity levels to work properly in Zerops, your application must log to syslog.
-:::
+To keep a complete copy of your logs, set up [log forwarding](#log-forwarding).
 
 ## Time zone {#time-zone}
 
 Log timestamps are shown in UTC.
-The GUI has no setting that changes the time zone of the log lines.
+The dashboard has no setting that changes the time zone of the log lines.
 When you pick a custom time range, the date and time pickers use the time zone of your browser.
 
 ## Log storage and retention {#log-storage-and-retention}
@@ -78,16 +94,16 @@ This covers the logs of all services of the project, the build and prepare runti
 Zerops keeps the logs of a project for up to 1 year or up to 1 GiB, whichever limit comes first.
 When the logs reach 1 GiB, the oldest logs are deleted first.
 You can't change these limits.
-To keep logs for longer, or under your own rules, [forward them](/references/log-forwarding) to your own logging service.
+To keep logs for longer, or under your own rules, [forward them](#log-forwarding) to your own logging service.
 
 Zerops replaces every sensitive value of at least 4 characters, such as a generated password or the value of one of your [secret variables](/features/env-variables#2-secret-variables), with `[REDACTED]` before it stores the logs. It only finds the exact value, so an encoded or shortened copy of a secret stays visible. Keep secrets out of your log output.
 
 ## HTTP access logs {#http-access-logs}
 
-The L7 balancer of the project writes an access log line for every HTTP request.
+The [HTTP balancer](/references/networking/l7-balancer-config) of the project writes an access log line for every HTTP request.
 Each line contains, among other things:
 
-- the client IP address. This is the visitor's address, or the address of a proxy in front of the balancer, see [Client IP Address](/references/networking/l7-balancer-config#client-ip-address)
+- the client IP address. This is the visitor's address, or the address of a proxy in front of the balancer, see [Client IP address](/references/networking/l7-balancer-config#client-ip-address)
 - the requested URL with its query string
 - the referrer
 - the user agent
@@ -98,3 +114,55 @@ Traffic that comes to the [shared IPv4 address](/references/networking/public-ac
 That proxy keeps its own log, which contains the IP address of the visitor and the domain.
 For a `*.zerops.app` subdomain, it also contains the requested URL with its query string.
 To keep your traffic out of that log, use your own domain with only IPv6 or a [dedicated IPv4 address](/references/networking/public-access#ipv4-configuration), and disable the Zerops subdomain.
+
+## Forward logs to another service {#log-forwarding}
+
+For more advanced analysis, central logging or long-term storage, you can forward all logs of a project to an external logging service. The logger service of the project uses **syslog-ng** for this.
+
+### Ready-made configurations {#ready-made-configurations}
+
+Zerops has ready-made setups for popular logging services:
+
+- **[Better Stack](https://betterstack.com/)**
+- **[Papertrail](https://www.papertrail.com/)**
+- **Self-hosted [ELK Stack](https://www.elastic.co/elastic-stack) (Logstash)**
+
+To set one up, open the project, select **Advanced Observability**, choose the service and follow the guided steps.
+
+<Shot name="log-forwarding" alt="The choices of log forwarding: Logstash, Better Stack, Papertrail or any syslog-ng compatible software" />
+
+### Self-hosted Logstash {#self-hosted-logstash}
+
+To collect logs in a self-hosted ELK stack, you need a Logstash instance, deployed as the `logstash` service. Logstash listens for incoming UDP syslog packets and indexes them to Elasticsearch.
+
+The one-click setup in the dashboard is all you need to get started. After it completes, the logs appear in Kibana under "Logs > Explorer". The access information is in the **Advanced Observability** section of your project.
+
+:::warning
+Setting up log forwarding to ELK overrides any log forwarding configured before.
+:::
+
+#### What happens behind the scenes {#what-happens-behind-the-scenes}
+
+1. The `elkstorage`, `kibana` and `logstash` services are deployed and configured in the target project, if not already present.
+2. If logs are forwarded between projects, the `logstash` service is made publicly accessible through port routing, with a firewall whitelist of the source projects' IP addresses.
+3. Log forwarding is configured on the source projects to forward logs to the target Logstash instance.
+
+:::tip
+For the complete ELK stack setup with tracing, see [Advanced observability](/references/metrics).
+:::
+
+### Your own syslog-ng configuration {#custom-log-forwarding-configuration}
+
+You can forward to any software compatible with syslog-ng. Open the **Advanced Observability** section of the project and choose "Setup forwarding to any syslog-ng compatible software".
+
+#### Certificates {#certificate-configuration}
+
+- Certificates are located in `/etc/ssl/certs`.
+- If your configuration references `/etc/syslog-ng/ca.d` or `/etc/syslog-ng/cert.d`, change these paths to `/etc/ssl/certs`.
+- For a custom certificate, you can use `ca-file("/etc/syslog-ng/user.crt")`.
+- You can combine a custom certificate with the standard ones using `ca-dir("/etc/ssl/certs")`. This verifies both your custom certificate and standard certificates like those from Let's Encrypt.
+
+#### Source {#source-configuration}
+
+- Zerops uses `s_src` as the name of the source.
+- This differs from Papertrail, whose instructions might tell you to "replace 's_sys' with the name you found". In Zerops, always use `s_src`.

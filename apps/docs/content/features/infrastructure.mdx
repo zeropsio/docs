@@ -1,166 +1,129 @@
 ---
-title: Project & Services Structure
-description: Explore Project & Services Structure in Zerops.
+title: Projects, services and containers
+description: The three levels of Zerops, what every project gets, and how the Lightweight and Serious project cores differ.
 ---
-import Image from '/src/components/Image';
-import { CheckCircleSolid } from "@medusajs/icons";
-import { Dropdown, DropdownItem } from '/src/components/Dropdown';
 
-Zerops organizes your infrastructure into three hierarchical levels: **projects**, **services**, and **containers**. This structure provides secure networking, resource isolation, and scalable application deployment.
+A **project** is a private network with its own entry point from the internet. It holds **services**, such as an app or a database. Most services run in one or more **containers**.
 
-## Projects
+<div className="z-where">
 
-A project is the top-level entity in Zerops, functioning as a private network where services can communicate internally and share environment variables. Each project provides essential infrastructure including load balancing, routing, and container orchestration.
+Using Mate or Box?
 
-### Key Project Features
+- [<Mark name="mate" size={18} /> Which projects a Mate uses](/mate/under-the-hood#projects)
+- [<Mark name="box" size={18} /> The workspace as a service](/zbox/workspace-service)
 
-- **Private Networking**: All services within a project share a secure network
-- **Environment Variables**: Services can access shared environment variables
-- **IPv6/IPv4 Addressing**: Each project receives an IPv6 address, with optional IPv4 addressing
-- **Integrated Security**: Built-in firewall and SSL certificate management
+</div>
 
-:::tip Project Organization
-Consider your project strategy carefully. Create separate projects for different environments (dev/staging/prod) or consolidate related applications in a single project to optimize resources and simplify networking.
+## Projects {#projects}
+
+A project is the top level. Its services reach each other over a [private network](/features/access#internal-access) and can read [project variables](/features/env-variables#project-variables).
+
+### What every project has {#key-project-features}
+
+- **Private networking.** All services of a project share a secure network. Zerops builds it with VXLAN, a technique that lays a private network over the physical one.
+- **Environment variables.** Services can read the project's shared variables.
+- **IPv6 and IPv4 addresses.** Each project receives an IPv6 address. IPv4 addressing is optional, see [IP addresses](/references/networking/public-access#ip-address-configuration).
+- **Integrated security.** A built-in firewall and SSL certificate management.
+
+:::tip Project organization
+Consider your project strategy carefully. Create separate projects for different environments (dev, staging, prod), or consolidate related applications in a single project to optimize resources and simplify networking.
 :::
 
-### Project Core Options
+### The project core {#project-core-options}
 
-When you create a project, it requires a functioning **core** that includes logger and statistics services, HTTP routing with automatic SSL certificate management, and IP routing with integrated firewall.
+The core is the set of system services that Zerops deploys with each project. A project needs a working core. It consists of:
 
-Zerops offers two core types to match different needs and budgets:
+- the **L3 balancer** with a firewall and the project's unique IP addresses. It is the main entry point from the internet. L3 stands for layer 3, the network layer: this balancer routes traffic by IP address and port and doesn't look at its content.
+- the **HTTP balancer**, also called the L7 balancer because it works at layer 7, the level of HTTP requests. It routes HTTP traffic, [terminates SSL](/references/networking/l7-balancer-config#what-the-balancer-does) and manages the SSL certificates.
+- the **logger** and **statistics** containers. They gather the logs and resource metrics of all services of the project and allow [log forwarding](/references/logging#log-forwarding).
+- the project controller.
 
-#### Lightweight Core
+<Diagram name="core" />
 
-Single-container solution for development projects and production workloads that tolerate a few minutes of downtime. Includes project controller, L3 balancer, firewall, logger, statistics, and HTTP handling in one efficient package.
+#### Lightweight core {#lightweight-core}
+
+A single container for development projects and for production workloads that tolerate a few minutes of downtime. It holds the project controller, L3 balancer, firewall, logger, statistics and HTTP handling in one package.
 
 Because the core is one container, the whole project is unreachable from the internet during [maintenance](/help/maintenance#who-is-affected) of the server of the core.
 
-<br/>
-<Image
-  lightImage="/img/mind-maps/lightweight.svg"
-  darkImage="/img/mind-maps/lightweight-dark.svg"
-  style={{
-    width: '44%',
-    height: 'auto',
-    display: 'block',
-    margin: '0 auto 0 10'
-  }}
-  alt="Lightweight Core"
-/>
-<br/>
-:::tip Ideal For
-Development environments, low-traffic applications, personal projects, budget-conscious teams.
-:::
+It is ideal for development environments, low-traffic applications, personal projects and budget-conscious teams.
 
-#### Serious Core
+#### Serious core {#serious-core}
 
-Enterprise-grade infrastructure with separated core services across multiple containers, so the balancers of the core are highly available. A project with the Serious core stays reachable during [maintenance](/help/maintenance#who-is-affected).
+The core services run separately in multiple containers, so the balancers of the core are highly available. A project with the Serious core stays reachable during [maintenance](/help/maintenance#who-is-affected).
 
-The Serious core alone doesn't make your services highly available. Your databases and runtime services need to be highly available too. See [high availability](/help/maintenance#high-availability) for what that takes.
+The Serious core alone doesn't make your services highly available. Your databases and runtime services need to be highly available too. See [high availability](/features/scaling#high-availability) for what that takes.
 
-<br/>
-<Image
-  lightImage="/img/mind-maps/serious.svg"
-  darkImage="/img/mind-maps/serious-dark.svg"
-  style={{ width: '100%', height: 'auto' }}
-  alt="Serious Core"
-/>
-<br/>
-:::tip Ideal For
-Production applications, high-traffic websites, mission-critical business applications, teams requiring maximum uptime.
-:::
+It is ideal for production applications, high-traffic websites, mission-critical business applications and teams that require maximum uptime.
 
-#### Features Comparison
+#### How they compare {#features-comparison}
 
-<br/>
-<table className="w-full">
-  <thead>
-    <tr>
-      <th className="w-fit"></th>
-      <th className="w-fit"><strong>Lightweight Core</strong></th>
-      <th className="w-fit"><strong>Serious Core</strong></th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td className="w-fit font-semibold">Infrastructure</td>
-      <td className="w-fit">Single container (limited redundancy)</td>
-      <td className="w-fit">Multi-container (highly available balancers)</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">SSL Termination</td>
-      <td className="w-fit"><CheckCircleSolid /></td>
-      <td className="w-fit"><CheckCircleSolid /></td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">Automatic Certificate Generation</td>
-      <td className="w-fit"><CheckCircleSolid /></td>
-      <td className="w-fit"><CheckCircleSolid /></td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">Proxy / Load Balancer</td>
-      <td className="w-fit"><CheckCircleSolid /></td>
-      <td className="w-fit"><CheckCircleSolid /></td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">IPv6 Address</td>
-      <td className="w-fit"><CheckCircleSolid /></td>
-      <td className="w-fit"><CheckCircleSolid /></td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">Build Time</td>
-      <td className="w-fit">15 hours</td>
-      <td className="w-fit">150 hours</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">Backup Space</td>
-      <td className="w-fit">5 GB</td>
-      <td className="w-fit">25 GB</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">Egress</td>
-      <td className="w-fit">100 GB</td>
-      <td className="w-fit">3 TB</td>
-    </tr>
-    <tr>
-      <td className="w-fit font-semibold">Failover Protection</td>
-      <td className="w-fit">Limited</td>
-      <td className="w-fit">Comprehensive</td>
-    </tr>
-  </tbody>
-</table>
+Both cores include SSL termination, automatic certificate generation, the proxy and load balancer, and an IPv6 address.
 
-For detailed pricing information on both core types, visit our [pricing page](/billing/pricing#project-core-plans).
+- **Lightweight core**
+  - Infrastructure: single container (limited redundancy)
+  - Build time: 15 hours per month
+  - Backup space: 5 GB
+  - Egress: 100 GB per month
+  - Failover protection: limited
+- **Serious core**
+  - Infrastructure: multi-container (highly available balancers)
+  - Build time: 150 hours per month
+  - Backup space: 25 GB
+  - Egress: 3 TB per month
+  - Failover protection: comprehensive
 
-#### Project Core Upgrade
+For the prices of both core types, see [pricing](/billing/pricing#project-core-plans).
 
-You can upgrade from Lightweight Core to Serious Core for enhanced reliability and increased resources.
-The upgrade is irreversible: a project with the Serious Core can't go back to the Lightweight Core.
+#### Upgrade the core {#project-core-upgrade}
+
+You can upgrade from the Lightweight core to the Serious core for enhanced reliability and increased resources.
+The upgrade is irreversible: a project with the Serious core can't go back to the Lightweight core.
 
 :::warning Important
-The core upgrade is a **partially destructive process** that will temporarily disrupt your project's operations. Plan the upgrade for a time when a short outage is acceptable.
+The core upgrade is a **partially destructive process** that temporarily disrupts your project's operations. Plan the upgrade for a time when a short outage is acceptable.
 :::
 
-**What happens during upgrade:**
-- All project logs and statistics will be lost (forwarded logs/statistics are not affected)
-- Services will be network-unavailable during the process (avg. 35 seconds but can take longer)
-- The unused rest of the current core is refunded as promo credit, and the first month of Serious Core is charged (see [Billing](/billing/overview#project-core))
-- Free project resources will reset to Serious Core limits
-- Project IP addresses remain unchanged
+What happens during the upgrade:
+
+- All project logs and statistics are lost. Forwarded logs and statistics are not affected.
+- Services are unavailable on the network during the process. This takes 35 seconds on average but can take longer.
+- The unused rest of the current core is refunded as promo credit, and the first month of the Serious core is charged (see [Billing](/billing/overview#project-core)).
+- Free project resources reset to the Serious core limits.
+- Project IP addresses remain unchanged.
+
+Before you upgrade for the sake of [high availability](/features/scaling#turn-on-high-availability), check that your services can be highly available at all: the core alone doesn't make them so.
+
+To upgrade:
+
+1. On the project page, open the three dots menu beside the project's name and choose **Project settings**.
+2. Scroll to the **Project core package** section. It shows two cards, **Lightweight** and **Serious**. The current one has a blue frame.
+3. Click the **Serious** card. A dialog with the title **Warning: destructive change ahead** opens.
+4. Click **Upgrade to serious core package**.
 
 :::important
 If you encounter issues, **contact support immediately** and try running the process again.
 :::
 
-### Project Transfer {#project-transfer}
+### Move a project to another organization {#project-transfer}
 
-A project can be moved to another organization. **The transfer isn't self-service. Ask Zerops support, and a Zerops operator moves the project for you.**
+A project can be moved to another organization, for example from your own organization to a client's. The project keeps running while it moves.
 
-To ask for a transfer, write to [support@zerops.io](mailto:support@zerops.io) and send:
-- the ID of the project
-- the ID of the target organization
+**The transfer isn't self-service. Ask Zerops support, and a Zerops operator moves the project for you.** The dashboard says the same under **Transfer to another organization** in the project settings (three dots beside the project's name, then **Project settings**), with a link to support. Only an [Owner](/features/rbac#owner) of both organizations can ask for it.
 
-You must be an Owner of both organizations, and support will ask you to prove it.
+<Shot name="project-transfer" alt="The section Transfer to another organization in the project settings" />
+
+To move a project:
+
+1. Make sure that you are an Owner of the organization that has the project and of the organization that gets it.
+2. Read the lists below, so that you know what moves, who is billed and which credentials stop working.
+3. Write to [support@zerops.io](mailto:support@zerops.io) and send:
+   - the ID of the project. To copy it, open the three dots menu beside the project's name and choose **Copy Project ID**
+   - the ID of the target organization. To copy it, open that organization's [Organization Settings](https://app.zerops.io/settings/company) and look under **Organization ID**
+4. Give support the proof it asks for. An operator then moves the project.
+5. After the transfer, put back what it removed: create new tokens, reconnect GitHub or GitLab, reconnect the VPN, set the daily cost limit and give Developers and Guests their access.
+
+<Shot name="organization-id" alt="Organization Settings with the Organization ID, shown as dots, at the bottom" />
 
 **What moves:**
 - The whole project, with no downtime: all services and containers, deployed versions, environment variables and secrets, domains and routing, the public IPv6 and any dedicated IPv4, the Zerops subdomain, backups and retention settings, and logs
@@ -175,47 +138,53 @@ You must be an Owner of both organizations, and support will ask you to prove it
 - From the moment of transfer, usage is billed to the target organization. The hour of the transfer is split at the transfer time, and earlier usage stays on the previous organization
 - The project [subscriptions](/billing/overview#subscriptions) (the project core and a dedicated IPv4 address) move with the project, the current paid period included. The previous organization is not refunded for it. Future renewals and any refunds go to the target organization
 - The remaining free monthly allowances for egress and build time move with the project and do not reset. The previous organization's usage in the hour of the transfer is billed without the free allowances (egress, build time, backup space)
-- The project's daily spending limit is cleared and has to be set again
+- The project's [daily cost limit](/billing/overview#daily-spending-limit) is cleared and has to be set again
 - The target organization's billing view shows the project within a few minutes
 
 **Credentials that stop working:**
-- [Integration tokens](/features/rbac#integration-tokens) limited to this project only, including ZCP keys, are deleted. Create new ones in the target organization. Tokens with custom access to several projects keep working, without this project
-- [GitHub](/references/github-integration) and [GitLab](/references/gitlab-integration) integrations are disconnected. Reconnect them to restore automatic deploys
+- [Integration tokens](/features/access-tokens) limited to this project only, including ZCP keys, are deleted. Create new ones in the target organization. Tokens with custom access to several projects keep working, without this project
+- [GitHub and GitLab](/references/github-integration) integrations are disconnected. Reconnect them to restore automatic deploys
 - All VPN keys of the project are released. Reconnect with `zcli vpn up`
 
 **What stays behind:**
 - Action history and notifications stay with the previous organization. The target organization sees only new ones
 
-:::note Known Limitations
+:::note Known limitations
 - A project that forwards logs to another project's ELK, or metrics to a Prometheus of the previous organization, keeps that configuration, but it may stop working and needs reconfiguring.
 - The `ZEROPS_ClientId` system variable inside running containers updates on the next restart.
 :::
 
-## Services
+## Services {#services}
 
-Services encapsulate your containers and provide specific functionality within a project. A project can contain unlimited services, each with its own purpose.
+A service is one part of your project with one job, such as an app, a database or a storage. It encapsulates its containers. How many services and projects you can have is under [Limits](/billing/overview#limits).
 
-**Service types include:**
-- Runtimes, Linux Containers & Docker
-- Databases, Search Engines & Messages Brokers
+Service types:
+
+- Runtimes, Linux containers and Docker
+- Databases, search engines and message brokers
 - Storages
-- *System services (needed for fully functioning project core)*
+- *System services (needed for a fully functioning project core)*
 
-**Management options:**
-- **Fully managed**: Zerops handles scaling, routing, and repairs automatically (Databases and Storages)
-- **Partially managed**: You maintain control over certain management aspects (Runtimes)
+How much Zerops manages:
 
-Services within a project communicate via internal hostnames and can share environment variables for seamless integration.
+- **Fully managed** (databases and storages): Zerops handles scaling, routing and repairs automatically, except where a service [doesn't scale by itself](/features/scaling), such as Object storage with its quota.
+- **Partially managed** (runtimes): you keep control over certain aspects of management.
 
-## Containers
+Services of a project communicate through [internal hostnames](/features/access#internal-access). By default, a service doesn't see the variables of another service, see [variables across services](/features/env-variables#across-services).
 
-Containers are the most granular level of the Zerops architecture. Each service consists of one or more containers that work together to deliver functionality.
+## Containers {#containers}
 
-**Container deployment:**
-- Single containers for simple applications
-- Multiple containers for High Availability (HA) mode (e.g. fully managed MariaDB service in HA mode uses 3 containers for the database cluster and 2 for proxies). See [high availability](/help/maintenance#high-availability) for what a project needs to stay available during maintenance.
+A container is the smallest level. Most services consist of one or more containers that work together. A [Swarm](/swarm/overview#size-the-pool) pool can start empty: its orchestrator always runs, and its workload containers can be zero. For the smallest number a service can have, see [Minimum and maximum containers](/features/scaling#setting-horizontal-scaling-parameters).
 
-**Container capabilities:**
-- Use predefined images or custom configurations
-- Can be exposed publicly via Zerops subdomains, custom domains, or public ports
-- Operate within service resource constraints with automatic scaling
+Zerops creates containers with Incus. Each container is a full Linux system, either Ubuntu or Alpine, depending on your choice. This sits between a containerized process (Docker) and a full virtual machine, such as one made with Proxmox, see [containers and virtual machines](/features/container-vs-vm). You don't need a Docker registry: Zerops has ready-made build and runtime images for the popular languages, and the [pipeline](/features/pipeline) lets you change and cache both. The resources of containers are isolated from each other with cgroups, a feature of the Linux kernel that limits what a group of processes may use.
+
+How many containers a service has:
+
+- A single container for simple applications.
+- Multiple containers in high availability (HA) mode. For example, a fully managed MariaDB service in HA mode uses 3 containers for the database cluster and 2 for proxies. See [high availability](/features/scaling#high-availability) for what a project needs to stay available.
+
+What a container can do:
+
+- Use predefined images or custom configurations.
+- Be exposed publicly through a Zerops subdomain, your own domain or a public port, see [public access](/references/networking/public-access).
+- Operate within the resource limits of its service, with [automatic scaling](/features/scaling).

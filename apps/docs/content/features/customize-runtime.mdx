@@ -1,0 +1,142 @@
+---
+title: Customize the runtime and the web server
+description: Install extra packages into the runtime containers of a Zerops service, and replace the web server configuration of PHP and Nginx services with your own.
+---
+
+Two keys of `zerops.yaml`, the file that tells Zerops how to build and run your app, customize the containers your app runs in:
+
+- [`run.prepareCommands`](#packages) installs packages and tools into the runtime.
+- [`run.siteConfigPath`](#web-server) replaces the web server configuration.
+
+What the default container of each language holds is on the page of that language, listed in [All services](/features/services).
+
+## Install packages and tools {#packages}
+
+Add the commands to `run.prepareCommands`. Zerops runs them once and saves the result as a custom runtime image. Every new container then starts from that image.
+
+```yaml title="zerops.yaml"
+zerops:
+  - setup: app
+    run:
+      prepareCommands:
+        - sudo apk add --no-cache imagemagick
+```
+
+Use `sudo apk add` on Alpine and `sudo apt-get install -y` on Ubuntu:
+
+```yaml title="zerops.yaml"
+zerops:
+  - setup: app
+    run:
+      prepareCommands:
+        - sudo apt-get update
+        - sudo apt-get install -y imagemagick
+```
+
+Typical reasons to do this:
+
+- The app processes images, videos or files and needs a system package, such as `imagemagick` or `ffmpeg`.
+- A dependency of the app needs a system library that the default container doesn't have.
+- You need a command-line tool available in every container.
+
+To run on Ubuntu instead of Alpine, or the other way round, change the prefix of [`run.base`](/zerops-yaml/specification#base--1) instead. See [Choose a base](/agents/choose-runtime-base).
+
+:::important
+Don't put your application code into the custom runtime image. Zerops deploys the built code into every new container on its own.
+:::
+
+### Use a file from your repository {#build-files}
+
+The commands run in a container without your code.
+To use a file from the build there, such as a list of dependencies, name it in [`build.addToRunPrepare`](/zerops-yaml/specification#addtorunprepare-):
+
+```yaml title="zerops.yaml"
+zerops:
+  - setup: app
+    build:
+      addToRunPrepare:
+        - package.json
+    run:
+      prepareCommands:
+        - npm install -g some-package
+```
+
+Each language page has examples with the files and commands of that language: [Node.js](/nodejs/overview#extra-packages), [PHP](/php/overview#extra-packages), [Python](/python/overview#extra-packages), [Go](/go/overview#extra-packages), [.NET](/dotnet/overview#extra-packages), [Rust](/rust/overview#extra-packages), [Java](/java/overview#extra-packages), [Deno](/deno/overview#extra-packages), [Bun](/bun/overview#extra-packages), [Elixir](/elixir/overview#extra-packages), [Gleam](/gleam/overview#extra-packages), [Ruby](/ruby/overview#extra-packages), [Ubuntu](/ubuntu/overview#extra-packages), [Alpine](/alpine/overview#extra-packages) and [Nginx](/nginx/overview#containers).
+
+### How it works and when it runs again {#how-it-works}
+
+<Diagram name="prepare" />
+
+Installing into the runtime is an optional phase of every deploy, the runtime prepare phase. These parts are explained once, in [How a deploy works](/features/pipeline#runtime-prepare-phase-optional):
+
+- [the steps of the phase](/features/pipeline#how-it-works)
+- [when the custom image is reused and when it is built again](/features/pipeline#custom-runtime-image-caching)
+- [how to cancel a build and manage versions](/features/pipeline#manage-builds-and-deployments)
+
+:::warning
+Local Storage volumes are not available during the runtime prepare phase, and start commands, such as a SeaweedFS mount, don't run there.
+:::
+
+If a command fails, the reason is in the [prepare runtime log](/references/logging#prepare-runtime-logs).
+
+To prepare the build container instead, use [`build.prepareCommands`](/zerops-yaml/specification#preparecommands-).
+
+## Use your own web server configuration {#web-server}
+
+[PHP](/php/overview#web-server) and [Nginx](/nginx/overview#default-configuration) services run a web server with a default configuration. You can replace it with your own file. The default of each service is on its page.
+
+The [Static service](/static/overview) is configured in another way, through `run.routing`.
+
+### Steps {#web-server-steps}
+
+1. Copy the default configuration of your service into a file in your repository. Your file replaces the whole default, so start from a copy of it.
+2. Give the file the `.tmpl` extension, for example `site_config.tmpl`. Zerops then treats it as a template and fills in the [variables](#template-variables) below. A file with any other extension is used as it is, without replacing variables.
+3. Check the file against the [rules](#web-server-rules) below.
+4. Make sure the file is deployed: list it, or its folder, in [`build.deployFiles`](/zerops-yaml/specification#deployfiles-).
+5. Set its path, relative to `/var/www`, as [`run.siteConfigPath`](/zerops-yaml/specification#siteconfigpath-):
+
+    ```yaml title="zerops.yaml"
+    zerops:
+      - setup: app
+        build:
+          base: alpine/php@latest
+          deployFiles:
+            - public
+            - site_config.tmpl
+        run:
+          documentRoot: public
+          siteConfigPath: site_config.tmpl
+    ```
+
+6. [Deploy](/features/pipeline#trigger-the-pipeline). Zerops applies the configuration every time a container starts. The deploy fails if the file is missing.
+
+:::tip
+Everything under the document root is served to the public, also a configuration file that lies there. Keep the file outside the [`documentRoot`](/zerops-yaml/specification#documentroot-) folder, as in the example.
+:::
+
+### Template variables {#template-variables}
+
+| Variable | Replaced by |
+| --- | --- |
+| `{{.DocumentRoot}}` | The `run.documentRoot` of your `zerops.yaml`, or `/var/www` if you didn't set it. |
+| `{{.Environment.NAME}}` | The value of the environment variable `NAME`. The variable must be set in `run.envVariables`, or be a secret or generated variable of the service. See [Environment variables](/features/env-variables). |
+| `{{.PhpSocket}}` | PHP services only: the path to the PHP socket of the PHP version. |
+
+For example:
+
+```
+root {{.DocumentRoot}};
+
+location /api/ {
+    proxy_pass http://{{.Environment.API_HOSTNAME}}:3000/;
+}
+```
+
+The web server itself doesn't read environment variables, so a template is the way to use them in the configuration.
+
+### Rules for the configuration {#web-server-rules}
+
+- Don't use IP addresses in the `listen` directive of Nginx or in the `<VirtualHost>` directive of Apache.
+- If the web server listens on another port than `80`, add that port to [`run.ports`](/zerops-yaml/specification#ports-) as well. Without `run.ports`, Zerops adds the TCP port 80 on its own.
+- Don't use the port `443`. HTTPS traffic ends at the Zerops balancer, where the certificate is installed. The balancer passes the request to your service as HTTP on the port 80.
+- Keep the `access_log` and `error_log` lines of the default Nginx configuration, so that the logs show up in Zerops.

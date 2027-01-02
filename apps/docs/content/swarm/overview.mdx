@@ -1,35 +1,41 @@
 ---
-title: Swarm on Zerops
+title: Swarm
 description: Swarm is a pool of containers or virtual machines you create, reserve, run commands in, snapshot and remove through a fast HTTP API, without going through the Zerops API.
 ---
 
-import DocCardList from '@theme/DocCardList';
-import Icons from '@theme/Icon';
 import data from '@site/static/data.json';
 import UnorderedCodeList from '@site/src/components/UnorderedCodeList';
 
-Swarm is a service that gives you a **pool of containers (or virtual machines) and an HTTP API to control them**. You create a container, reserve it, run commands in it, snapshot it, fork it and remove it with plain HTTP calls that answer in seconds. It is built for workloads where containers come and go all the time: CI jobs, per-user or per-task workspaces, sandboxes for AI agents, and one-off commands that need a clean environment.
+Swarm is a service that gives you a **pool of containers (or virtual machines) and an HTTP API to control them**. Use it when your code needs containers that come and go all the time: CI jobs, per-user or per-task workspaces, sandboxes for AI agents, and one-off commands that need a clean environment.
+
+You create a container, reserve it, run commands in it, snapshot it, fork it and remove it with plain HTTP calls that answer in seconds. The API calls themselves are in [Work with the pool](/swarm/how-to/use).
 
 :::note
 Zerops Swarm has nothing to do with Docker Swarm.
 :::
 
-## Why not a regular runtime service
+## Versions {#supported-versions}
 
-A regular runtime service is managed through the Zerops API. Every change is queued, runs as a process you can follow in the GUI, and horizontal autoscaling decides how many containers exist. That is the right model for an application. It is too slow and too indirect when your code needs a fresh container now, a command executed in it, and the container gone a minute later.
+<UnorderedCodeList data={data.swarm.import} />
+
+## Why not a regular runtime service {#why-not-a-regular-runtime-service}
+
+A regular runtime service is managed through the Zerops API. Every change is queued, runs as a process you can follow in the dashboard, and horizontal autoscaling decides how many containers exist. That is the right model for an application. It is too slow and too indirect when your code needs a fresh container now, a command executed in it, and the container gone a minute later.
 
 In a Swarm service, **horizontal autoscaling is off and you decide which containers exist**. The pool can be empty. Requests go to an orchestrator that runs inside your project and talks to the platform directly, so creating, starting and stopping a container are synchronous calls: when the response arrives, the work is done.
 
-## How it works
+## How it works {#how-it-works}
 
 A Swarm service has two parts:
 
 - **The orchestrator**, a small always-on container that serves the [control API](/swarm/how-to/use), a web UI and the API reference. It is created with the service and reachable on the project's private network at `orch.<hostname>.zerops`.
-- **The pool**, the containers your work runs in. They are ordinary Zerops containers: they sit on the project's private network, get the service's environment variables, and show up in the GUI with their logs and metrics.
+- **The pool**, the containers your work runs in. They are ordinary Zerops containers: they sit on the project's private network, get the service's environment variables, and show up in the dashboard with their logs and metrics.
 
-Everything else behaves like a [runtime service](/features/infrastructure#services). You can [deploy](/swarm/how-to/deploy) a `zerops.yaml` to it to prepare a custom image, and vertical autoscaling works the same way. The difference is who controls the containers.
+<Diagram name="swarm" />
 
-## Quick start
+Everything else behaves like a [runtime service](/features/infrastructure#services). You can [deploy](#deploy) a `zerops.yaml` to it to prepare a custom image, and vertical autoscaling works the same way. The difference is who controls the containers.
+
+## Quick start {#quick-start}
 
 Add a Swarm service to your project with a `zerops-import.yaml`:
 
@@ -71,35 +77,16 @@ curl -s -X POST http://orch.sandbox.zerops/container/run \
   -d '{"command": ["bash", "-lc", "echo hello"]}'
 ```
 
-See [Work with the pool](/swarm/how-to/use) for the whole API and [Connect & authenticate](/swarm/how-to/connect) for calling it from your services.
+See [Work with the pool](/swarm/how-to/use) for the whole API and [Connect and authenticate](#connect) for calling it from your services.
 
-## Containers or virtual machines
+## Containers or virtual machines {#containers-or-virtual-machines}
 
 Swarm comes in two types. They have the same API and the same orchestrator, and differ in what the pool is made of. The type is **fixed for the life of the service**.
 
-<table className="w-full my-1.5">
-  <thead>
-    <tr>
-      <th className="w-fit" style={{ minWidth: '110px' }}>Type</th>
-      <th className="w-fit" style={{ minWidth: '140px' }}>Pool</th>
-      <th className="w-fit">When to choose it</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td className="w-fit"><code>swarm@1</code></td>
-      <td className="w-fit">Linux containers (Ubuntu 26.04)</td>
-      <td className="w-fit">The default. Containers are created and started in seconds, scale vertically without a restart and use the least resources. You can deploy any container-based runtime to the pool.</td>
-    </tr>
-    <tr>
-      <td className="w-fit"><code>swarm-vm@1</code></td>
-      <td className="w-fit">Virtual machines (the <a href="/docker/overview">Docker</a> VM)</td>
-      <td className="w-fit">When the work needs its own kernel: running Docker, or code you want separated from its neighbours by more than a container boundary. VMs boot slower, their resources are fixed values and only VM bases can be deployed to the pool.</td>
-    </tr>
-  </tbody>
-</table>
+- **`swarm@1`**: a pool of Linux containers (Ubuntu 26.04). The default. Containers are created and started in seconds, scale vertically without a restart and use the least resources. You can deploy any container-based runtime to the pool.
+- **`swarm-vm@1`**: a pool of virtual machines (the [Docker](/docker/overview) VM). Choose it when the work needs its own kernel: running Docker, or code you want separated from its neighbours by more than a container boundary. VMs boot slower, their resources are fixed values and only VM bases can be deployed to the pool.
 
-Containers share the kernel of the machine they run on. That is the same isolation every Zerops runtime service has, and it is fine for your own code and your CI jobs. If you plan to run code you do not trust, consider the VM type. The general trade-offs are described in [Containers vs VMs](/features/container-vs-vm).
+Containers share the kernel of the machine they run on. That is the same isolation every Zerops runtime service has, and it is fine for your own code and your CI jobs. If you plan to run code you do not trust, consider the VM type. For isolated sandboxes, each its own microVM, see [Zerops Box](/zbox/overview). The general trade-offs are described in [Containers, VMs and sandboxes](/features/container-vs-vm).
 
 ### Swarm or Zerops Box {#swarm-or-zerops-box}
 
@@ -110,79 +97,266 @@ A [Zerops Box](/zbox/overview) workspace is one VM with fixed resources.
 It runs its sandboxes as Firecracker microVMs inside that VM, and they share its CPU, RAM and disk.
 A sandbox can be parked and woken again with its memory intact, and sandboxes cost nothing on top of the workspace.
 
-### Supported versions
+## Create a Swarm service {#create}
 
-<UnorderedCodeList data={data.swarm.import} />
+Create a Swarm service in the [dashboard](#create-in-the-gui), or describe it in YAML and [import](#import-with-yaml) it through the dashboard or zCLI. The general steps are in [Create a service](/features/create-service).
 
-## Next steps
+### In the dashboard {#create-in-the-gui}
 
-<DocCardList
-  colSize={6}
-  items={[
-    {
-      type: 'link',
-      href: '/swarm/how-to/create',
-      label: 'Create & import',
-      customProps: {
-        icon: Icons['computer-desktop'],
-        description: 'Create a Swarm service in the GUI or with zerops-import.yaml, and size the pool.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/swarm/how-to/connect',
-      label: 'Connect & authenticate',
-      customProps: {
-        icon: Icons['key'],
-        description: 'Reach the API from the VPN, from your services and from the GUI. API and admin tokens, SSH.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/swarm/how-to/use',
-      label: 'Work with the pool',
-      customProps: {
-        icon: Icons['command-line'],
-        description: 'Reserve containers, run commands, snapshot, reset and fork them.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/swarm/how-to/deploy',
-      label: 'Custom image & rollout',
-      customProps: {
-        icon: Icons['rocket-launch'],
-        description: 'Deploy a zerops.yaml to prepare the pool image and replace outdated containers.',
-      },
-    },
-  ]}
-/>
+Go to your project dashboard, choose **Add new service** in the **Services** block and click **Swarm** (a pool of Linux containers, under **Runtime services**) or **Swarm VM** (a pool of virtual machines, under **Containers and virtual machines**). See [Containers or virtual machines](#containers-or-virtual-machines) for the difference. The dialog asks for:
 
-## Need help?
+- **Hostname**: a unique service identifier, like `sandbox`, `runners` or `pool`, see [Hostname](/features/create-service#hostname) for its rules. The orchestrator is reachable at `orch.<hostname>.zerops`.
+- **Pool limits and resources**: the block **Containers** (or **Virtual machines**) sets the minimum number of containers with **Start with** and the maximum with **Scale up to**. The blocks below it set the resources of each one. See [Size the pool](#size-the-pool).
 
-Stuck, or want to share what you built? Our core team and community are on Discord.
+  <Shot name="service-add-swarm" alt="The blocks Containers, CPU, RAM and Disk in the form for a new Swarm service" />
 
-<DocCardList
-  colSize={6}
-  items={[
-    {
-      type: 'link',
-      href: 'https://discord.gg/zeropsio',
-      label: 'Discord',
-      customProps: {
-        icon: Icons['discord'],
-        description:
-          'Join the Zerops community on Discord. Ask questions and share your tips.',
-      },
-    },
-    {
-      type: 'link',
-      href: '/references/cli',
-      label: 'zCLI',
-      customProps: {
-        icon: Icons['command-line'],
-        description: 'Get more out of Zerops with the command-line tool.',
-      },
-    },
-  ]}
-/>
+- **Start an empty Swarm service without requiring code first** (for the VM type, **Start an empty Swarm VM service without requiring code first**): turn it on to use the pool right away. When it is off, the service waits for your first [deploy](#deploy) before the pool can be used.
+
+:::caution
+The **hostname** and the **type** (containers or VMs) are fixed once the service is created. Pool limits and resources can be changed at any time.
+:::
+
+### Import with YAML {#import-with-yaml}
+
+You can paste the YAML in the dashboard ([**Import services**](/features/create-service#import-services) in the left menu of your project) or import it with the [zCLI](/references/cli).
+
+```yaml title="zerops-import.yaml"
+services:
+  - hostname: sandbox
+    # swarm@1 for containers, swarm-vm@1 for virtual machines
+    type: swarm@1
+    # optional: use the pool right away, without a first deploy
+    startWithoutCode: true
+    # optional: the limits of the pool
+    minContainers: 0
+    maxContainers: 10
+    # optional: resources of each pool container
+    verticalAutoscaling:
+      minCpu: 1
+      maxCpu: 4
+      minRam: 0.5
+      maxRam: 8
+      minDisk: 1
+      maxDisk: 20
+```
+
+```sh
+zcli project service-import zerops-import.yaml
+```
+
+The VM type takes fixed resource values in place of ranges, the same way the [Docker service](/docker/overview#resources-and-scaling) does:
+
+```yaml title="zerops-import.yaml"
+services:
+  - hostname: sandboxvm
+    type: swarm-vm@1
+    startWithoutCode: true
+    maxContainers: 5
+    verticalAutoscaling:
+      cpu: 2
+      ram: 4
+      disk: 20
+```
+
+To create a whole project with a Swarm service in it, add the `project:` section and use `zcli project project-import`. The [import reference](/references/import) describes both commands and every general parameter.
+
+#### Service parameters {#service-parameters}
+
+- **`hostname`**: the unique service identifier, see [Hostname](/features/create-service#hostname) for its rules. **Fixed after creation.**
+- **`type`**: `swarm@1` for a pool of containers, `swarm-vm@1` for a pool of virtual machines. **Fixed after creation.**
+- **`startWithoutCode`**: optional. Set to `true` to use the pool right away, with containers created from the plain base image. With the default, `false`, the service waits for your first [deploy](#deploy) before the pool can be used.
+- **`minContainers`**: optional. How many containers the pool always keeps. Defaults to `0`, an empty pool. Zerops creates this many containers by itself, and the API refuses removals that would go below it.
+- **`maxContainers`**: optional. How many containers the pool can have at most. The API refuses to create more.
+- **`verticalAutoscaling`**: optional. Resources of each pool container. For `swarm@1` the usual ranges (`cpuMode`, `minCpu`/`maxCpu`, `minRam`/`maxRam`, `minDisk`/`maxDisk` and the other attributes described in [Scaling](/features/scaling)). For `swarm-vm@1` the fixed values `cpu`, `ram` and `disk`, which default to 1 core, 1 GB and 5 GB.
+
+### Size the pool {#size-the-pool}
+
+`minContainers` and `maxContainers` mean something different here than in a runtime service. Zerops never adds or removes pool containers because of load. The two values are the limits your API calls work within:
+
+- **Minimum**: Zerops keeps at least this many containers in the pool and creates them for you. With `0`, the default, the pool starts empty.
+- **Maximum**: the most containers the pool can hold. Stopped containers count too. The limit is the same as for other runtime services, and we can raise it for your account on request.
+
+:::note
+The containers Zerops creates by itself to fill the minimum do not get the `zerops-primary` snapshot that containers created through the API have. A [reset](/swarm/how-to/use#clean-and-dirty-containers) of such a container, including release with `reset`, fails with `no-primary-snapshot` because there is nothing to restore to. Once a command has run in it, acquire with `clean` skips it. If you rely on resets, keep the minimum at `0` and create the warm containers with `POST /container`.
+:::
+
+When you choose the minimum and the maximum:
+
+- Creating a container takes seconds, a VM considerably longer. If your work cannot wait for that, keep a minimum of warm containers and [acquire](/swarm/how-to/use#reserve-a-container) them, so a container is only created when all of them are taken.
+- Pool containers can be stopped and started again through the API, and a stopped container keeps its disk. Acquire starts a stopped one on demand before it creates a new one.
+- A [rollout](#roll-out-a-new-image) needs room to work: it cannot replace anything in a pool whose minimum equals its maximum.
+
+Each pool container scales vertically on its own, the same way a container of any other runtime service does. VMs have fixed resources, and changing them restarts the VM.
+
+You can read the current limits from the API with `GET /pool`.
+
+## Connect and authenticate {#connect}
+
+The orchestrator serves everything on one address inside the project's private network:
+
+```
+http://orch.<hostname>.zerops
+```
+
+For a Swarm service with the hostname `sandbox` that is `http://orch.sandbox.zerops`. The control API, the web UI at `/` and the API reference at `/swagger` all live there. The orchestrator has no public address.
+
+### Ways to connect {#ways-to-connect}
+
+- **From your workstation**: start the [Zerops VPN](/references/networking/vpn) and call `http://orch.<hostname>.zerops`, or open it in a browser for the UI. The API token is not needed.
+- **From a service in the project**: call the same address over the private network. The API token is required.
+- **From the dashboard**: open the UI of the orchestrator from the service detail, see [From the dashboard](#from-the-gui). The API token is added for you.
+
+#### From your workstation {#from-your-workstation}
+
+Connect with `zcli vpn up` and use the API directly. Requests that come from the VPN skip the API token check, so there is nothing to configure:
+
+```bash
+curl -s http://orch.sandbox.zerops/container
+```
+
+#### From a service in the project {#from-a-service-in-the-project}
+
+This is the usual setup: a backend, a CI runner or an agent in the same project drives the pool. It has to send the API token as a bearer token:
+
+```bash
+curl -s http://orch.sandbox.zerops/container \
+  -H "Authorization: Bearer $SANDBOX_API_TOKEN"
+```
+
+Pass the token to your service by [referencing](/features/env-variables#referencing-variables) the Swarm service's variable in its `zerops.yaml`:
+
+```yaml title="zerops.yaml"
+zerops:
+  - setup: api
+    run:
+      envVariables:
+        SANDBOX_URL: http://orch.sandbox.zerops
+        SANDBOX_API_TOKEN: ${sandbox_API_TOKEN}
+```
+
+#### From the dashboard {#from-the-gui}
+
+Choose **Web UI** in the left menu of the service detail and click **Open web UI in new tab**. It needs a running container in the service. Zerops creates a link that is valid for one hour and signs you in. The link goes through a Zerops proxy that adds the API token to every request, so the UI works without the VPN. The proxy never adds the admin token. To force an action in the UI you enter the admin token there yourself.
+
+The UI covers the whole API, including a shell to run commands, and is handy for watching what your code does with the pool.
+
+### Tokens {#tokens}
+
+Both tokens are generated when the service is created. You find them in the service detail under **Environment variables**.
+
+- **`API_TOKEN`**, sent as `Authorization: Bearer <token>`: allows every call of the API. Whoever has it can create and remove containers and run commands in any container nobody else holds. Not required from the VPN.
+- **`ADMIN_TOKEN`**, sent as `X-Swarm-Admin-Token: <token>`: allows taking a container away from the consumer that holds it, with `force=true`. Required from the VPN too.
+
+A pool is usually shared: every consumer has the API token, and a [lease](/swarm/how-to/use#leases) keeps them out of each other's containers. Breaking a lease kills somebody's work, so it takes a second secret, which you give only to operators and to the code that cleans up after crashed consumers.
+
+You can check an admin token without doing anything with it:
+
+```bash
+curl -s http://orch.sandbox.zerops/admin/check \
+  -H "Authorization: Bearer $SANDBOX_API_TOKEN" \
+  -H "X-Swarm-Admin-Token: $SANDBOX_ADMIN_TOKEN"
+## {"enforced":true,"configured":true,"admin":true}
+```
+
+#### What is open and what is not {#what-is-open-and-what-is-not}
+
+- The UI files (`/` and `/ui/*`) and the API reference (`/swagger`) are served without a token. They contain nothing about your pool.
+- If you empty `API_TOKEN`, the API is open to everything that can reach it on the private network, and `force` needs no admin token either.
+- If `API_TOKEN` is set and you empty `ADMIN_TOKEN`, every forced takeover is refused.
+- The pool containers never see either token, as the code running in them could otherwise control the whole pool.
+
+#### Change a token {#change-a-token}
+
+Edit the variable in the dashboard and then **reload** the Swarm service. The orchestrator reads its tokens when it starts, and a reload restarts it together with the start commands of the application you deployed to the pool, if any. It does not restart the pool containers, so it is the gentle option. A **restart** of the service works too, but restarts every container in the pool.
+
+Reservations survive both. The orchestrator keeps them on disk.
+
+### SSH access to pool containers {#ssh-access-to-pool-containers}
+
+The API is the intended way to run things in a pool container, and by default it is the only way available to your services. SSH access in Zerops is governed by [SSH isolation](/references/networking/ssh#ssh-access-control), and its default, `vpn`, means:
+
+- You can SSH from the VPN to any pool container, using the `hostname` the API returns for it. The [web terminal](/references/networking/ssh#web-terminal-always-available) in the dashboard works too.
+- No service in the project can SSH to a pool container, and pool containers cannot SSH to each other or to your other services.
+
+If you want a service to SSH into the pool, allow it on the Swarm service:
+
+```yaml title="zerops-import.yaml"
+services:
+  - hostname: sandbox
+    type: swarm@1
+    sshIsolation: "vpn service@runner"
+```
+
+:::warning
+SSH does not know about leases. A service that is allowed to SSH into the pool can enter any container, including one another consumer has reserved, and the orchestrator cannot see or stop what it does there. Allow it only for services you would also trust with the admin token.
+:::
+
+## Custom image and rollout {#deploy}
+
+A Swarm service [started without code](#service-parameters) creates its pool containers from a plain image: Ubuntu 26.04 for `swarm@1`, the [Docker](/docker/overview) VM for `swarm-vm@1`. Usually you want more in there, like a runtime, your tools or your code. You get it by deploying to the Swarm service, the same way you deploy to any runtime service. Anything every pool container needs belongs in this image, not in snapshots you take afterwards.
+
+### Deploy to a Swarm service {#deploy-to-a-swarm-service}
+
+Describe the image in a `zerops.yaml` and push it with `zcli push`, from the dashboard, or through the [GitHub or GitLab](/references/github-integration) integration:
+
+```yaml title="zerops.yaml"
+zerops:
+  - setup: sandbox
+    build:
+      base: ubuntu/python@3.12
+      deployFiles: ./
+    run:
+      base: ubuntu/python@3.12
+      # installed once and stored in the image
+      prepareCommands:
+        - sudo apt-get update
+        - sudo apt-get install -y ripgrep jq
+        - pip install --no-cache-dir pytest ruff
+```
+
+The [build & deploy pipeline](/features/pipeline) works as usual. The build runs, `run.prepareCommands` customize the runtime image, and the result becomes the image of the service. `run.base` can be any runtime Zerops supports. The service stays a Swarm service whatever you deploy to it.
+
+Inside a pool container everything behaves like in a normal runtime service: your deployed files are in `/var/www`, `run.envVariables` and the service's other variables are set, `run.initCommands` run when the container starts, and `run.ports` are opened. If you define `run.start`, it runs in every pool container. If you do not, nothing is started, which is what you want when the containers only wait for your `exec` calls.
+
+:::note
+For `swarm-vm@1` the base has to be a VM base, which today means `alpine/docker@26.1`. A container runtime cannot be deployed to a VM pool, and a VM base cannot be deployed to `swarm@1`. The deploy is refused with an error that names `run.base`.
+:::
+
+### What a deploy changes {#what-a-deploy-changes}
+
+This is where Swarm differs from a runtime service. A normal deploy replaces the running containers with new ones. In a Swarm pool the containers hold somebody's work, so **a deploy never touches existing containers**:
+
+- Containers created after the deploy boot from the new image.
+- Containers that already exist keep the image they were created with, together with their reservations, running commands and snapshots.
+- A deploy does not create containers by itself. In a pool with a minimum of `0` the first deploy leaves the pool empty.
+
+The API tells you which containers are behind. Every container has an `appVersionId`, the deploy it was created for, and `current`, which is `false` when a newer deploy exists:
+
+```bash
+curl -s http://orch.sandbox.zerops/container | jq '.[] | {name, current}'
+```
+
+Acquire and run hand out outdated containers like any other. If your consumers must not land on an old image, roll the new one out right after the deploy. A [fork](/swarm/how-to/use#fork-a-container) runs the image of its source.
+
+### Roll out a new image {#roll-out-a-new-image}
+
+```bash
+curl -s -X POST http://orch.sandbox.zerops/container/rollout
+```
+
+A rollout replaces every outdated container with a new one created from the current image. It works within the [pool limits](#size-the-pool), in rounds: it removes as many outdated containers as the pool can lose without going below its minimum, then creates as many replacements as fit under its maximum, and repeats until all are replaced. A pool that sits at its minimum starts with the creates.
+
+What happens to a container depends on its state:
+
+- **Free**: removed and replaced during the call.
+- **Reserved**: left alone and reported as skipped with `held-by-other`. With `force=true` and the [admin token](#tokens) it is replaced like a free one.
+- **Work in progress**: never interrupted. The container is marked, reported under `retiring`, and the orchestrator replaces it by itself once the command, restore, stop or start ends. No further call is needed.
+
+The response lists what happened: `replaced` (ids of the removed containers), `created` (the new containers), `retiring`, `skipped` with a reason for each, and `createErrors` for replacements that could not be created. The call returns when its own removals and creates are done, which takes minutes for a VM pool, and it continues if your client disconnects.
+
+Two limits to know about:
+
+- A pool whose minimum equals its maximum cannot be rolled. There is no room to remove a container first or to create one first, so the call is refused with `pool-fixed-size`. Raise the maximum by one for the rollout.
+- A replacement is a new container with a new id and hostname. The old container's snapshots and everything on its disk are gone.
+
+To stop, start or delete the service, see [Stop, start, restart and delete](/features/manage-service).

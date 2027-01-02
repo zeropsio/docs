@@ -1,13 +1,11 @@
 ---
-title: Cron Jobs & Tasks
-description: Learn how to set up automated tasks and scheduled jobs in Zerops
+title: Cron jobs
+description: How to run a command on a schedule inside the containers of a service, with the crontab key of zerops.yaml.
 ---
 
-Cron jobs are scheduled commands that execute automatically inside a service's containers based on defined timing rules.
+A cron job is a scheduled command, such as a nightly cleanup or a weekly report, that runs automatically inside the containers of a service. You configure cron jobs in the `run` section of [zerops.yaml](/zerops-yaml/specification#crontab-), under the `crontab` key.
 
-In Zerops, these jobs are configured in the `run` section of `zerops.yaml` file under the `crontab` key.
-
-## Parameters
+## Parameters {#parameters}
 
 ### command
 *string, REQUIRED*
@@ -30,7 +28,8 @@ A step after a single value isn't valid, so `0/6` is rejected.
 
 Instead of the five fields, you can use one of these shortcuts: `@yearly`, `@annually`, `@monthly`, `@weekly`, `@daily`, `@midnight`, `@hourly` or `@reboot`.
 
-#### Examples
+#### Examples {#examples}
+
   - `"0 5 * * *"` – Runs daily at 5:00 AM.
   - `"*/10 * * * *"` – Runs every 10 minutes.
   - `"0 */6 * * *"` – Runs every 6 hours, at minute 0.
@@ -39,16 +38,17 @@ Instead of the five fields, you can use one of these shortcuts: `@yearly`, `@ann
 ### allContainers
 *boolean, optional*
 
-**Options:**
-- `true` – Command runs on all containers.
-- `false` (default) – Command runs on only one container.
+- `true`: the command runs on all containers.
+- `false` (default): the command runs on only one container.
+
+<Diagram name="cron" />
 
 ### workingDir
 *string, optional*
 
-Specifies the directory where the command will be executed. If not set, it defaults to `/var/www`.
+The directory in which the command runs. If not set, it defaults to `/var/www`.
 
-## How cron jobs run
+## How cron jobs run {#how-cron-jobs-run}
 
 Zerops runs each cron job inside the container of your service, at the time set in `timing`.
 The command gets the environment variables of the service, and Zerops reads their current values at every run.
@@ -57,8 +57,9 @@ The command doesn't go through a public URL or any network request.
 So you don't need a secret such as `CRON_SECRET` to protect your cron jobs.
 If your command calls an HTTP route of your own application, protecting that route is up to you.
 
-## Example Configurations
-Here’s a basic example of how to set up a cron job in your service's `zerops.yaml`:
+## Examples of configuration {#example-configurations}
+
+A basic cron job in the `zerops.yaml` of your service:
 
 ```yaml
 run: 
@@ -66,9 +67,11 @@ run:
     - command: "date >> /var/log/cron.log"
       timing: "0 * * * *"
 ```
+
 This configuration logs the current date to `/var/log/cron.log` every hour.
 
-### Calling Your Application
+### Call your application {#calling-your-application}
+
 A cron job can call a route of your application in the same container, or run a script:
 
 ```yaml
@@ -79,10 +82,12 @@ run:
     - command: "./scripts/report.sh"
       timing: "0 6 * * 1"
 ```
+
 The first job calls the application every 15 minutes. The second job runs a script from `/var/www` every Monday at 6:00 AM.
 
-### Running on Multiple Containers
-By default, cron jobs run on a single container, even if multiple containers exist for the service. To execute a command across all containers, you can use the `allContainers` parameter:
+### Run on all containers {#running-on-multiple-containers}
+
+By default, a cron job runs on a single container, even if the service has several. To run a command on all containers, use the `allContainers` parameter:
 
 ```yaml
 run: 
@@ -91,10 +96,12 @@ run:
       timing: "0 0 * * *"
       allContainers: true
 ```
+
 This example removes temporary files from all containers every day at midnight.
 
-### Custom Working Directory
-You can also specify a custom working directory for your commands using the `workingDir` parameter:
+### Custom working directory {#custom-working-directory}
+
+Set the directory in which the command runs with the `workingDir` parameter:
 
 ```yaml
 run: 
@@ -103,10 +110,12 @@ run:
       timing: "* * * * *"
       workingDir: /var/www/html
 ```
+
 In this case, the command runs every minute in the `/var/www/html` directory.
 
-### Multiple Cronjobs
-It is possible to define multiple cron jobs as a YAML object list under the `crontab` key.
+### Several cron jobs {#multiple-cronjobs}
+
+Define several cron jobs as a list under the `crontab` key.
 
 ```yaml
 run:

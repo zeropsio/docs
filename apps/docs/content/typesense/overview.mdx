@@ -1,107 +1,111 @@
 ---
 title: Typesense
-desc: Production-ready Typesense search in Zerops platform with automated scaling and enterprise reliability. Deploy, manage, and scale with zero infrastructure hassle.
+description: What is true only for Typesense on Zerops, the search-as-you-type engine, its versions, modes, API key, CORS, addresses and secret rotation.
 ---
 
 import UnorderedList from '@site/src/components/UnorderedList';
 import UnorderedCodeList from '@site/src/components/UnorderedCodeList';
 import data from '@site/static/data.json';
 
-Zerops provides a fully managed [Typesense search engine](https://typesense.org/) service that combines developer productivity with enterprise-grade reliability. The platform handles infrastructure complexity through automated deployment, scaling, and maintenance while providing developers full access to Typesense's native capabilities.
+Zerops provides a fully managed [Typesense search engine](https://typesense.org/). Zerops deploys, scales and maintains it, and you have full access to Typesense's native capabilities.
 
-## Supported Versions
+To add one to your project, see [Create a Typesense service](#create).
 
-Currently supported Typesense version:
+## Versions {#versions}
+
+Zerops runs:
+
 <UnorderedList data={data.typesense.readable}/>
 
-Import configuration version:
+In an import YAML, write the type as:
+
 <UnorderedCodeList data={data.typesense.import}/>
 
-## Service Configuration
+## Modes {#deployment-modes}
 
-Our Typesense implementation comes with carefully tuned defaults that diverge from the [standard Typesense configuration](https://typesense.org/docs/27.1/api/server-configuration.html#using-command-line-arguments) in the following ways:
-
-```yaml
-thread-pool-size: 16
-num-collections-parallel-load: 8
-```
-
-These defaults are optimized for most common use cases and managed by the platform. If you need to adjust these settings, please contact us through our [support channels](#support).
-
-### Data Persistence
-
-Typesense data is automatically persisted to disk at `/var/lib/typesense`.
-
-This ensures that data remains intact during service restarts (Typesense automatically reloads the persisted data into memory upon startup).
-
-This persistence mechanism works in both HA and non-HA deployment modes, though with different reliability guarantees as detailed below.
-
-### Deployment Modes
+<Diagram name="modes" />
 
 :::warning
 The choice between HA and non-HA mode must be made during service creation and cannot be changed later. Make sure to carefully consider your requirements before deploying.
 :::
 
-#### Non-HA Mode
+### Single (non-HA) {#non-ha-mode}
+- The type `typesense:single@N`
 - Suitable for development and testing
 - Data persistence not guaranteed during node failures
 - Unavailable during [maintenance](/help/maintenance#who-is-affected) of its server
 - Lower resource requirements
 
-#### HA Mode
+### Highly available (HA) {#ha-mode}
+- The type `typesense:ha@N`
 - Implements Typesense's native [**Raft consensus**](https://typesense.org/docs/guide/high-availability.html) mechanism for data replication
-- Deploys as a **3-node cluster by default** for optimal reliability
-  - Scaling configuration of 3-5 or 3-7 nodes for higher workloads is possible upon request (contact [support](#support) to configure custom node ranges)
+- Deploys as a **3-node cluster by default**
+  - Scaling configuration of 3-5 or 3-7 nodes for higher workloads is possible upon request (contact [support](/help/contacts) to configure custom node ranges)
 - Includes **built-in data synchronization** across all nodes
 - Features **automatic leader election** to maintain cluster availability
   - Recovery typically takes up to 1 minute during node failures or leader transitions
   - During these periods, requests may temporarily receive `503 Not Ready or Lagging` or `500 Could not find a leader` responses
   - These states automatically resolve once consensus is reestablished
 
-### API Key Management
+## Connect {#network-architecture--access-patterns}
+
+Typesense listens on port `8108` (HTTP). The service has the variables `connectionString`, `port` and `apiKey`. How to read them from another service is in [Environment variables](/features/env-variables#referencing-variables). Send the key in the `X-Typesense-Api-Key` header.
+
+### HTTPS access {#https-access}
+
+When using HTTPS access (either through Zerops subdomain or custom domain), traffic is distributed across nodes via our integrated Nginx proxy layer. This provides a single access point that handles load balancing automatically.
+
+To enable HTTPS access:
+1. Turn on the Zerops subdomain of the service, or put it on your own domain, see [Public access](/references/networking/public-access)
+2. Or use `enableSubdomainAccess: true` when [importing](/references/import#service-configuration) a Typesense service
+
+### Direct node access {#direct-node-access}
+
+You can reach individual nodes under their internal DNS names:
+1. **Via [Zerops VPN](/references/networking/vpn)**
+2. **Internal Project Access** - services within the same project can reach nodes directly
+
+The names of the nodes come in two forms:
+
+- **Standard:** `node{n}.db.{hostname}.zerops`, for example `node1.db.typesenseha.zerops`, `node2.db.typesenseha.zerops`.
+- **Stable DNS records:** `node-stable-{n}.db.{hostname}.zerops`, for example `node-stable-1.db.typesenseha.zerops`, `node-stable-2.db.typesenseha.zerops`. They **maintain consistent IP mapping** until node retirement (scaling down or failure events).
+
+## Default settings {#service-configuration}
+
+Typesense on Zerops comes with tuned defaults that diverge from the [standard Typesense configuration](https://typesense.org/docs/27.1/api/server-configuration.html#using-command-line-arguments) in the following ways:
+
+```yaml
+thread-pool-size: 16
+num-collections-parallel-load: 8
+```
+
+These defaults are optimized for most common use cases and managed by the platform. If you need to adjust these settings, please [contact support](/help/contacts).
+
+## Data persistence {#data-persistence}
+
+Typesense data is automatically persisted to disk at `/var/lib/typesense`.
+
+This ensures that data remains intact during service restarts (Typesense automatically reloads the persisted data into memory upon startup).
+
+This persistence mechanism works in both HA and non-HA deployment modes, though with different reliability guarantees, see [Modes](#deployment-modes).
+
+## API key {#api-key-management}
 
 The master API key is automatically generated and managed by the platform. You can access it through:
-- The service access details in the Zerops GUI
+- The service access details in the dashboard
 - The `apiKey` environment variable in your service configuration
 
 :::warning
 The master API key cannot be set to a value of your choice. Zerops can generate a new one, see [Rotating secrets](#rotating-secrets).
 :::
 
-### CORS Configuration
+## CORS {#cors-configuration}
 
-Your Typesense instance comes with CORS enabled by default, ensuring seamless integration with frontend applications. Browser-based clients can directly access the instance by providing the `X-Typesense-Api-Key` header, maintaining security while enabling straightforward client-side implementation.
+CORS is enabled by default, so a frontend can call your Typesense service from the browser. A browser-based client sends the key in the `X-Typesense-Api-Key` header.
 
-## Network Architecture & Access Patterns
+## Rotating secrets {#rotating-secrets}
 
-### Access Methods
-
-#### HTTPS Access
-
-When using HTTPS access (either through Zerops subdomain or custom domain), traffic is distributed across nodes via our integrated Nginx proxy layer. This provides a single access point that handles load balancing automatically.
-
-For enabling HTTPS access:
-1. Configure through the [Zerops access documentation](/features/access)
-2. Or use `enableSubdomainAccess: true` when [importing](/references/import#service-configuration) a Typesense service
-
-#### Direct Node Access
-
-Allows to access individual nodes using internal DNS:
-1. **Via [Zerops VPN](/references/networking/vpn)**
-2. **Internal Project Access** - services within the same project can reach nodes directly
-
-Node addressing patterns:
-##### Standard format
-**Format:**```node{n}.db.{hostname}.zerops```
-- e.g. `node1.db.typesenseha.zerops`, `node2.db.typesenseha.zerops`
-##### Stable DNS records
-**Format:**```node-stable-{n}.db.{hostname}.zerops```
-- **maintain consistent IP mapping** until node retirement (scaling down or failure events)
-- e.g. `node-stable-1.db.typesenseha.zerops`, `node-stable-2.db.typesenseha.zerops`
-
-## Rotating secrets
-
-[Rotating secrets](/features/env-variables#rotating-secrets) describes when and how to rotate, and what to do when it goes wrong. This section covers what is specific to Typesense.
+[Rotating secrets](/features/env-variables#rotating-secrets) describes when and how to rotate, and what to do when it goes wrong.
 
 ### What is rotated
 
@@ -111,12 +115,19 @@ API keys that you created through the Typesense keys API are not changed. They w
 
 ### During the rotation
 
-| | Single-node | HA |
-|---|---|---|
-| Typesense | restarts | all nodes restart at the same time |
-| Open connections | are closed | are closed, because all nodes restart |
-| Searches and writes | are unavailable until Typesense has loaded its collections | are unavailable until the nodes have loaded their collections and elected a leader |
-| Keys | only the new key is accepted from the restart on | only the new key is accepted from the restart on, on all nodes alike |
+**Single node**
+
+- Typesense: restarts.
+- Open connections: are closed.
+- Searches and writes: are unavailable until Typesense has loaded its collections.
+- Keys: only the new key is accepted from the restart on.
+
+**HA**
+
+- Typesense: all nodes restart at the same time.
+- Open connections: are closed, because all nodes restart.
+- Searches and writes: are unavailable until the nodes have loaded their collections and elected a leader.
+- Keys: only the new key is accepted from the restart on, on all nodes alike.
 
 ### Good to know
 
@@ -125,9 +136,9 @@ API keys that you created through the Typesense keys API are not changed. They w
 - **Searches can return only part of the results right after the service answers again.** For a short time Typesense replays recent writes.
 - **If writes keep failing after a failed rotation, run the rotation again.** This happens when a node did not change during the rotation.
 
-## Quick Start Example
+## Example {#quick-start-example}
 
-Here's a simple example of using Typesense with the JavaScript client:
+A simple example of using Typesense with the JavaScript client:
 
 ```javascript
 import TypesenseClient from 'typesense'
@@ -164,25 +175,29 @@ const searchResults = await client.collections('companies')
   })
 ```
 
-## Best Practices
+## Keys in a frontend {#best-practices}
 
-#### API Key Security
-- Never expose the master API key in client-side code
-- Generate scoped search-only API keys for frontend applications
-- Rotate the API keys that you created periodically through the Typesense keys API
-- Replace the master API key through [Rotating secrets](#rotating-secrets)
+- Never expose the master API key in client-side code.
+- Generate scoped search-only API keys for frontend applications.
+- Rotate the API keys that you created periodically through the Typesense keys API.
+- Replace the master API key through [Rotating secrets](#rotating-secrets).
 
-#### High Availability
-- Implement retry logic in clients for handling temporary unavailability
-- Use stable DNS records for direct node access when needed
+## Good practice {#good-practice}
 
-#### Performance Optimization
-- Utilize batch operations for bulk updates
-- Configure appropriate timeout values based on your use case
-- Consider data volume when designing collection schemas
+- Retry in the client when the service is unavailable for a moment.
+- Use the stable DNS records when you need direct node access.
+- Use batch operations for bulk updates.
+- Set timeouts that fit your use case.
+- Consider the volume of your data when you design collection schemas.
 
-## Support
+## Create a Typesense service {#create}
 
-For advanced configurations or custom requirements:
-- Join our [Discord community](https://discord.gg/zeropsio)
-- Contact support via [email](mailto:support@zerops.io)
+Create it [in the dashboard](/features/create-service#managed-service) or [with zCLI](/features/create-service#zcli), as any other managed service. In an import YAML it looks like this:
+
+```yaml
+services:
+  - hostname: search
+    type: typesense:ha@30.2
+```
+
+To stop, start or delete the service, see [Stop, start, restart and delete a service](/features/manage-service).
