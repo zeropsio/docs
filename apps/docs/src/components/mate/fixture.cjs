@@ -3,17 +3,17 @@
 // First release dialog (PlaceConfirms.tsx) and plan choices (putLiveShapes).
 const PUT_LIVE = {
     title: 'Put live',
-    ask: 'Who is it for?',
+    ask: 'How should Night Walk run?',
     choices: [
         {
-            title: 'Trying it out', core: 'Lightweight Core',
+            title: 'Standard', core: 'Lightweight Core',
             web: 'Single container', db: 'Single node',
-            summary: 'uses free Lightweight Core for a small test setup.',
+            summary: 'uses free Lightweight Core and one container for each service.',
         },
         {
-            title: 'For real customers', core: 'Serious Core',
+            title: 'High availability', core: 'Serious Core',
             web: 'Redundant runtime', db: 'High availability (HA)',
-            summary: 'uses paid Serious Core for a redundant web service. Night Walk’s Production configuration already specifies high availability (HA) for PostgreSQL.',
+            summary: 'uses paid Serious Core, a redundant web service and PostgreSQL with high availability (HA).',
         },
     ],
     whatGoesOut: 'Goes out',
@@ -72,7 +72,7 @@ const TOUR = [
     },
     {
         id: 'publish', duration: 10, cue: 76.54, title: 'Put live',
-        caption: 'Choose Trying it out for this example and confirm. Lightweight Core is free. Zerops still charges for running services. Production gets its own web service and database. Test bookings stay in development.',
+        caption: 'Choose Standard for this example and confirm. Lightweight Core is free. Zerops still charges for running services. Production gets its own web service and database. Test bookings stay in development.',
     },
     {
         id: 'visitor', duration: 9, cue: 86.87, title: 'Check that production data is separate',

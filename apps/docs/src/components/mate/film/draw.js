@@ -1814,7 +1814,7 @@ function workspace(surface, prints, compact) {
         );
         txt('Costs', 44, 349, 16, quiet, 490);
         txt(
-          chosen > 0.5 ? 'Lightweight Core · free' : 'Follows who it is for',
+          chosen > 0.5 ? 'Lightweight Core · free' : 'Follows how it runs',
           131,
           349,
           16,
@@ -1825,7 +1825,7 @@ function workspace(surface, prints, compact) {
         txt('Options', 26, 413, 17, quiet, 540);
         seg(0, 455, 514, 455, hair);
         if (!chosen) {
-          txt('Choose who it is for first.', 26, 498, 15, quiet, 500);
+          txt('Choose how it runs first.', 26, 498, 15, quiet, 500);
         }
         txt('Cancel', 265, 498, 17, ink, 567);
         const push = pulse(confirm - 0.14, confirm + 0.19, 0.14);

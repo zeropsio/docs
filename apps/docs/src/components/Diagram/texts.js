@@ -268,10 +268,10 @@ module.exports = {
     ].join('\n'),
   },
   putlive: {
-    title: 'Trying it out, or for real customers',
+    title: 'Standard, or High availability',
     text: [
-      '- **Trying it out**, the default: one container for each service and the Lightweight project core, with no monthly fee. Visitors may have to wait during a restart.',
-      '- **For real customers**: two or more containers where a part can run in several, and the Serious project core, with a monthly fee. The database keeps its own mode: check its high availability before you put the app live.',
+      '- **Standard**: one container for each service and the Lightweight project core, with no monthly fee. The app goes offline for a few minutes while its server is updated.',
+      '- **High availability**: two or more containers where a part can run in several, databases in highly available mode, and the Serious project core, with a monthly fee. The app stays online while servers are updated. The mode of a database can’t be changed later.',
     ].join('\n'),
   },
   ownpipeline: {

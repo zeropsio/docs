@@ -996,7 +996,7 @@ function Environments() {
 function Putlive() {
   return (
     <div className="z-pair">
-      <Frame name="Trying it out" chip="Default">
+      <Frame name="Standard" chip="Lower price">
         <div className="z-grid z-grid--2">
           <Tile name="app" icon="nodejs" />
           <Tile name="db" icon="postgresql" ink="deep" />
@@ -1005,18 +1005,19 @@ function Putlive() {
           <Step>One container for each service</Step>
           <Step>Lightweight project core, no monthly fee</Step>
         </ul>
-        <Note><b>Visitors may have to wait</b> during a restart.</Note>
+        <Note><b>Offline for a few minutes</b> while its server is updated.</Note>
       </Frame>
-      <Frame name="For real customers" chip="Stays up" tone="mint">
+      <Frame name="High availability" chip="Stays online" tone="mint">
         <div className="z-grid z-grid--2">
           <Tile name="app" icon="nodejs" n={2} />
-          <Tile name="db" icon="postgresql" ink="deep" />
+          <Tile name="db" icon="postgresql" ink="deep" n={3} />
         </div>
         <ul>
           <Step>Two or more containers where a part can run in several</Step>
+          <Step>Databases in highly available mode</Step>
           <Step>Serious project core, with a monthly fee</Step>
         </ul>
-        <Note><b>The database keeps its own mode.</b> Check its high availability before you put the app live.</Note>
+        <Note><b>Choose before you put the app live.</b> The mode of a database can’t be changed later.</Note>
       </Frame>
     </div>
   );
