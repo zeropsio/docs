@@ -176,6 +176,13 @@ function shouldIncludeInLLMDocs(file: string): boolean {
   )
 }
 
+// The pages of llms-full.txt and llms-small.txt: all but the home page, which only leads to the others and whose
+// address is empty. ZCP reads llms-full.txt and refuses it if a page has no address. It also quotes pages by their
+// address, their headings and their first paragraph, mostly those under agents/.
+function pagesInOneFile(files: string[]): string[] {
+  return files.filter((file) => pageAddress(file) !== '')
+}
+
 async function generateContent(
   files: string[],
   contentDir: string
@@ -282,7 +289,7 @@ function listOfPages(files: string[]): string {
     '',
     '## Docs in one file',
     '',
-    `- [Full Docs](https://docs.zerops.io/llms-full.txt): The complete documentation as a single file (${files.length} pages, no images).`,
+    `- [Full Docs](https://docs.zerops.io/llms-full.txt): The complete documentation as a single file (${pagesInOneFile(files).length} pages, no images).`,
     '- [Core Docs](https://docs.zerops.io/llms-small.txt): The same without the reference pages, such as the API, CLI, import YAML and networking, and without the company, billing and help pages.',
     '',
     ...sections.flatMap((section) => [`## ${section.title}`, '', ...section.files.map(line), '']),
@@ -312,7 +319,7 @@ async function generateLLMDocs() {
 
   const outputFullFile = path.resolve(publicDir, 'llms-full.txt')
   const fullContent = await generateContent(
-    files,
+    pagesInOneFile(files),
     contentDir
   )
 
@@ -325,7 +332,7 @@ async function generateLLMDocs() {
 
   const outputTinyFile = path.resolve(publicDir, 'llms-small.txt')
 
-  const tinyFiles = files.filter((file) => !notInSmall.some((start) => file.startsWith(start)))
+  const tinyFiles = pagesInOneFile(files).filter((file) => !notInSmall.some((start) => file.startsWith(start)))
 
   const tinyContent = await generateContent(
     tinyFiles,
